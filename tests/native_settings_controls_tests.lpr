@@ -5,7 +5,7 @@ uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Controls,StdCtrls,
   SettingsDialog,AppConfig,V16Style,DesktopServices,TestWindowIsolation;
 var F:TClockSettingsForm;Base:string;Checks,I,J,N,ButtonCount,PPI:Integer;O:TComponent;
   Button:TButton;Number:TV16NumberEdit;Failed:Boolean;Saved:string;
-  MinButton,CloseButton:TV16Button;AutoStart:TCheckBox;
+  MinButton,CloseButton:TV16Button;AutoStart:TCheckBox;Website:TLabel;
 procedure Check(OK:Boolean;const S:string);
 begin Inc(Checks);if not OK then raise Exception.Create(S);WriteLn('PASS ',S);end;
 begin
@@ -16,7 +16,9 @@ begin
   try
     try
       F:=TClockSettingsForm.CreateSettings(nil,LoadConfig);F.Position:=poDesigned;F.ShowInTaskbar:=stNever;F.SetBounds(20000,20000,F.Width,F.Height);
-      Check(F.Caption='办工具王','workspace uses final product name');
+      Check(F.Caption='妮挺萌哒','workspace uses final product name');
+      Website:=TLabel(F.FindComponent('ApplicationWebsite'));
+      Check((Website<>nil)and(Pos('https://youtmd.com',Website.Caption)=1)and(Website.Tag=3)and Assigned(Website.OnClick),'About exposes the complete clickable official website');
       AutoStart:=TCheckBox(F.FindComponent('ApplicationAutoStart'));Check((AutoStart<>nil)and not AutoStart.Checked,'startup setting is a real unchecked native control by default');
       for I:=0 to F.ComponentCount-1 do if F.Components[I]is TLabel then Check((TLabel(F.Components[I]).Caption<>'快速使用')and(TLabel(F.Components[I]).Caption<>'常见问题'),'removed quick-use and FAQ cards are absent');
       F.HandleNeeded;SetWindowLongPtrW(F.Handle,GWL_EXSTYLE,GetWindowLongPtrW(F.Handle,GWL_EXSTYLE)or WS_EX_NOACTIVATE or WS_EX_TOOLWINDOW);
@@ -28,6 +30,7 @@ begin
         Check((MinButton.Width=CloseButton.Width)and(MinButton.Height=CloseButton.Height)and(MinButton.Top=CloseButton.Top),'window icons share the same box and vertical alignment');
         Check(not(biMaximize in F.BorderIcons),'fixed-size tool has no maximize action');
         F.SelectToolPage(9);Check(TButton(F.FindComponent('SettingsSave')).Visible and TButton(F.FindComponent('SettingsCancel')).Visible,'About startup setting has visible Save and Cancel at '+IntToStr(PPI));
+        Check((Website.Left>=0)and(Website.Left+Website.Width<=Website.Parent.ClientWidth)and(Website.Top+Website.Height<Website.Parent.ClientHeight),'official website stays inside the About card at '+IntToStr(PPI));
         for I:=0 to F.ComponentCount-1 do begin O:=F.Components[I];
           if(O is TButton)and(TButton(O).Caption=UTF8String('安装 / 修复组件'))then begin
             Button:=TButton(O);Inc(ButtonCount);

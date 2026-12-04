@@ -26,7 +26,7 @@ begin
     if Instance <> 0 then CloseHandle(Instance);
     Halt(0);
   end;
-  Application.Title := '办工具王';
+  Application.Title := '妮挺萌哒';
   Application.Scaled := True;
   Application.Initialize;
   Application.ShowMainForm := False;

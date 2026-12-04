@@ -39,7 +39,9 @@ begin
   if CachedHotkeyChoices=nil then begin
     CachedHotkeyChoices:=TStringList.Create;CachedHotkeyChoices.Add('停用');
     for P:=Low(Prefixes)to High(Prefixes)do begin
-      for N:=1 to 24 do if N<>12 then Add(Prefixes[P]+'F'+IntToStr(N));
+      // Offer keys present on ordinary keyboards. Keep the parser's legacy
+      // F13..F24 support separate from the user-facing preset list.
+      for N:=1 to 12 do if N<>12 then Add(Prefixes[P]+'F'+IntToStr(N));
       Add(Prefixes[P]+'PrintScreen');
     end;
     for P:=1 to 5 do for C:='A'to 'Z'do Add(Prefixes[P]+C);

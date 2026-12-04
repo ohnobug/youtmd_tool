@@ -92,7 +92,7 @@ constructor TCountdownForm.Create(AOwner: TComponent);
 var PanelTitle: TLabel; CloseButton: TSpeedButton;
 begin
   inherited CreateNew(AOwner);
-  Caption := '办工具王';
+  Caption := '妮挺萌哒';
   BorderStyle := bsNone;
   ShowInTaskBar := stNever;
   Position := poDesigned;
@@ -394,7 +394,7 @@ begin
   if GetTickCount64 >= FNextTrayUpdate then
   begin
     FNextTrayUpdate := GetTickCount64 + 1000;
-    FTray.Hint := UTF8String('办工具王 ') + CountdownText(FInfo.RemainingSeconds) +
+    FTray.Hint := UTF8String('妮挺萌哒 ') + CountdownText(FInfo.RemainingSeconds) +
       UTF8String(' · 单击打开 / 右键菜单');
   end;
   Invalidate;
@@ -565,7 +565,7 @@ begin FConfig:=LoadConfig; UpdateMenuCaptions(nil); end;
 
 procedure TCountdownForm.TrayMessage(const AText: string);
 begin
-  FTray.BalloonTitle := '办工具王';
+  FTray.BalloonTitle := '妮挺萌哒';
   FTray.BalloonHint := AText;
   FTray.BalloonFlags := bfInfo;
   FTray.ShowBalloonHint;

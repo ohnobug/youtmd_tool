@@ -1,6 +1,6 @@
 # Third-party components
 
-OffWorkCountdown's own source is licensed under MIT; see [LICENSE](LICENSE). Components invoked or installed separately retain their own licenses.
+妮挺萌哒's own source is licensed under MIT; see [LICENSE](LICENSE). Components invoked or installed separately retain their own licenses. The product source is hosted at [ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool).
 
 | Component | Use | License / source |
 | --- | --- | --- |

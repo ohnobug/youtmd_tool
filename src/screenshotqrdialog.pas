@@ -64,7 +64,7 @@ end;
 constructor TQRCodeResultForm.CreateResults(AOwner:TComponent;Image:Graphics.TBitmap;ShowNow:Boolean);
 var Footer:TPanel;CloseButton:TButton;Worker:TQRDecodeThread;
 begin
- inherited CreateNew(AOwner);Name:='ScreenshotQRCodeResults';Caption:='识别二维码 · 办工具王';Position:=poScreenCenter;BorderStyle:=bsSizeable;ShowInTaskbar:=stNever;
+ inherited CreateNew(AOwner);Name:='ScreenshotQRCodeResults';Caption:='识别二维码 · 妮挺萌哒';Position:=poScreenCenter;BorderStyle:=bsSizeable;ShowInTaskbar:=stNever;
  PopupMode:=pmExplicit;if AOwner is TCustomForm then begin PopupParent:=TCustomForm(AOwner);Position:=poOwnerFormCenter;end;
  ClientWidth:=460;ClientHeight:=320;Constraints.MinWidth:=360;Constraints.MinHeight:=240;Font.Name:='Microsoft YaHei UI';Font.Height:=-12;Color:=V16Background;
  FStatus:=TLabel.Create(Self);FStatus.Parent:=Self;FStatus.Name:='QRCodeStatus';FStatus.Align:=alTop;FStatus.BorderSpacing.Around:=12;FStatus.Height:=22;FStatus.Caption:='正在识别…';FStatus.Font.Color:=V16Muted;

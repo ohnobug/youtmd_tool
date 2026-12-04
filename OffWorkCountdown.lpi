@@ -5,7 +5,7 @@
     <General>
       <Flags><MainUnitHasCreateFormStatements Value="True"/><MainUnitHasScaledStatement Value="True"/></Flags>
       <SessionStorage Value="InProjectDir"/>
-      <Title Value="办工具王"/>
+      <Title Value="妮挺萌哒"/>
       <UseAppBundle Value="False"/>
       <ResourceType Value="res"/>
     </General>
@@ -54,7 +54,7 @@
   </ProjectOptions>
   <CompilerOptions>
     <Version Value="11"/>
-    <Target><Filename Value="bin/办工具王"/></Target>
+    <Target><Filename Value="bin/妮挺萌哒"/></Target>
     <SearchPaths><OtherUnitFiles Value="src"/><UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/></SearchPaths>
     <Parsing><SyntaxOptions><SyntaxMode Value="ObjFPC"/></SyntaxOptions></Parsing>
     <CodeGeneration><Optimizations><OptimizationLevel Value="2"/></Optimizations></CodeGeneration>

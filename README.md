@@ -1,8 +1,10 @@
-# 办工具王 · 原生 Windows 桌面工具
+# 妮挺萌哒 · 原生 Windows 桌面工具
 
-截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前开发版本 **2.4.1-dev**，仅本地测试，**未发布 Release**。项目仓库继续使用 OffWorkCountdown 名称。
+截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前开发版本 **2.4.1-dev**，仅本地测试，**未发布 Release**。软件源码仓库为 `youtmd_tool`。
 
-作者 **ohnobug** · [https://github.com/ohnobug/OffWorkCountdown](https://github.com/ohnobug/OffWorkCountdown)
+官网：[https://youtmd.com](https://youtmd.com)
+
+作者 **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool)
 
 Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Canvas，主窗口 **720 × 540 逻辑像素**。主程序不依赖 WebView2 或 Electron；共享网页由对方现有浏览器打开。
 
@@ -10,11 +12,11 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 
 当前开发与测试更新统一在 `dev` 分支进行。
 
-第一次使用请看 **[办工具王图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
+第一次使用请看 **[妮挺萌哒图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
 
 ## 使用
 
-完整解压 ZIP，运行 **`办工具王.exe`**。单击右下角托盘图标打开主窗口，左侧选择页面，右侧显示文件或配置。关闭主窗口后仍驻留托盘，从右键菜单选择“退出”结束程序。
+完整解压 ZIP，运行 **`妮挺萌哒.exe`**。单击右下角托盘图标打开主窗口，左侧选择页面，右侧显示文件或配置。关闭主窗口后仍驻留托盘，从右键菜单选择“退出”结束程序。
 
 F1 支持悬停单击选窗，也可拖框；临时编辑显示红边和八个调整点。默认移动工具拖动选框，从冻结桌面的新位置重新取图。点击选区外或“贴到屏幕”后固定贴图，此后拖动整张图片；双击临时选区复制并结束，双击已固定贴图复制并保留。文字识别、二维码识别均需主动点击，二维码网址不会自动打开。
 

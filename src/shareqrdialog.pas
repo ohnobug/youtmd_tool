@@ -17,7 +17,7 @@ uses Math,Types,Clipbrd,V16Style;
 constructor TShareQRForm.CreateForAddress(AOwner:TComponent;const URL:string);
 var Button:TV16Button;
 begin
- inherited CreateNew(AOwner);Name:='ShareQRCodeDialog';Caption:='扫码打开 · 办工具王';BorderStyle:=bsDialog;ShowInTaskbar:=stNever;
+ inherited CreateNew(AOwner);Name:='ShareQRCodeDialog';Caption:='扫码打开 · 妮挺萌哒';BorderStyle:=bsDialog;ShowInTaskbar:=stNever;
  Position:=poScreenCenter;PopupMode:=pmExplicit;if AOwner is TCustomForm then begin PopupParent:=TCustomForm(AOwner);Position:=poOwnerFormCenter;end;
  ClientWidth:=400;ClientHeight:=430;Color:=V16Background;Font.Name:='Microsoft YaHei UI';Font.Height:=-13;
  FHint:=TLabel.Create(Self);FHint.Parent:=Self;FHint.Caption:='手机连接同一内网，扫码打开共享页面';FHint.SetBounds(16,14,368,24);

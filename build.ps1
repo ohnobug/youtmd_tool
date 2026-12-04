@@ -1,4 +1,4 @@
-﻿param([string]$LazarusDir = 'D:\lazarus', [switch]$Test, [string]$OutputName='办工具王', [switch]$SkipLiveDll, [switch]$InteractiveEffects)
+param([string]$LazarusDir = 'D:\lazarus', [switch]$Test, [string]$OutputName='妮挺萌哒', [switch]$SkipLiveDll, [switch]$InteractiveEffects)
 $ErrorActionPreference = 'Stop'
 if ($OutputName -notmatch '^[\p{L}\p{N}_-]+$') { throw 'Invalid output filename.' }
 Push-Location $PSScriptRoot

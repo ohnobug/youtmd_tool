@@ -1,8 +1,10 @@
-# 办工具王: Windows capture, recognition, recording and streaming
+# 妮挺萌哒: Windows capture, recognition, recording and streaming
 
-**2.4.1-dev is a local Windows test build, not a published Release.** Fully extract the ZIP and run **`办工具王.exe`**. By **ohnobug** · [https://github.com/ohnobug/OffWorkCountdown](https://github.com/ohnobug/OffWorkCountdown) · [MIT](../LICENSE).
+**2.4.1-dev is a local Windows test build, not a published Release.** Fully extract the ZIP and run **`妮挺萌哒.exe`**. By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · [MIT](../LICENSE).
 
 If optional components are missing, use **安装 / 修复组件** in settings or `Install-Components.cmd`. Components remain inside the app folder without replacing system Python. Installation may need Internet access; recording itself uses Windows Media Foundation rather than FFmpeg. Windows N editions may require Media Feature Pack. The separate Mac edition remains a basic countdown app.
+
+Official website: [https://youtmd.com](https://youtmd.com)
 
 ## F1 screenshots
 

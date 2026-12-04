@@ -4,7 +4,7 @@ const SharePageTemplate =
 '<head>'+#10+
 '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">'+#10+
 '<meta name="color-scheme" content="light"><meta name="description" content="在同一局域网浏览、传送文件和即时聊天。">'+#10+
-'<title>{{TITLE}} · 办工具王</title>'+#10+
+'<title>{{TITLE}} · 妮挺萌哒</title>'+#10+
 '<style>'+#10+
 ':root{--bg:#f6f8fb;--surface:#fff;--text:#202b3b;--muted:#627187;--primary:#2f65d7;--accent:#3975e9;--line:#e3e8f0;--soft:#edf3ff;--radius:12px;font-family:Segoe UI,Microsoft YaHei,system-ui,sans-serif;color:var(--text);background:var(--bg);font-synthesis:none}'+#10+
 '*{box-sizing:border-box}body{margin:0;font-size:15px;line-height:1.5}button,input{font:inherit}button,a{-webkit-tap-highlight-color:transparent}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2f65d7;outline-offset:3px}[hidden]{display:none!important}.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}.defs,.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}'+#10+
@@ -37,6 +37,7 @@ const SharePageTemplate =
 '@media(min-width:1061px){.sharing-layout[data-chat-expanded=false]{grid-template-columns:minmax(0,1fr)}.sharing-layout[data-chat-expanded=false] .chat-panel{display:none}}'+#10+
 '@media(max-width:1060px){.chat-collapse,.summary .chat-expand{min-width:44px;min-height:44px}}'+#10+
 '.summary strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.summary-actions{flex-shrink:0}'+#10+
+'.brand-group{display:flex;align-items:center;gap:14px;min-width:0}.product-site{display:flex;align-items:center;justify-content:center;min-height:36px;color:#627187;font-size:12px;white-space:nowrap}.product-site:hover{color:var(--primary);text-decoration:underline}.site-label{display:none}@media(max-width:760px){.brand-group{gap:6px}.product-site{min-height:44px;min-width:44px;font-size:12px}.site-url{display:none}.site-label{display:inline}}'+#10+
 '</style>'+#10+
 '</head>'+#10+
 '<body>'+#10+
@@ -67,7 +68,7 @@ const SharePageTemplate =
 '<symbol id="i-attach" viewBox="0 0 24 24"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-6 11 7-7"/></symbol>'+#10+
 '<symbol id="i-qrcode" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3v3h-6zM12 3v4m0 5h5m4 0v3M3 12h4m5 3v6M6 6h.01M18 6h.01M6 18h.01"/></symbol>'+#10+
 '</defs></svg>'+#10+
-'<header class="topbar"><div class="topbar-inner"><a class="brand" href="{{ROOT_URL}}"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg></span><h1>IM文件共享</h1></a><div class="head-actions"><span class="permission {{PERMISSION_CLASS}}"><svg class="icon" aria-hidden="true"><use href="#{{PERMISSION_ICON}}"/></svg>{{PERMISSION_TEXT}}</span><button type="button" class="qr-open" id="qr-open" aria-haspopup="dialog" aria-controls="qr-dialog"><svg class="icon" aria-hidden="true"><use href="#i-qrcode"/></svg>扫码打开</button>{{UPLOAD_ACTION}}</div></div></header>'+#10+
+'<header class="topbar"><div class="topbar-inner"><div class="brand-group"><a class="brand" href="{{ROOT_URL}}"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg></span><h1>妮挺萌哒</h1></a><a class="product-site" href="https://youtmd.com" target="_blank" rel="noopener noreferrer" aria-label="妮挺萌哒官网 https://youtmd.com"><span class="site-url">https://youtmd.com</span><span class="site-label">官网</span></a></div><div class="head-actions"><span class="permission {{PERMISSION_CLASS}}"><svg class="icon" aria-hidden="true"><use href="#{{PERMISSION_ICON}}"/></svg>{{PERMISSION_TEXT}}</span><button type="button" class="qr-open" id="qr-open" aria-haspopup="dialog" aria-controls="qr-dialog"><svg class="icon" aria-hidden="true"><use href="#i-qrcode"/></svg>扫码打开</button>{{UPLOAD_ACTION}}</div></div></header>'+#10+
 '<main>'+#10+
 '<div class="pane-switch" role="group" aria-label="共享内容" data-chat-enabled="{{CHAT_ENABLED}}"><button type="button" data-pane-button="files" aria-pressed="true" aria-controls="files-panel"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>文件</button><button type="button" data-pane-button="chat" aria-pressed="false" aria-controls="chat-panel"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>聊天<span id="chat-badge" class="chat-badge" hidden></span></button></div>'+#10+
 '<div class="sharing-layout" id="sharing-layout" data-pane="files" data-chat-enabled="{{CHAT_ENABLED}}" data-chat-expanded="true"><div class="files-panel" id="files-panel">'+#10+

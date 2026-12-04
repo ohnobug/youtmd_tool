@@ -279,16 +279,16 @@ var Side,Titlebar:TPanel;RecBody,LiveBody,KeysBody:TScrollBox;Logo:TPaintBox;Sho
   function Card(P:TWinControl;const S:string;Y,H:Integer):TV16Card;
   begin if P is TScrollBox then Result:=V16Card(Self,P,Types.Rect(0,Y,555,Y+H),S)else Result:=V16Card(Self,P,Types.Rect(0,Y,572,Y+H),S);end;
 begin
-  inherited CreateNew(AOwner);FInitializing:=True;FMediaDirty:=True;FValue:=Config;FTools:=LoadToolsConfig;FMediaFolder:=FTools.RecordDir;Caption:='办工具王';BorderStyle:=bsNone;ShowInTaskbar:=stAlways;Position:=poScreenCenter;
+  inherited CreateNew(AOwner);FInitializing:=True;FMediaDirty:=True;FValue:=Config;FTools:=LoadToolsConfig;FMediaFolder:=FTools.RecordDir;Caption:='妮挺萌哒';BorderStyle:=bsNone;ShowInTaskbar:=stAlways;Position:=poScreenCenter;
   Font.Name:='Microsoft YaHei UI';Font.Height:=-13;Font.Color:=V16Text;Color:=V16Background;ClientWidth:=720;ClientHeight:=540;DoubleBuffered:=True;OnCloseQuery:=@DiscardOnClose;
   Titlebar:=TPanel.Create(Self);Titlebar.Parent:=Self;Titlebar.SetBounds(0,0,720,31);Titlebar.BevelOuter:=bvNone;Titlebar.Color:=clWhite;Titlebar.OnMouseDown:=@MoveTitle;
-  with LabelAt(Titlebar,'办工具王',12,7)do begin Font.Height:=-12;OnMouseDown:=@MoveTitle;end;
+  with LabelAt(Titlebar,'妮挺萌哒',12,7)do begin Font.Height:=-12;OnMouseDown:=@MoveTitle;end;
   BorderIcons:=[biSystemMenu,biMinimize];
   with TV16Button(ButtonAt(Titlebar,'最小化',638,1,40,@Minimize))do begin Name:='WindowMinimize';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgMinimize;Hint:='收起到托盘';ShowHint:=True;end;
   with TV16Button(ButtonAt(Titlebar,'关闭',678,1,40,@Cancel))do begin Name:='WindowClose';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgClose;Hint:='关闭窗口';ShowHint:=True;end;
   Side:=TPanel.Create(Self);Side.Parent:=Self;Side.SetBounds(0,31,127,509);Side.BevelOuter:=bvNone;Side.Color:=V16Sidebar;
   Logo:=TPaintBox.Create(Self);Logo.Parent:=Side;Logo.SetBounds(9,8,27,27);Logo.OnPaint:=@PaintLogo;
-  with LabelAt(Side,'办工具王',41,14)do begin Font.Height:=-14;Font.Style:=[fsBold];end;
+  with LabelAt(Side,'妮挺萌哒',41,14)do begin Font.Height:=-14;Font.Style:=[fsBold];end;
   FNavigation:=TListBox.Create(Self);FNavigation.Parent:=Side;FNavigation.SetBounds(5,51,116,411);FNavigation.BorderStyle:=bsNone;FNavigation.Color:=Side.Color;
   FNavigation.Options:=FNavigation.Options-[lboDrawFocusRect];
   FNavigation.Style:=lbOwnerDrawVariable;FNavigation.OnMeasureItem:=@MeasureNavigation;FNavigation.OnDrawItem:=@DrawNavigation;FNavigation.OnSelectionChange:=@NavigationChanged;
@@ -347,11 +347,12 @@ begin
   OnActivate:=@HotkeyWindowActivated;OnDeactivate:=@HotkeyWindowDeactivated;
   FAboutScroll:=TV16ScrollBox.Create(Self);FAboutScroll.Parent:=About;FAboutScroll.Align:=alClient;FAboutScroll.BorderStyle:=bsNone;FAboutScroll.Color:=V16Background;FAboutScroll.HorzScrollBar.Visible:=False;
   Basic:=Card(FAboutScroll,'',0,64);Logo:=TPaintBox.Create(Self);Logo.Parent:=Basic;Logo.SetBounds(13,18,27,27);Logo.OnPaint:=@PaintLogo;
-  with LabelAt(Basic,'办工具王',49,10)do begin Font.Height:=-17;Font.Style:=[fsBold];end;Small(Basic,'截图 · 录屏 · 桌面直播 · 时钟',49,35);Small(Basic,'原生便携版',475,27);
-  ComponentCard:=Card(FAboutScroll,'项目与联系',72,135);LabelAt(ComponentCard,'作者',12,41);with LabelAt(ComponentCard,'ohnobug ↗',468,41)do begin Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
-  V16Rule(Self,ComponentCard,64,555);LabelAt(ComponentCard,'GitHub 项目',12,71);with LabelAt(ComponentCard,'https://github.com/ohnobug/OffWorkCountdown ↗',232,71)do begin Font.Height:=-12;Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
-  V16Rule(Self,ComponentCard,94,555);LabelAt(ComponentCard,'问题反馈',12,101);with LabelAt(ComponentCard,'提交 Issue ↗',464,101)do begin Font.Color:=V16Blue;Tag:=2;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
-  Options:=Card(FAboutScroll,'启动设置',215,82);
+  with LabelAt(Basic,'妮挺萌哒',49,10)do begin Font.Height:=-17;Font.Style:=[fsBold];end;Small(Basic,'截图 · 录屏 · 桌面直播 · 时钟',49,35);Small(Basic,'原生便携版',475,27);
+  ComponentCard:=Card(FAboutScroll,'项目与联系',72,165);LabelAt(ComponentCard,'作者',12,41);with LabelAt(ComponentCard,'ohnobug ↗',468,41)do begin Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
+  V16Rule(Self,ComponentCard,64,555);LabelAt(ComponentCard,'GitHub 项目',12,71);with LabelAt(ComponentCard,'https://github.com/ohnobug/youtmd_tool ↗',232,71)do begin Font.Height:=-12;Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
+  V16Rule(Self,ComponentCard,94,555);LabelAt(ComponentCard,'官方网站',12,101);with LabelAt(ComponentCard,'https://youtmd.com ↗',405,101)do begin Name:='ApplicationWebsite';Font.Height:=-12;Font.Color:=V16Blue;Tag:=3;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
+  V16Rule(Self,ComponentCard,124,555);LabelAt(ComponentCard,'问题反馈',12,131);with LabelAt(ComponentCard,'提交 Issue ↗',464,131)do begin Font.Color:=V16Blue;Tag:=2;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
+  Options:=Card(FAboutScroll,'启动设置',245,82);
   FAutoStartOriginal:=LoadAutoStartPreference;
   FAutoStart:=TV16CheckBox.Create(Self);FAutoStart.Name:='ApplicationAutoStart';FAutoStart.Caption:='开机启动';FAutoStart.Parent:=Options;FAutoStart.SetBounds(12,35,200,30);FAutoStart.Checked:=FAutoStartOriginal;
   FFooter:=TPanel.Create(Self);FFooter.Parent:=Self;FFooter.SetBounds(127,491,593,49);FFooter.BevelOuter:=bvNone;FFooter.Color:=clWhite;
@@ -814,9 +815,10 @@ Procedure TClockSettingsForm.OpenLink(Sender:TObject);
 
 Var S: string;
 Begin
-  S := 'https://github.com/ohnobug/OffWorkCountdown';
+  S := 'https://github.com/ohnobug/youtmd_tool';
   If TComponent(Sender).Tag=1 Then S := ToolsRoot+'\Start-Here.html'
-  Else If TComponent(Sender).Tag=2 Then S := S+'/issues';
+  Else If TComponent(Sender).Tag=2 Then S := S+'/issues'
+  Else If TComponent(Sender).Tag=3 Then S := 'https://youtmd.com';
   ShellExecuteW(Handle,'open',PWideChar(UTF8Decode(S)),nil,nil,SW_SHOWNORMAL);
 End;
 Procedure TClockSettingsForm.MoveTitle(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);

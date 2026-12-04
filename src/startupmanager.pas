@@ -4,6 +4,8 @@ interface
 uses Classes,SysUtils,Windows,ConfigStore;
 const
   StartupRunKey='Software\Microsoft\Windows\CurrentVersion\Run';
+  // Keep this internal value stable across product renames so an existing
+  // startup entry is updated or disabled rather than duplicated.
   StartupValueName='办工具王';
 type
   TStartupValueSnapshot=record

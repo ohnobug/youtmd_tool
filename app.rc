@@ -11,13 +11,13 @@ BEGIN
   BEGIN
     BLOCK "040904E4"
     BEGIN
-      VALUE "FileDescription", "办工具王\0"
+      VALUE "FileDescription", "妮挺萌哒\0"
       VALUE "FileVersion", "2.4.1-dev\0"
-      VALUE "ProductName", "办工具王\0"
+      VALUE "ProductName", "妮挺萌哒\0"
       VALUE "ProductVersion", "2.4.1-dev\0"
       VALUE "CompanyName", "ohnobug\0"
       VALUE "LegalCopyright", "Copyright (c) 2026 ohnobug - MIT\0"
-      VALUE "Comments", "https://github.com/ohnobug/OffWorkCountdown\0"
+      VALUE "Comments", "https://youtmd.com | https://github.com/ohnobug/youtmd_tool\0"
     END
   END
   BLOCK "VarFileInfo"

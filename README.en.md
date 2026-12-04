@@ -1,10 +1,12 @@
-# 办工具王 · Native Windows desktop tools
+# 妮挺萌哒 · Native Windows desktop tools
 
-Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **2.4.1-dev**, a **local test build with no published Release**. The repository retains its original OffWorkCountdown name.
+Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **2.4.1-dev**, a **local test build with no published Release**. The source repository is `youtmd_tool`.
 
-By **ohnobug** · [https://github.com/ohnobug/OffWorkCountdown](https://github.com/ohnobug/OffWorkCountdown)
+Official website: [https://youtmd.com](https://youtmd.com)
 
-It uses Lazarus / Free Pascal, native LCL controls and Canvas in a compact 720 × 540 logical-pixel window. No WebView2 or Electron is required. Fully extract the ZIP and run **`办工具王.exe`**. The UI and [illustrated guide](docs/V16使用说明.md) are Chinese; [capture instructions](docs/CAPTURE.en.md) are also available in English. Both guides have offline HTML versions in the ZIP.
+By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool)
+
+It uses Lazarus / Free Pascal, native LCL controls and Canvas in a compact 720 × 540 logical-pixel window. No WebView2 or Electron is required. Fully extract the ZIP and run **`妮挺萌哒.exe`**. The UI and [illustrated guide](docs/V16使用说明.md) are Chinese; [capture instructions](docs/CAPTURE.en.md) are also available in English. Both guides have offline HTML versions in the ZIP.
 
 Ongoing development and test updates use the `dev` branch.
 

@@ -9,7 +9,8 @@ begin
  E[1].Name:='{{TITLE}} <script>alert(1)</script>.txt';E[1].RelativePath:=E[1].Name;
  E[2].Name:='目录';E[2].RelativePath:='目录';E[2].Directory:=True;
  Page:=RenderSharePage('test-token','','test-csrf',E,True);
- Check(Pos('<title>IM文件共享 · 办工具王</title>',Page)>0,'share page uses its IM file sharing product name');
+ Check(Pos('<title>IM文件共享 · 妮挺萌哒</title>',Page)>0,'share page retains its function title and current product brand');
+ Check((Pos('<h1>妮挺萌哒</h1>',Page)>0)and(Pos('href="https://youtmd.com"',Page)>0),'single brand heading includes a real official website link');
  Check((Pos('id="chat-panel"',Page)>0)and(Pos('id="chat-compose"',Page)>0),'chat includes actual history and compose controls');
  Check(Pos('data-root="/test-token/"',Page)>0,'chat endpoint is anchored at the service root');
  Check((Pos('data-chat-enabled="true"',Page)>0)and(Pos('id="chat-collapse"',Page)>0)and(Pos('id="chat-expand"',Page)>0),'enabled chat includes distinct collapse and expand actions');

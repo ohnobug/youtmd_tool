@@ -1,4 +1,4 @@
-﻿param([string]$Version = '2.4.1-dev', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\办工具王.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR)
+param([string]$Version = '2.4.1-dev', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR)
 $ErrorActionPreference = 'Stop'
 if ($Lite -and $FullRuntime) { throw 'Choose Lite or FullRuntime, not both.' }
 if ($Lite -and $NoOCR) { throw 'NoOCR includes live components; choose Lite or NoOCR.' }
@@ -13,7 +13,7 @@ try {
         if (!(Test-Path -LiteralPath (Join-Path $qrRuntime $qrFile) -PathType Leaf)) { throw "离线二维码组件缺失：$qrFile，请先运行 tools\build-qr-decoder.ps1" }
     }
     & (Join-Path $PSScriptRoot 'tools\package-live-runtime.ps1') -Version $Version -LighttpdOnly | Out-Null
-    $projectName = '办工具王'
+    $projectName = '妮挺萌哒'
     $releaseDir = Join-Path $PSScriptRoot ('dist\v' + $Version)
     $stageDir = Join-Path $releaseDir ('package-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $stageDir | Out-Null

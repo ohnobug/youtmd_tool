@@ -1,7 +1,8 @@
-# 办工具王 2.4.1-dev · 2026-12-04
+# 妮挺萌哒 2.4.1-dev · 2026-12-04
 
-本轮仅更新 `dev` 分支与本地开发包，**未发布 Release**。作者 ohnobug · [https://github.com/ohnobug/OffWorkCountdown](https://github.com/ohnobug/OffWorkCountdown) · 项目自有源码 MIT。
+本轮仅更新 `dev` 分支与本地开发包，**未发布 Release**。作者 ohnobug · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · 项目自有源码 MIT。
 
+- 产品更名为“妮挺萌哒”，官网 [https://youtmd.com](https://youtmd.com)，项目迁至 [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool)；原有配置和浏览器偏好继续兼容。
 - IM 固定地址支持编辑完整地址的末尾路径，点击“应用”或 Enter 生效；随机地址只读。固定路径不等于固定 IP。
 - 新增“开启聊天”来源端开关，关闭时网页隐藏聊天、文件区满宽；不影响浏览下载和允许的普通上传。启用时右栏支持收起／展开及浏览器偏好记忆，新消息不强制展开，手机保留聊天入口与标签切换。
 - 共享网页移除重复介绍区，上传入口、权限状态和扫码集中到唯一顶栏。页面铺满可用视口，文件／聊天独立滚动；手机可切换两区，主要触控目标至少 44 像素。

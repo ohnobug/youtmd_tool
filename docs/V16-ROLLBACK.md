@@ -1,5 +1,17 @@
 # V16 本地版本检查点与回退
 
+## dev 妮挺萌哒更名与官网入口（2026-12-04）
+
+更名前基线为 `db87402b4875dd65946f02e0f06cd680d0bc7710`，已先推送标签 `checkpoint-2026-12-04-before-nitimengda-brand`。软件开发仓库迁移到 `git@github.com:ohnobug/youtmd_tool.git`，原远端保留为 `legacy`；官网源码独立存放在 `git@github.com:ohnobug/youtmd_com.git`。软件更名后的完成点由 `checkpoint-2026-12-04-dev-nitimengda` 标记，提交号可用 `git rev-parse checkpoint-2026-12-04-dev-nitimengda^{commit}` 查询。
+
+仅撤销本轮软件品牌、官网链接与常用热键选项调整：
+
+```powershell
+git revert --no-edit checkpoint-2026-12-04-dev-nitimengda
+```
+
+此命令不回退独立官网仓库，不移动或清空用户配置、截图、录像及共享目录。软件内部配置目录、单实例标识和自启动注册项名称保留兼容，避免更名后丢失设置或重复启动。本地包仍为 2.4.1-dev；不创建 GitHub Release，不部署官网或修改域名，已发布版本保持不变。
+
 ## dev 固定路径、聊天附件与文件操作（2026-12-04）
 
 改造前基线为 `0557d3108792be71a92558bb287f2b1926603f5e`，已先推送标签 `checkpoint-2026-12-04-before-editable-share-address`。本轮完成点由 `checkpoint-2026-12-04-dev-im-file-actions` 标记，提交号通过 `git rev-parse checkpoint-2026-12-04-dev-im-file-actions^{commit}` 查询；本地包版本 2.4.1-dev，不创建 GitHub Release，线上版本不变。
