@@ -79,7 +79,7 @@ class CDP:
  def close(self):self.s.close()
 
 try:
- names=samples();proc=subprocess.Popen([str(HOST),'serve',str(FIXTURE)],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf8');url=urllib.parse.urlsplit(proc.stdout.readline().strip());assert url.hostname=='127.0.0.1'
+ names=samples();proc=subprocess.Popen([str(HOST),'serve',str(FIXTURE)],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf8');url=urllib.parse.urlsplit(proc.stdout.readline().strip());assert url.hostname=='127.0.0.1' and url.path=='/','fixture must expose a direct root URL'
  status,headers,page=request('GET');html=page.decode('utf8');check(status==200 and '<svg'in html and 'data-view-button'in html,'real page renders grouped icons and both view controls')
  check('loading="lazy"'in html and 'decoding="async"'in html and '<dialog'in html,'image thumbnails load lazily and have a real preview dialog')
  check('img-src \'self\''in headers['Content-Security-Policy'],'page CSP allows only same-origin thumbnail images')
@@ -94,7 +94,7 @@ try:
  for name in ['伪装.svg','网页.html']:
   s,h,b=request('GET',urllib.parse.quote(name)+'?preview=1');check(s==403,'active '+Path(name).suffix+' content cannot be previewed inline')
   s,h,b=request('GET',urllib.parse.quote(name));check(s==200 and h['Content-Disposition'].startswith('attachment;'),'active '+Path(name).suffix+' content remains a forced download')
- check(request('GET','/%s/'%('0'*32),absolute=True)[0]==403,'invalid download token is rejected')
+ check(request('GET','/%s/'%('0'*32),absolute=True)[0]==404,'a token-like nonexistent path is an ordinary missing directory')
  check(request('GET','?preview=1')[0]==403,'directories are never treated as inline image previews')
  check(request('GET','%2e%2e/outside.png?preview=1')[0]==403,'preview cannot traverse outside the chosen folder')
  check(request('GET',urllib.parse.quote('项目文档')+'/')[0]==200,'directory navigation preserves Unicode relative paths')

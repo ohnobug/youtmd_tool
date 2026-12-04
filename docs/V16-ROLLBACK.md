@@ -1,5 +1,17 @@
 # V16 本地版本检查点与回退
 
+## dev 直接共享地址与识别结果窗口（2026-12-04）
+
+改造前基线 `156bffc2a6d984e49a202f6021e7932d095f3985` 和标签 `checkpoint-2026-12-04-before-direct-share-root` 已先推送到 `ohnobug/youtmd_tool`。本轮完成点由 `checkpoint-2026-12-04-dev-direct-share-ocr` 标记，提交号可通过 `git rev-parse checkpoint-2026-12-04-dev-direct-share-ocr^{commit}` 查询。
+
+仅撤销本轮无路径共享地址、监听地址布局和 OCR 结果窗口层级调整：
+
+```powershell
+git revert --no-edit checkpoint-2026-12-04-dev-direct-share-ocr
+```
+
+保留配置、共享文件、聊天附件、截图和录像。旧版路径模式的历史字段不再影响新版访问地址，配置仍使用同一 JSON；回退代码不会回滚用户数据或官网仓库。仅更新 dev 和本地 2.4.1-dev 测试包，不创建 Release、不部署域名，已有公开发布版本保持不变。
+
 ## dev 妮挺萌哒更名与官网入口（2026-12-04）
 
 更名前基线为 `db87402b4875dd65946f02e0f06cd680d0bc7710`，已先推送标签 `checkpoint-2026-12-04-before-nitimengda-brand`。软件开发仓库迁移到 `git@github.com:ohnobug/youtmd_tool.git`，原远端保留为 `legacy`；官网源码独立存放在 `git@github.com:ohnobug/youtmd_com.git`。软件更名后的完成点由 `checkpoint-2026-12-04-dev-nitimengda` 标记，提交号可用 `git rev-parse checkpoint-2026-12-04-dev-nitimengda^{commit}` 查询。

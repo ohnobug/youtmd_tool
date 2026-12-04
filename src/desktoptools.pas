@@ -72,6 +72,8 @@ type
     function MakeBar(const Title:string; Height:Integer):TForm;
   protected
     procedure StartOCR(Image:TBitmap);virtual;
+    procedure PresentOCRResult(UserInitiated:Boolean);
+    procedure CompleteOCRResult(const Text:string);
     procedure WriteScreenshotClipboard(Image:TBitmap);virtual;
     function ChooseScreenshotPath(out Path:string):Boolean;virtual;
     function CreateWorkspace:TClockSettingsForm;virtual;
@@ -152,12 +154,13 @@ begin
   FStop.SetBounds(106,42,118,30); FStop.OnClick:=@StopClicked;
   B:=TButton.Create(FRecordBar); B.Parent:=FRecordBar; B.Caption:='录像列表';
   B.SetBounds(236,42,130,30); B.OnClick:=@ShowRecordings;
-  FOcrWindow:=TForm.CreateNew(nil); FOcrWindow.Caption:='提取文本';
+  FOcrWindow:=TForm.CreateNew(nil); FOcrWindow.Name:='OCRResultWindow'; FOcrWindow.Caption:='提取文本';
+  FOcrWindow.FormStyle:=fsStayOnTop; FOcrWindow.PopupMode:=pmExplicit; FOcrWindow.PopupParent:=nil;
   FOcrWindow.Position:=poScreenCenter; FOcrWindow.SetBounds(0,0,600,440);
   FOcrWindow.Font.Name:='Microsoft YaHei UI'; FOcrWindow.OnClose:=@CloseBar;
   Panel:=TPanel.Create(FOcrWindow); Panel.Parent:=FOcrWindow; Panel.Align:=alBottom; Panel.Height:=46;
   B:=TButton.Create(FOcrWindow); B.Parent:=Panel; B.Caption:='复制全部文本'; B.SetBounds(12,8,140,30); B.OnClick:=@CopyText;
-  FOcrMemo:=TMemo.Create(FOcrWindow); FOcrMemo.Parent:=FOcrWindow; FOcrMemo.Align:=alClient;
+  FOcrMemo:=TMemo.Create(FOcrWindow); FOcrMemo.Name:='OCRResultText'; FOcrMemo.Parent:=FOcrWindow; FOcrMemo.Align:=alClient;
   FOcrMemo.ScrollBars:=ssAutoBoth; FOcrMemo.Font.Size:=11;
   if not FindCmdLineSwitch('preview')then Services.Clocks.OnConfigure:=@ConfigureClock;
 end;
@@ -337,10 +340,31 @@ begin
     try LibraryIndex.Add(Target,0,Image.Width,Image.Height);finally LibraryIndex.Free;end;
   end;
 end;
+procedure TDesktopTools.PresentOCRResult(UserInitiated:Boolean);
+begin
+  if FClosing or not Assigned(FOcrWindow)then Exit;
+  // Async completion must not reopen a result the user dismissed or minimized.
+  if not UserInitiated and(not FOcrWindow.Visible or(FOcrWindow.WindowState=wsMinimized))then Exit;
+  if UserInitiated then
+  begin
+    if FOcrWindow.WindowState=wsMinimized then FOcrWindow.WindowState:=wsNormal;
+    FOcrWindow.Show;
+  end;
+  // Screenshot editors/toolbars/masks are also topmost. Raising within that
+  // group fixes occlusion without moving their owner or stealing external focus.
+  SetWindowPos(FOcrWindow.Handle,HWND_TOPMOST,0,0,0,0,
+    SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER);
+  if UserInitiated then FOcrWindow.BringToFront;
+end;
+procedure TDesktopTools.CompleteOCRResult(const Text:string);
+begin
+  FOcrMemo.Text:=Text;
+  PresentOCRResult(False);
+end;
 procedure TDesktopTools.StartOCR(Image:TBitmap);
 var Session,ImagePath:string;
 begin
-  if Assigned(FOcrProcess) and FOcrProcess.Running then begin FOcrWindow.Show; FOcrWindow.BringToFront; Exit; end;
+  if Assigned(FOcrProcess) and FOcrProcess.Running then begin PresentOCRResult(True); Exit; end;
   if not OcrComponentsReady then raise Exception.Create('请先到截屏设置点击“安装 / 修复组件”。');
   FreeAndNil(FOcrProcess); Session:=NewSessionDirectory('ocr');
   ImagePath:=Session+'\capture.png'; FOcrResult:=Session+'\result.json'; SavePNG(Image,ImagePath);
@@ -350,15 +374,15 @@ begin
   FOcrProcess.Parameters.Add('ocr'); FOcrProcess.Parameters.Add('--image'); FOcrProcess.Parameters.Add(ImagePath);
   FOcrProcess.Parameters.Add('--result'); FOcrProcess.Parameters.Add(FOcrResult);
   FOcrProcess.Execute; FOcrStarted:=GetTickCount64;
-  FOcrMemo.Text:='正在使用 PP-OCR 提取文本，请稍候…'; FOcrWindow.Show; FOcrWindow.BringToFront;
+  FOcrMemo.Text:='正在使用 PP-OCR 提取文本，请稍候…'; PresentOCRResult(True);
 end;
 procedure TDesktopTools.PollOCR;
-var Data:TJSONData; O:TJSONObject;
+var Data:TJSONData; O:TJSONObject;ResultText:string;
 begin
   if not Assigned(FOcrProcess) then Exit; DrainProcess(FOcrProcess,FOcrLog);
   if FOcrProcess.Running then
   begin
-    if GetTickCount64-FOcrStarted>120000 then begin FOcrProcess.Terminate(1); FOcrMemo.Text:='识别超时，请重新尝试。'; end;
+    if GetTickCount64-FOcrStarted>120000 then begin FOcrProcess.Terminate(1); CompleteOCRResult('识别超时，请重新尝试。'); end;
     Exit;
   end;
   try
@@ -369,14 +393,15 @@ begin
         O:=TJSONObject(Data);
         if O.Get('ok',False) then
         begin
-          FOcrMemo.Text:=O.Get('text','');
-          if FOcrMemo.Text='' then FOcrMemo.Text:='未识别到文本。可以重新截取更清晰的区域。';
+          ResultText:=O.Get('text','');
+          if ResultText='' then ResultText:='未识别到文本。可以重新截取更清晰的区域。';
         end
-        else FOcrMemo.Text:='识别失败：'+O.Get('error','未知错误');
+        else ResultText:='识别失败：'+O.Get('error','未知错误');
       finally Data.Free; end;
     end
-    else FOcrMemo.Text:='识别组件未生成结果。'+LineEnding+FOcrLog;
-  except on E:Exception do FOcrMemo.Text:='读取识别结果失败：'+E.Message; end;
+    else ResultText:='识别组件未生成结果。'+LineEnding+FOcrLog;
+  except on E:Exception do ResultText:='读取识别结果失败：'+E.Message; end;
+  CompleteOCRResult(ResultText);
   FreeAndNil(FOcrProcess);
   SysUtils.DeleteFile(ExtractFilePath(FOcrResult)+'capture.png'); SysUtils.DeleteFile(FOcrResult);
   RemoveDir(ExtractFileDir(FOcrResult));

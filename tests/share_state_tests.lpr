@@ -31,12 +31,12 @@ begin
   Failed:=False;try S.Start(Candidate);except on Exception do Failed:=True;end;
   Check(Failed and S.Running and(S.URL=OriginalURL)and(S.Config.Root=Before.Root)and(S.Config.Port=Before.Port)and(Disk=OriginalDisk),Name);
 end;
-procedure InvalidFixedPath(const Value:string);
-var Failed:Boolean;OldURL,OldPath,OldPreview,OldDisk:string;WasRunning,WasUpload:Boolean;
+procedure InvalidAccessURL(const Value:string);
+var Failed:Boolean;OldURL,OldDisk:string;OldConfig:TShareConfig;WasRunning,WasUpload:Boolean;
 begin
-  OldURL:=S.URL;OldPath:=S.FixedPath;OldPreview:=S.FixedURL;OldDisk:=Disk;WasRunning:=S.Running;WasUpload:=S.UploadAllowed;
-  Failed:=False;try S.SetFixedPath(Value);except on Exception do Failed:=True;end;
-  Check(Failed and(S.URL=OldURL)and(S.FixedPath=OldPath)and(S.FixedURL=OldPreview)and(Disk=OldDisk)and(S.Running=WasRunning)and(S.UploadAllowed=WasUpload),'invalid fixed path preserves listener, preview, permission and JSON');
+  OldURL:=S.URL;OldDisk:=Disk;OldConfig:=S.Config;WasRunning:=S.Running;WasUpload:=S.UploadAllowed;
+  Failed:=False;try S.SetAccessURL(Value);except on Exception do Failed:=True;end;
+  Check(Failed and(S.URL=OldURL)and(S.Config.Address=OldConfig.Address)and(S.Config.Port=OldConfig.Port)and(Disk=OldDisk)and(S.Running=WasRunning)and(S.UploadAllowed=WasUpload),'invalid access URL preserves listener, preview, permission and JSON');
 end;
 procedure Serve;
 var Line:string;State:TJSONObject;
@@ -49,21 +49,21 @@ begin
       if Line='upload-off'then begin S.SetUploadAllowed(False);C:=S.Config;WriteLn(S.URL);Flush(Output);end
       else if Line='upload-on'then begin S.SetUploadAllowed(True);C:=S.Config;WriteLn(S.URL);Flush(Output);end
       else if Line='configure-upload-off'then begin C:=S.Config;C.Upload:=False;S.Configure(C);WriteLn(S.URL);Flush(Output);end
-      else if Line='fixed-on'then begin S.SetFixedAddress(True);C:=S.Config;WriteLn(S.URL);Flush(Output);end
-      else if Line='fixed-off'then begin S.SetFixedAddress(False);C:=S.Config;WriteLn(S.URL);Flush(Output);end
       else if Line='chat-off'then begin S.SetChatEnabled(False);C:=S.Config;WriteLn(S.URL);Flush(Output);end
       else if Line='chat-on'then begin S.SetChatEnabled(True);C:=S.Config;WriteLn(S.URL);Flush(Output);end
-      else if Copy(Line,1,11)='fixed-path='then begin
-        try S.SetFixedPath(Copy(Line,12,MaxInt));C:=S.Config;WriteLn(S.URL);
+      else if Copy(Line,1,11)='access-url='then begin
+        try S.SetAccessURL(Copy(Line,12,MaxInt));C:=S.Config;WriteLn(S.URL);
         except on E:Exception do WriteLn('REJECTED ',StringReplace(StringReplace(E.Message,#13,' ',[rfReplaceAll]),#10,' ',[rfReplaceAll]));end;Flush(Output);
       end
       else if Line='state'then begin
-        State:=TJSONObject.Create(['url',S.URL,'fixedURL',S.FixedURL,'fixedPath',S.FixedPath,'fixedAddress',S.FixedAddress,
+        State:=TJSONObject.Create(['url',S.URL,
           'running',S.Running,'upload',S.UploadAllowed,'chatEnabled',S.ChatEnabled,'address',S.Config.Address,'port',S.Config.Port]);
         try WriteLn(State.AsJSON);Flush(Output);finally State.Free;end;
       end
       else if Line='recreate'then begin FreeAndNil(S);S:=TNativeShare.Create;C:=S.Config;WriteLn(S.URL);Flush(Output);end
-      else if Line='restart'then begin S.Stop;S.Start(C);WriteLn(S.URL);Flush(Output);end;
+      else if Line='restart'then begin S.Stop;S.Start(C);WriteLn(S.URL);Flush(Output);end
+      else if Line='stop'then begin S.Stop;WriteLn(S.URL);Flush(Output);end
+      else if Line='start'then begin S.Start(C);WriteLn(S.URL);Flush(Output);end;
       if Line='root-link'then begin
         C:=S.Config;C.Root:=Folder+'\junction';
         try S.Start(C);WriteLn('UNEXPECTED root-link accepted');except on E:Exception do WriteLn('REJECTED ',E.Message);end;
@@ -80,18 +80,21 @@ begin
       if ParamStr(1)='serve'then begin Serve;Halt(0);end;
       Base:=ExpandFileName('lib\tests\share-state-'+IntToStr(GetCurrentProcessId));ForceDirectories(Base);SetEnvironmentVariable('LOCALAPPDATA',PChar(Base));
       Folder:=Base+'\files';OtherFolder:=Base+'\other';ForceDirectories(Folder);ForceDirectories(OtherFolder);
+      // Legacy address-mode keys must not restore a hidden URL prefix.
+      O:=TJSONObject.Create(['fixedAddress',True,'fixedToken','Old-Shared-Token']);try SaveState('share',O);finally O.Free;end;
       S:=TNativeShare.Create;
       try
         Check(S.Config.Address='0.0.0.0','fresh sharing configuration listens on all interfaces');
-        Check(not S.FixedAddress,'a fresh service defaults to rotating addresses');
+        Check(not S.Running and(S.URL=ShareAccessURL('0.0.0.0',8080))and(Copy(S.URL,Length(S.URL),1)='/'),'stopped service previews a direct root URL and ignores legacy mode/token keys');
         Check(S.ChatEnabled,'legacy or fresh configurations default to enabled chat');
         Addresses:=TStringList.Create;
         try ShareAddresses(Addresses);Check((Addresses.Count>0)and(Addresses[0]='0.0.0.0'),'all interfaces is the first listening-address choice');finally Addresses.Free;end;
-        S.SetFixedAddress(True);OriginalURL:=S.URL;
-        O:=LoadState('share');try ExpectedShare:=O.Get('fixedToken','');Check(S.FixedAddress and not S.Running and(Length(ExpectedShare)=32),'fixed mode can be configured before listening');finally O.Free;end;
-        C.Root:=Folder;C.Address:='127.0.0.1';C.Port:=FreePort;C.Upload:=True;C.Enabled:=True;S.Start(C);
-        Check(Pos('/'+ExpectedShare+'/',S.URL)>0,'the first fixed-mode start uses its persisted access path');
-        Check((S.FixedPath=ExpectedShare)and(S.FixedURL=S.URL),'legacy 32-hex paths remain valid fixed paths');
+        N:=FreePort;S.SetAccessURL('http://localhost:'+IntToStr(N)+'/');
+        Check(not S.Running and(S.Config.Address='127.0.0.1')and(S.Config.Port=N)and(S.URL=ShareAccessURL('127.0.0.1',N)),'a stopped service atomically saves localhost URL without starting a listener');
+        OriginalDisk:=Disk;S.SetAccessURL(S.URL);Check(Disk=OriginalDisk,'unchanged URL performs no persistence');
+        C:=S.Config;C.Root:=Folder;C.Upload:=True;C.Enabled:=True;S.Start(C);
+        Check(S.URL=Format('http://127.0.0.1:%d/',[C.Port]),'the listener exposes the directory directly at root');
+        O:=LoadState('share');try Check((O.Find('fixedAddress')=nil)and(O.Find('fixedToken')=nil),'saving direct sharing removes obsolete mode and token keys');finally O.Free;end;
         OriginalURL:=S.URL;S.SetChatEnabled(False);OriginalDisk:=Disk;
         Check(not S.ChatEnabled and S.Running and S.UploadAllowed and(S.URL=OriginalURL),'disabling chat preserves the listener, URL and ordinary upload permission');
         S.SetChatEnabled(False);Check(Disk=OriginalDisk,'unchanged chat permission is an idempotent no-op');
@@ -103,35 +106,29 @@ begin
         S.Save;S.SetUploadAllowed(False);S.SetUploadAllowed(True);
         O:=LoadState('share');try Check(not O.Get('chatEnabled',True),'ordinary save and upload toggles retain the independent disabled chat flag');finally O.Free;end;
         S.Free;S:=nil;S:=TNativeShare.Create;C:=S.Config;
-        Check(S.Running and not S.ChatEnabled and(S.URL=OriginalURL),'chat permission restores from JSON without changing the fixed address');
+        Check(S.Running and not S.ChatEnabled and(S.URL=OriginalURL),'chat permission restores from JSON without changing the direct address');
         S.SetChatEnabled(True);Check(S.ChatEnabled and S.UploadAllowed and(S.URL=OriginalURL),'reenabling chat does not change ordinary file policy or access URL');
-        S.Stop;S.SetFixedPath('/Team-Share_1/');
-        Check(not S.Running and(S.FixedPath='Team-Share_1')and(Pos('/Team-Share_1/',S.FixedURL)>0),'a stopped service can preview its normalized editable fixed URL');
-        S.Start(C);Check(S.URL=S.FixedURL,'the next start activates the preconfigured fixed path');
-        S.SetFixedPath('A');Check(S.FixedPath='A','one-character fixed paths are accepted');
-        S.SetFixedPath('/'+StringOfChar('Z',64)+'/');Check(Length(S.FixedPath)=64,'the 64-character fixed path boundary is accepted');
-        S.SetFixedPath('/Team-Share_1/');OriginalURL:=S.URL;OriginalDisk:=Disk;
-        S.SetFixedPath('Team-Share_1');Check((S.URL=OriginalURL)and(Disk=OriginalDisk),'applying an identical normalized fixed path performs no persistence');
-        InvalidFixedPath('');InvalidFixedPath('/');InvalidFixedPath('//share');InvalidFixedPath('share//');InvalidFixedPath('..');InvalidFixedPath('../share');
-        InvalidFixedPath('a/b');InvalidFixedPath('a\b');InvalidFixedPath('a?b');InvalidFixedPath('a#b');InvalidFixedPath('a%b');InvalidFixedPath('a.b');
-        InvalidFixedPath('含中文');InvalidFixedPath(' leading');InvalidFixedPath('trailing ');InvalidFixedPath('x'+#0+'y');InvalidFixedPath(StringOfChar('a',65));
+        S.Stop;OriginalURL:=S.URL;Check(not S.Running and(S.URL=OriginalURL),'Stop preserves a nonempty editable root preview');
+        N:=FreePort;S.SetAccessURL(Format('http://127.0.0.1:%d/',[N]));C:=S.Config;
+        Check(not S.Running and(C.Port=N),'editing a stopped URL persists the next listening endpoint');
+        S.Start(C);Check(S.URL=ShareAccessURL(C.Address,C.Port),'Start uses the exact configured root address');
+        OriginalURL:=S.URL;OriginalDisk:=Disk;
+        S.SetAccessURL(S.URL);Check(S.Running and(S.URL=OriginalURL)and(Disk=OriginalDisk),'identical active URL preserves listener and disk');
+        InvalidAccessURL('');InvalidAccessURL('/');InvalidAccessURL('https://127.0.0.1:8080/');InvalidAccessURL('http://127.0.0.1:80/');
+        InvalidAccessURL('http://user@127.0.0.1:8080/');InvalidAccessURL('http://127.0.0.1:8080/path');InvalidAccessURL('http://127.0.0.1:8080/?x=1');
+        InvalidAccessURL('http://127.0.0.1:8080/#fragment');InvalidAccessURL('http://example.com:8080/');InvalidAccessURL('http://203.0.113.99:8080/');
+        InvalidAccessURL('http://127.0.0.1:65536/');InvalidAccessURL('http://127.0.0.1:-1/');InvalidAccessURL('http://127.0.0.1:8080\path');
+        InvalidAccessURL('http://127.0.0.1:8080/%2f');InvalidAccessURL('http://127.0.0.1:8080//');InvalidAccessURL('http://127.0.0.1:8080'+#0+'/');
         ForceDirectories(StatePath('share')+'.tmp');
         try
-          N:=0;try S.SetFixedPath('CannotCommit');except on Exception do N:=1;end;
-          Check((N=1)and(S.URL=OriginalURL)and(S.FixedPath='Team-Share_1')and(Disk=OriginalDisk),'failed editable-path persistence leaves the active address and JSON intact');
+          N:=0;try S.SetAccessURL(Format('http://127.0.0.1:%d/',[FreePort]));except on Exception do N:=1;end;
+          Check((N=1)and(S.URL=OriginalURL)and S.Running and(Disk=OriginalDisk),'failed URL persistence preserves the active listener, root address and exact JSON');
         finally RemoveDir(StatePath('share')+'.tmp');end;
-        S.SetFixedAddress(False);InvalidFixedPath('not-allowed-in-random-mode');S.Stop;S.Start(C);
-        Check(S.URL<>OriginalURL,'random mode can use a new active path while retaining a configured fixed path');
-        S.SetFixedAddress(True);Check((S.URL=OriginalURL)and(S.FixedPath='Team-Share_1'),'reenabling fixed mode restores the saved custom path instead of replacing it with a random one');
+        N:=FreePort;S.SetAccessURL(Format('http://127.0.0.1:%d/',[N]));C:=S.Config;OriginalURL:=S.URL;
+        Check(S.Running and(C.Port=N)and(S.URL=ShareAccessURL('127.0.0.1',N)),'valid active URL switches to a committed listener');
         S.Free;S:=nil;S:=TNativeShare.Create;C:=S.Config;
-        Check(S.Running and(S.URL=OriginalURL)and(S.FixedPath='Team-Share_1'),'custom fixed paths survive service reconstruction and restart');
-        OriginalURL:=S.URL;S.SetFixedAddress(False);Check(not S.FixedAddress and(S.URL=OriginalURL),'disabling fixed mode does not interrupt the current listener');
-        S.Stop;S.Start(C);Check(S.URL<>OriginalURL,'a later random-mode start rotates the previously fixed access path');
-        OriginalURL:=S.URL;OriginalDisk:=Disk;ForceDirectories(StatePath('share')+'.tmp');
-        try
-          N:=0;try S.SetFixedAddress(True);except on Exception do N:=1;end;
-          Check((N=1)and not S.FixedAddress and S.Running and(S.URL=OriginalURL)and(Disk=OriginalDisk),'failed fixed-mode persistence preserves mode, running address and disk');
-        finally RemoveDir(StatePath('share')+'.tmp');end;
+        Check(S.Running and(S.URL=OriginalURL),'direct access address survives service reconstruction');
+        S.Stop;S.Start(C);Check(S.URL=OriginalURL,'service restart keeps the configured root URL');
         OriginalURL:=S.URL;S.SetUploadAllowed(False);
         Check(S.Running and not S.UploadAllowed and not S.Config.Upload and(S.URL=OriginalURL),'live permission revocation preserves listener and exact URL');
         O:=LoadState('share');try Check(not O.Get('upload',True)and O.Get('enabled',False),'live permission change persists without disabling the service');finally O.Free;end;
@@ -143,7 +140,7 @@ begin
           Check((N=1)and S.UploadAllowed and(S.URL=OriginalURL)and(Disk=OriginalDisk),'failed permission persistence leaves active policy and URL intact');
         finally RemoveDir(StatePath('share')+'.tmp');end;
         C:=S.Config;C.Upload:=False;S.Configure(C);Check(S.Running and not S.UploadAllowed and(S.URL=OriginalURL),'settings Configure changes only live permission at the same endpoint');
-        C.Upload:=True;S.Configure(C);Check(S.UploadAllowed and(S.URL=OriginalURL),'saving unchanged endpoint never rotates its token');
+        C.Upload:=True;S.Configure(C);Check(S.UploadAllowed and(S.URL=OriginalURL),'saving unchanged endpoint keeps its direct address');
         Before:=S.Config;OriginalURL:=S.URL;OriginalDisk:=Disk;
         Check(S.Running and S.Config.Enabled,'start commits running configuration');
         C:=Before;C.Port:=80;InvalidStart(C,'invalid port preserves active URL and disk');
@@ -163,13 +160,14 @@ begin
           try FillChar(A,SizeOf(A),0);A.sin_family:=AF_INET;A.sin_addr.S_addr:=htonl(INADDR_LOOPBACK);A.sin_port:=htons(C.Port);Check(bind(Busy,A,SizeOf(A))=0,'failed save leaves no candidate listener');finally closesocket(Busy);end;
         finally RemoveDir(StatePath('share')+'.tmp');end;
         C:=Before;C.Root:=OtherFolder;C.Upload:=False;S.Start(C);
-        Check(S.Running and(S.Config.Root=OtherFolder)and not S.Config.Upload and(S.URL<>OriginalURL),'same-endpoint commit reuses socket and rotates token');
+        Check(S.Running and(S.Config.Root=OtherFolder)and not S.Config.Upload and(S.URL=OriginalURL),'same-endpoint commit reuses socket and keeps the direct address');
         O:=LoadState('share');try Check((ReadPortablePath(O.Get('root',''))=OtherFolder)and not O.Get('upload',True)and O.Get('enabled',False),'same-endpoint commit persists exact state');finally O.Free;end;
         Before:=S.Config;OriginalURL:=S.URL;OriginalDisk:=Disk;
         ForceDirectories(StatePath('share')+'.tmp');
-        try C:=Before;C.Address:='0.0.0.0';InvalidStart(C,'overlapping interface save failure restores original listener and token');finally RemoveDir(StatePath('share')+'.tmp');end;
+        try C:=Before;C.Address:='0.0.0.0';InvalidStart(C,'overlapping interface save failure restores original listener and address');finally RemoveDir(StatePath('share')+'.tmp');end;
         C:=Before;C.Address:='0.0.0.0';S.Start(C);Check(S.Running and(S.Config.Address='0.0.0.0'),'same-port switch to wildcard succeeds');
         Check((Pos('http://0.0.0.0:',S.URL)=0)and(Pos('http://',S.URL)=1),'wildcard listener advertises a usable host address');
+        OriginalDisk:=Disk;S.SetAccessURL(S.URL);Check((S.Config.Address='0.0.0.0')and(Disk=OriginalDisk),'editing the advertised wildcard URL retains all-NIC binding without persistence');
         C.Address:='127.0.0.1';S.Start(C);Check(S.Running and(S.Config.Address='127.0.0.1'),'same-port switch back to selected interface succeeds');
         S.Stop;Check(not S.Running,'stop terminates listener');
         C.Port:=FreePort;S.Start(C);Check(S.Running,'restart creates a fresh listener');

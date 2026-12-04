@@ -194,7 +194,7 @@ const SharePageTemplate =
 'chatInput.addEventListener(''keydown'',event=>{if(event.key===''Enter''&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();if(!send.disabled)$(''#chat-compose'').requestSubmit()}});'+#10+
 'function safeAttachmentURL(value){'+#10+
 ' if(typeof value!==''string''||!value||value.startsWith(''/'')||/^[a-z][a-z0-9+.-]*:/i.test(value)||/[\\?#\u0000-\u0020]/u.test(value))return null;'+#10+
-' try{const url=new URL(value,chatRootURL);if(url.origin!==chatRootURL.origin||url.username||url.password||url.search||url.hash||!url.pathname.startsWith(chatRootURL.pathname))return null;const relative=url.pathname.slice(chatRootURL.pathname.length);if(!relative||relative.split(''/'').some(part=>{const decoded=decodeURIComponent(part);return decoded===''.''||decoded===''..''||/[\\/\u0000-\u001f\u007f]/u.test(decoded)}))return null;return url}catch{return null}'+#10+
+' try{if(value.split(''/'').some(part=>{const decoded=decodeURIComponent(part);return decoded===''.''||decoded===''..''||/[\\/\u0000-\u001f\u007f]/u.test(decoded)}))return null;const url=new URL(value,chatRootURL);if(url.origin!==chatRootURL.origin||url.username||url.password||url.search||url.hash||!url.pathname.startsWith(chatRootURL.pathname))return null;const relative=url.pathname.slice(chatRootURL.pathname.length);if(!relative)return null;return url}catch{return null}'+#10+
 '}'+#10+
 'function validMessage(message){'+#10+
 ' if(!message||!Number.isSafeInteger(message.id)||message.id<=0||typeof message.name!==''string''||typeof message.text!==''string''||typeof message.time!==''string''||codepoints(message.name)>24||codepoints(message.text)>1000)return false;'+#10+

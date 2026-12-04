@@ -64,7 +64,7 @@ function RenderSharePage(const Token,RelativeDirectory,CSRF:string;const Entries
 var Root,Relative,Path,Crumbs,Rows,Category,Href,PreviewHref,Name,Attributes,Title,Panel,DefaultView,Summary:string;
     V,Order,Parts:TStringList;I,J,Files,Folders,Images:Integer;E:TSharePageEntry;TimeText,ISOTime:string;
 begin
- Root:='/'+Token+'/';Relative:=RelativeDirectory;while(Relative<>'')and(Relative[Length(Relative)]='/')do Delete(Relative,Length(Relative),1);
+ Root:='/';if Token<>''then Root:=Root+Token+'/';Relative:=RelativeDirectory;while(Relative<>'')and(Relative[Length(Relative)]='/')do Delete(Relative,Length(Relative),1);
  V:=TStringList.Create;Order:=TStringList.Create;Parts:=TStringList.Create;
  try
   V.NameValueSeparator:='=';Files:=0;Folders:=0;Images:=0;Order.Sorted:=True;Order.Duplicates:=dupAccept;

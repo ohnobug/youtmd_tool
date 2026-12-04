@@ -120,10 +120,10 @@ try:
           'chat POST rejects a mismatched CSRF token')
     check(a.request('POST', body=body, headers={**a.headers, 'Origin': 'https://evil.invalid'})[0] == 403,
           'chat POST rejects a cross-origin sender')
-    check(a.request('GET', path='/wrong-token/?im=chat')[0] == 403,
-          'chat history is inaccessible without the sharing token')
-    check(a.request('POST', body=body, headers=a.headers, path='/wrong-token/?im=chat')[0] == 403,
-          'chat publishing is inaccessible without the sharing token')
+    check(a.request('GET', path='/old-token/?im=chat')[0] == 404,
+          'legacy token paths are not aliases for root chat history')
+    check(a.request('POST', body=body, headers=a.headers, path='/old-token/?im=chat')[0] == 404,
+          'legacy token paths cannot publish into root chat')
     check(a.request(path=a.url.path + 'nested/?im=chat')[0] == 404,
           'chat endpoint cannot be remapped into a shared subdirectory')
     check(a.request('HEAD')[0] == 405, 'chat only exposes its documented GET and POST methods')
@@ -185,7 +185,7 @@ try:
     b = Service(BASE / '乙方 独立')
     check(b.history()['messages'] == [] and b.history()['session'] != session,
           'another server instance has an independent history and session')
-    check(b.request(path=a.url.path + '?im=chat')[0] == 403, 'one server token cannot read another server instance')
+    check(b.request('POST', body=body, headers={**a.headers,'Origin':'http://'+b.url.netloc})[0] == 403, 'one server CSRF credential cannot publish into another server instance')
     old_path, old_csrf = a.url.path, a.csrf
     # An incomplete in-flight POST must be cancelled before chat is reset.
     slow = socket.create_connection((a.url.hostname, a.url.port), timeout=5)
@@ -198,58 +198,48 @@ try:
     check(time.monotonic() - started < 4, 'restart cancels a stalled chat request without waiting for its body deadline')
     a.auth()
     h = a.history()
-    check(h['messages'] == [] and h['lastId'] == 0 and h['session'] != session and a.url.path != old_path,
-          'stop and restart clear memory, reset IDs and rotate both session and access token')
-    check(a.request(path=old_path + '?im=chat')[0] == 403, 'the old token cannot read the restarted chat')
+    check(h['messages'] == [] and h['lastId'] == 0 and h['session'] != session and a.url.path == old_path == '/',
+          'stop and restart clear memory and rotate the session while preserving the direct root URL')
+    check(a.request('POST',body=body,headers={**a.headers,'X-CSRF-Token':old_csrf})[0] == 403, 'restart rejects the old CSRF credential even though the root URL is unchanged')
     check(a.post('IM-new', 'new session')[0] == 201 and a.history()['lastId'] == 1,
           'new chat continues normally after cleanup')
     original_url = a.url.geturl()
     h = a.history()
     original_session, original_csrf = h['session'], a.csrf
-    a.command('fixed-on')
+    a.command('access-url='+original_url)
     check(a.url.geturl() == original_url and a.history() == h,
-          'enabling a fixed address keeps the active URL and entire chat session intact')
+          'applying the existing direct URL keeps the listener and chat session intact')
     a.auth()
-    check(a.csrf == original_csrf, 'enabling a fixed address does not rotate the live CSRF token')
+    check(a.csrf == original_csrf, 'same-URL edits never rotate the active CSRF credential')
     share_config = next((a.folder / 'state').rglob('config.json'))
     stored = json.loads(share_config.read_text(encoding='utf8'))['share']
-    check(stored['fixedAddress'] is True and stored['fixedToken'] == a.url.path.strip('/'),
-          'fixed mode persists the current token in the single configuration file')
+    check('fixedAddress' not in stored and 'fixedToken' not in stored,
+          'direct sharing persists no obsolete address mode or access token')
     old_headers = a.headers.copy()
     a.command('restart')
     a.auth()
     h = a.history()
     check(a.url.geturl() == original_url and h['messages'] == [] and h['lastId'] == 0 and h['session'] != original_session,
-          'fixed mode preserves the complete URL across stop/start but clears chat and rotates its session')
+          'stop/start keeps the direct URL but resets transient chat and rotates the session')
     check(a.csrf != original_csrf and a.request('POST', body=body, headers=old_headers)[0] == 403,
-          'fixed URL never preserves a stale session CSRF credential')
+          'the same root URL never preserves a stale session CSRF credential')
     original_session, original_csrf = h['session'], a.csrf
     a.command('recreate')
     a.auth()
     h = a.history()
     check(a.url.geturl() == original_url and h['messages'] == [] and h['session'] != original_session and a.csrf != original_csrf,
-          'destroying and reconstructing the service recovers its fixed URL with fresh CSRF and chat state')
-    check(a.post('IM-fixed', 'fixed address survives restart')[0] == 201,
-          'chat publishing works after a fixed-mode service reconstruction')
-    h = a.history()
-    original_csrf = a.csrf
-    a.command('fixed-off')
+          'reconstructing the service preserves the root URL with fresh CSRF and chat state')
+    check(a.post('IM-root', 'direct address survives restart')[0] == 201,
+          'chat publishing works after a direct-root service reconstruction')
+    a.command('stop')
+    check(a.url.geturl() == original_url, 'stopped service still previews its configured direct URL')
+    a.command('start')
     a.auth()
-    check(a.url.geturl() == original_url and a.history() == h and a.csrf == original_csrf,
-          'switching back to random mode keeps the current URL, messages and CSRF alive')
-    stored = json.loads(share_config.read_text(encoding='utf8'))['share']
-    check(stored['fixedAddress'] is False, 'random mode selection persists without an immediate listener restart')
-    a.command('restart')
-    a.auth()
-    check(a.url.geturl() != original_url and a.history()['messages'] == [],
-          'the next random-mode start rotates the access path and resets chat')
-    original_url = a.url.geturl()
-    a.command('recreate')
-    a.auth()
-    check(a.url.geturl() != original_url, 'random-mode service reconstruction still generates a fresh access path')
+    check(a.url.geturl() == original_url and a.history()['messages'] == [],
+          'starting a stopped listener preserves its direct URL and clears chat')
     configs = list(BASE.rglob('config.json'))
     check(configs and all(b'retention-' not in p.read_bytes() and b'parallel-' not in p.read_bytes()
-                         and b'new session' not in p.read_bytes() and b'fixed address survives restart' not in p.read_bytes() for p in configs),
+                         and b'new session' not in p.read_bytes() and b'direct address survives restart' not in p.read_bytes() for p in configs),
           'chat messages are never written into persistent user configuration')
     print('PASS', checks, 'real native IM chat HTTP checks', flush=True)
 finally:

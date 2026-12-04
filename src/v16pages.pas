@@ -26,16 +26,14 @@ Type
       FUpload,FChatEnabled: TCheckBox;
       FStatus: TLabel;
       FStart,FBrowse,FCopyURL:TButton;
-      FApplyAddress,FQRCode:TButton;FAddressError:TLabel;FAddressDirty:Boolean;
-      FFixed:TV16CheckBox;FAddressMode:TLabel;
+      FApplyAddress,FQRCode:TButton;FAddressError:TLabel;FAddressDirty,FBindingDirty:Boolean;
       FUpdatingUpload:Boolean;
       procedure UpdateState;
       procedure UploadChanged(Sender:TObject);
       procedure UploadLabelClick(Sender:TObject);
       procedure ChatEnabledChanged(Sender:TObject);
       procedure ChatLabelClick(Sender:TObject);
-      procedure FixedChanged(Sender:TObject);
-      procedure FixedLabelClick(Sender:TObject);
+      procedure BindingEdited(Sender:TObject);
       procedure ApplyAddress(Sender:TObject);
       procedure AddressEdited(Sender:TObject);
       procedure AddressKeyDown(Sender:TObject;var Key:Word;Shift:TShiftState);
@@ -219,66 +217,60 @@ begin
   Scroll:=TV16ScrollBox.Create(Self);Scroll.Parent:=Self;Scroll.SetBounds(0,0,572,409);Scroll.BorderStyle:=bsNone;Scroll.Color:=V16Background;Scroll.HorzScrollBar.Visible:=False;
   Card:=V16Card(Self,Scroll,Types.Rect(0,0,555,181),'共享设置');
   L('共享目录',13,35,Card);FRoot:=E(C.Root,13,58,451,Card);FBrowse:=B('选择目录',472,58,72,@Browse,Card);
-  L('服务端口',13,108,Card);FPort:=N(C.Port,1024,65535,444,101,100,Card);V16Rule(Self,Card,138,555);
+  L('服务端口',13,108,Card);FPort:=N(C.Port,1024,65535,444,101,100,Card);FPort.Name:='SharePort';V16Rule(Self,Card,138,555);
   with L('允许上传',13,146,Card)do begin Name:='ShareUploadLabel';Cursor:=crHandPoint;OnClick:=@UploadLabelClick;end;
   FUpload:=CB('',243,143,Card);FUpload.Name:='ShareUploadAllowed';FUpload.Width:=16;FUpload.Checked:=C.Upload;FUpload.OnChange:=@UploadChanged;
   with L('开启聊天',285,146,Card)do begin Name:='ShareChatLabel';Cursor:=crHandPoint;OnClick:=@ChatLabelClick;end;
   FChatEnabled:=CB('',527,143,Card);FChatEnabled.Name:='ShareChatEnabled';FChatEnabled.Width:=16;FChatEnabled.Checked:=Services.Share.ChatEnabled;FChatEnabled.OnChange:=@ChatEnabledChanged;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,189,555,389),'服务状态');
+  Card:=V16Card(Self,Scroll,Types.Rect(0,189,555,397),'服务状态');Card.Name:='ShareServiceStatus';
   L('运行状态',13,41,Card);FStatus:=L('● 未运行',430,41,Card);FStatus.AutoSize:=False;FStatus.Width:=114;FStatus.Alignment:=taRightJustify;
   FQRCode:=B('扫码打开',335,32,82,@QRCodeClick,Card);FQRCode.Name:='ShareQRCode';
-  L('地址模式',13,71,Card);
-  FAddressMode:=L('',405,71,Card);FAddressMode.AutoSize:=False;FAddressMode.Width:=88;FAddressMode.Alignment:=taRightJustify;FAddressMode.Cursor:=crHandPoint;FAddressMode.OnClick:=@FixedLabelClick;
-  FFixed:=TV16CheckBox.Create(Self);FFixed.Name:='ShareFixedAddress';FFixed.Caption:='';FFixed.Parent:=Card;FFixed.SetBounds(505,66,38,24);FFixed.SwitchStyle:=True;FFixed.OnChange:=@FixedChanged;
-  L('访问地址',13,101,Card);FURL:=E('',13,125,467,Card);FURL.Name:='ShareAccessURL';FURL.ReadOnly:=True;FURL.TextHint:='服务未启动';FURL.OnChange:=@AddressEdited;FURL.OnKeyDown:=@AddressKeyDown;
-  FApplyAddress:=B('应用',426,125,54,@ApplyAddress,Card);FApplyAddress.Name:='ShareApplyAddress';
-  FCopyURL:=B('复制',488,125,54,@CopyURL,Card);
-  FAddressError:=L('',13,162,Card);FAddressError.Name:='ShareAddressError';FAddressError.Caption:='';FAddressError.AutoSize:=False;FAddressError.Width:=529;FAddressError.Height:=30;FAddressError.WordWrap:=True;FAddressError.Font.Height:=-11;FAddressError.Font.Color:=$4545C8;FAddressError.Visible:=False;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,397,555,557),'使用说明');
+  L('监听地址',13,77,Card);FAddress:=Combo('',235,70,309,Card);FAddress.Name:='ShareListenAddress';FAddress.Style:=csDropDownList;ShareAddresses(FAddress.Items);FAddress.Text:=C.Address;
+  L('访问地址',13,111,Card);FURL:=E('',13,135,405,Card);FURL.Name:='ShareAccessURL';FURL.OnChange:=@AddressEdited;FURL.OnKeyDown:=@AddressKeyDown;
+  FApplyAddress:=B('应用',426,135,54,@ApplyAddress,Card);FApplyAddress.Name:='ShareApplyAddress';
+  FCopyURL:=B('复制',488,135,54,@CopyURL,Card);FCopyURL.Name:='ShareCopyAddress';
+  FAddressError:=L('',13,170,Card);FAddressError.Name:='ShareAddressError';FAddressError.Caption:='';FAddressError.AutoSize:=False;FAddressError.Width:=529;FAddressError.Height:=30;FAddressError.WordWrap:=True;FAddressError.Font.Height:=-11;FAddressError.Font.Color:=$4545C8;FAddressError.Visible:=False;
+  Card:=V16Card(Self,Scroll,Types.Rect(0,405,555,497),'使用说明');
   with L('同一网络的设备可通过浏览器聊天、下载文件；允许上传后，',13,39,Card)do Font.Height:=-12;
   with L('对方把文件拖入网页即可上传。',13,60,Card)do Font.Height:=-12;
-  L('监听地址',13,96,Card);FAddress:=Combo('',235,89,309,Card);FAddress.Style:=csDropDown;ShareAddresses(FAddress.Items);FAddress.Text:=C.Address;
+  FAddress.OnChange:=@BindingEdited;FPort.OnChange:=@BindingEdited;
   FStart:=B('开启服务',472,510,72,@Toggle,Scroll);TV16Button(FStart).Primary:=True;
   UpdateState;
 end;
 procedure TSharePage.UpdateState;
-var Active:Boolean;D,W:Integer;AddressValue:string;F:TCustomForm;
+var Active:Boolean;AddressValue:string;
 begin
  Active:=Services.Share.Running;FRoot.Enabled:=not Active;FBrowse.Enabled:=not Active;FPort.Enabled:=not Active;FUpload.Enabled:=True;FAddress.Enabled:=not Active;
  FUpdatingUpload:=True;try
-  FUpload.Checked:=Services.Share.UploadAllowed;FFixed.Checked:=Services.Share.FixedAddress;FChatEnabled.Checked:=Services.Share.ChatEnabled;
-  AddressValue:='';if FFixed.Checked then AddressValue:=Services.Share.FixedURL else if Active then AddressValue:=Services.Share.URL;
-  if not FAddressDirty or not FFixed.Checked then FURL.Text:=AddressValue;
+  FUpload.Checked:=Services.Share.UploadAllowed;FChatEnabled.Checked:=Services.Share.ChatEnabled;
+  if not FAddressDirty then begin
+   AddressValue:=Services.Share.URL;
+   if FBindingDirty then try AddressValue:=ShareAccessURL(Trim(FAddress.Text),FPort.Value);except on E:Exception do AddressValue:=FURL.Text;end;
+   FURL.Text:=AddressValue;
+  end;
  finally FUpdatingUpload:=False;end;
- FStart.Caption:='开启服务';FStatus.Caption:='● 未运行';FStatus.Font.Color:=V16Muted;FCopyURL.Enabled:=Active;FQRCode.Enabled:=Active;
+ FStart.Caption:='开启服务';FStatus.Caption:='● 未运行';FStatus.Font.Color:=V16Muted;FCopyURL.Enabled:=True;FQRCode.Enabled:=True;
  if Active then begin FStart.Caption:='停止服务';FStatus.Caption:='● 共享中';FStatus.Font.Color:=$5E8625;end;
- FURL.ReadOnly:=not FFixed.Checked;FApplyAddress.Visible:=FFixed.Checked;
- D:=96;F:=GetParentForm(Self);if F<>nil then D:=F.PixelsPerInch;
- W:=467;if FFixed.Checked then W:=405;FURL.Parent.Width:=MulDiv(W,D,96);FURL.Width:=FURL.Parent.Width-MulDiv(18,D,96);
- if FFixed.Checked then FAddressMode.Caption:='固定地址'else FAddressMode.Caption:='随机地址';
+ FURL.ReadOnly:=False;
 end;
 procedure TSharePage.QRCodeClick(Sender:TObject);
 begin
- if Services.Share.FixedAddress and FAddressDirty then begin ApplyAddress(nil);if FAddressDirty then Exit;end;
- if Services.Share.Running then ShowShareQRCode(GetParentForm(Self),Services.Share.URL);
+ if FAddressDirty or FBindingDirty then begin ApplyAddress(nil);if FAddressDirty or FBindingDirty then Exit;end;
+ ShowShareQRCode(GetParentForm(Self),Services.Share.URL);
 end;
 procedure TSharePage.AddressEdited(Sender:TObject);
 begin if FUpdatingUpload then Exit;FAddressDirty:=True;FAddressError.Caption:='';FAddressError.Visible:=False;end;
 procedure TSharePage.AddressKeyDown(Sender:TObject;var Key:Word;Shift:TShiftState);
 begin if(Key=VK_RETURN)and not FURL.ReadOnly then begin Key:=0;ApplyAddress(Sender);end;end;
 procedure TSharePage.ApplyAddress(Sender:TObject);
-var Value,Base,Prefix:string;I:Integer;
+var C:TShareConfig;
 begin
- if not Services.Share.FixedAddress then Exit;
  try
-  Value:=Trim(FURL.Text);Base:=Services.Share.FixedURL;
-  if Pos('://',Value)>0 then begin
-   I:=8;while(I<=Length(Base))and(Base[I]<>'/')do Inc(I);Prefix:=Copy(Base,1,I-1);
-   if not SameText(Copy(Value,1,Length(Prefix)),Prefix)or(Length(Value)<=Length(Prefix))or(Value[Length(Prefix)+1]<>'/')then
-    raise Exception.Create('只能修改地址末尾路径，IP 和端口请在共享设置中修改。');
-   Value:=Copy(Value,Length(Prefix)+1,MaxInt);
-  end;
-  Services.Share.SetFixedPath(Value);FAddressDirty:=False;FAddressError.Caption:='';FAddressError.Visible:=False;UpdateState;
+  if FBindingDirty and not FAddressDirty then begin
+   C:=Services.Share.Config;C.Address:=Trim(FAddress.Text);C.Port:=FPort.Value;Services.Share.Configure(C);
+  end else Services.Share.SetAccessURL(Trim(FURL.Text));
+  FUpdatingUpload:=True;try C:=Services.Share.Config;FAddress.Text:=C.Address;FPort.Value:=C.Port;finally FUpdatingUpload:=False;end;
+  FAddressDirty:=False;FBindingDirty:=False;FAddressError.Caption:='';FAddressError.Visible:=False;UpdateState;
  except on E:Exception do begin FAddressError.Caption:=E.Message;FAddressError.Visible:=True;end;end;
 end;
 procedure TSharePage.UploadLabelClick(Sender:TObject);
@@ -291,13 +283,10 @@ begin
  try Services.Share.SetChatEnabled(FChatEnabled.Checked);UpdateState;
  except on E:Exception do begin UpdateState;MessageDlg(E.Message,mtError,[mbOK],0);end;end;
 end;
-procedure TSharePage.FixedLabelClick(Sender:TObject);
-begin FFixed.Checked:=not FFixed.Checked;end;
-procedure TSharePage.FixedChanged(Sender:TObject);
+procedure TSharePage.BindingEdited(Sender:TObject);
 begin
  if FUpdatingUpload then Exit;
- try Services.Share.SetFixedAddress(FFixed.Checked);FAddressDirty:=False;FAddressError.Caption:='';FAddressError.Visible:=False;UpdateState;
- except on E:Exception do begin UpdateState;MessageDlg(E.Message,mtError,[mbOK],0);end;end;
+ FBindingDirty:=True;FAddressDirty:=False;FAddressError.Caption:='';FAddressError.Visible:=False;UpdateState;
 end;
 procedure TSharePage.UploadChanged(Sender:TObject);
 begin
@@ -320,10 +309,8 @@ Procedure TSharePage.Save;
 
 Var C: TShareConfig;
 Begin
-  if Services.Share.FixedAddress and FAddressDirty then begin ApplyAddress(nil);if FAddressDirty then raise Exception.Create(FAddressError.Caption);end;
-  C.Root := Trim(FRoot.Text);
-  C.Address := Trim(FAddress.Text);
-  C.Port := FPort.Value;
+  if FAddressDirty or FBindingDirty then begin ApplyAddress(nil);if FAddressDirty or FBindingDirty then raise Exception.Create(FAddressError.Caption);end;
+  C:=Services.Share.Config;C.Root := Trim(FRoot.Text);
   C.Upload := FUpload.Checked;
   C.Enabled := Services.Share.Running;
   Services.Share.Configure(C);
@@ -345,10 +332,8 @@ Begin
       End
     Else
       Begin
-        if Services.Share.FixedAddress and FAddressDirty then begin ApplyAddress(nil);if FAddressDirty then Exit;end;
-        C.Root := Trim(FRoot.Text);
-        C.Address := Trim(FAddress.Text);
-        C.Port := FPort.Value;
+        if FAddressDirty or FBindingDirty then begin ApplyAddress(nil);if FAddressDirty or FBindingDirty then Exit;end;
+        C:=Services.Share.Config;C.Root := Trim(FRoot.Text);
         C.Upload := FUpload.Checked;
         C.Enabled := True;
         Services.Share.Start(C);
@@ -362,8 +347,8 @@ End;
 End;
 Procedure TSharePage.CopyURL(Sender:TObject);
 Begin
-  if Services.Share.FixedAddress and FAddressDirty then begin ApplyAddress(nil);if FAddressDirty then Exit;end;
-  If Services.Share.Running Then Clipboard.AsText := Services.Share.URL;
+  if FAddressDirty or FBindingDirty then begin ApplyAddress(nil);if FAddressDirty or FBindingDirty then Exit;end;
+  Clipboard.AsText := Services.Share.URL;
 End;
 constructor TCursorPage.Create(AOwner:TComponent);
 var I:Integer;Scroll:TScrollBox;Card:TV16Card;RoleName:TLabel;

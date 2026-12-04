@@ -23,7 +23,7 @@ async function send(page,text){await page.locator("#chat-input").fill(text);awai
  try{
   server=spawn(executable,["serve",fixture],{cwd:root,stdio:["pipe","pipe","pipe"]});let stderr="";server.stderr.on("data",chunk=>stderr+=chunk);server.on("error",error=>{console.error(error);process.exitCode=1});
   readline.createInterface({input:server.stdout}).on("line",line=>{const waiter=waiters.shift();if(waiter)waiter(line.trim());else lines.push(line.trim())});
-  baseURL=new URL(await nextLine()).href;assert.equal(new URL(baseURL).hostname,"127.0.0.1");await authenticate();
+  baseURL=new URL(await nextLine()).href;assert.equal(new URL(baseURL).hostname,"127.0.0.1");assert.equal(new URL(baseURL).pathname,"/","production sharing uses a direct root address");await authenticate();
   browser=await chromium.launch({headless:true,executablePath:process.env.OWC_TEST_BROWSER||"C:/Program Files/Google/Chrome/Application/chrome.exe"});
   const firstContext=await browser.newContext({viewport:{width:1360,height:1000}}),secondContext=await browser.newContext({viewport:{width:1280,height:900}});
   const a=await visit(firstContext),b=await visit(secondContext);
@@ -58,9 +58,8 @@ async function send(page,text){await page.locator("#chat-input").fill(text);awai
   let failPost=true,postFailures=0;
   await a.route(url=>url.searchParams.get("im")==="chat",async route=>{if(failPost&&route.request().method()==="POST"){postFailures++;await route.fulfill({status:503,body:"synthetic busy response"})}else await route.continue()});
   await a.locator("#chat-input").fill("发送失败后保留的内容");await a.locator("#chat-send").click();await a.waitForFunction(()=>!document.querySelector("#chat-error").hidden);await a.waitForTimeout(1300);check(postFailures===1&&await a.locator("#chat-input").inputValue()==="发送失败后保留的内容","failed send keeps the draft and never automatically replays it");failPost=false;await a.locator("#chat-send").click();await contains(b,"发送失败后保留的内容");
-  const previousURL=baseURL;await command("fixed-on");await authenticate();if(baseURL!==previousURL){await a.goto(baseURL);await b.goto(baseURL);await ready(a);await ready(b)}
   failPoll=true;await b.waitForFunction(()=>document.querySelector("#chat-panel").dataset.state==="retrying");await b.locator("#chat-input").fill("重启后仍保留的草稿");
-  const oldSession=(await history()).session,fixedURL=baseURL;await command("restart");check(baseURL===fixedURL&&(await history()).session!==oldSession,"native fixed URL restart keeps the address and rotates the in-memory conversation");
+  const oldSession=(await history()).session,directURL=baseURL;await command("restart");check(baseURL===directURL&&new URL(baseURL).pathname==='/'&&(await history()).session!==oldSession,"native direct-root restart keeps IP and port while rotating the in-memory conversation");
   await b.locator("#chat-send").click();await b.waitForFunction(()=>!document.querySelector("#chat-reload").hidden);check(await b.locator("#chat-input").inputValue()==="重启后仍保留的草稿"&&await b.locator("#chat-send").isDisabled(),"real stale-CSRF refusal preserves the draft and offers explicit page refresh");
   await a.waitForFunction(()=>!document.querySelector("#chat-reload").hidden&&document.querySelectorAll(".chat-message").length===0);check(true,"GET detects a new session, clears old messages and requires fresh send credentials");
   failPoll=false;await b.locator("#chat-reload").click();await ready(b);await authenticate();await send(b,"刷新后重新发送");check((await history()).messages.some(message=>message.text==="刷新后重新发送"),"explicit refresh obtains the new CSRF and restores real sending");

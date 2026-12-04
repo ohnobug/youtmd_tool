@@ -60,7 +60,7 @@ The page automatically assigns a random visitor number. Users may change their n
 
 Refresh reloads the current service session's latest 200 messages. New messages do not pull users away from older content; a new-message button returns to the latest message. Connection failures retry with status feedback. Failed sends retain their draft and are never automatically replayed.
 
-Random addresses are read-only and change on service restart. In fixed mode, edit the trailing path in the full address, then click **应用** (Apply) or press Enter and copy the updated URL. IP and port are changed in their settings. Fixed mode retains the URL path, **not the computer's IP address**; network, IP or port changes still require checking and copying the full address. Restarting either mode clears chat and rotates send credentials. An old fixed-URL page offers an explicit Refresh action before sending again.
+The sharing URL is directly **`http://local-IP:port/`**, with no random/fixed path or access suffix. Edit the complete local IPv4/port address and click **应用** (Apply) or press Enter. A preview appears before starting, but connections require the service to be on. Network/IP/port changes require copying the current address again. A restart clears chat and rotates send credentials. If the URL is unchanged, the old page offers Refresh; otherwise reopen the new URL.
 
 The native IM page's **扫码打开** opens a QR for the sharing home page. The web topbar uses the current directory instead, displaying its full address and Copy. Connect the phone to the same LAN before scanning. Use Close, Escape or the backdrop to dismiss the dialog. QR generation stays local, without an external QR service.
 

@@ -29,7 +29,7 @@ async function layout(page,width,height){
  for(let i=0;i<60;i++)fs.writeFileSync(path.join(fixture,"合成文档-"+String(i).padStart(2,"0")+".txt"),"sample "+i);
  fs.writeFileSync(path.join(fixture,"缩略图.png"),Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64"));
  try{
-  server=spawn(executable,["serve",fixture],{cwd:root,stdio:["pipe","pipe","pipe"]});server.stderr.on("data",chunk=>process.stderr.write(chunk));readline.createInterface({input:server.stdout}).on("line",line=>{const waiter=waiters.shift();if(waiter)waiter(line.trim());else lines.push(line.trim())});url=new URL(await nextLine()).href;assert.equal(new URL(url).hostname,"127.0.0.1");
+  server=spawn(executable,["serve",fixture],{cwd:root,stdio:["pipe","pipe","pipe"]});server.stderr.on("data",chunk=>process.stderr.write(chunk));readline.createInterface({input:server.stdout}).on("line",line=>{const waiter=waiters.shift();if(waiter)waiter(line.trim());else lines.push(line.trim())});url=new URL(await nextLine()).href;assert.equal(new URL(url).hostname,"127.0.0.1");assert.equal(new URL(url).pathname,"/","direct root URL");
   browser=await chromium.launch({headless:true,executablePath:process.env.OWC_TEST_BROWSER||"C:/Program Files/Google/Chrome/Application/chrome.exe"});
   const ca=await browser.newContext({viewport:{width:1366,height:900}}),cb=await browser.newContext({viewport:{width:1366,height:900}}),a=await visit(ca),b=await visit(cb);
   check(await a.locator("#chat-count").count()===0&&!await a.getByText("直接下载原文件，不改变文件内容",{exact:true}).count(),"removed counter and download disclaimer stay absent");

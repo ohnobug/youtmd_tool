@@ -3,7 +3,7 @@ program V16SettingsTests;
 {$R ../app.res}
 uses Interfaces,Forms,Classes,SysUtils,Math,Types,Windows,Controls,Graphics,StdCtrls,
   ComCtrls,ExtCtrls,Spin,fpjson,LMessages,SettingsDialog,V16Pages,V16Style,V16ScrollBox,
-  DesktopServices,WidgetModel,V16Storage,AppConfig,CursorThemes,V16DesktopPreview,TestWindowIsolation;
+  DesktopServices,WidgetModel,V16Storage,AppConfig,CursorThemes,V16DesktopPreview,TestWindowIsolation,NativeShare;
 type
   TFixtureWindows=record Visible,Taskbar:Integer;end;
   PFixtureWindows=^TFixtureWindows;
@@ -428,17 +428,30 @@ begin
   Check(StateText('cursor')=SavedState,'all cancelled cursor actions leave the saved configuration untouched');
 end;
 procedure ShareLayoutRegression;
-var Share:TSharePage;URL:TEdit;CopyURL:TButton;K:Integer;Frame:TWinControl;
+var Share:TSharePage;URL:TEdit;CopyURL,ApplyURL:TButton;Listen:TComboBox;K:Integer;Frame,Status:TWinControl;
   Scroll:TV16ScrollBox;LastCard:TV16Card;Edge,Bottom:TPoint;
 begin
-  F.SelectToolPage(5);Share:=TSharePage(Owned(F,TSharePage));URL:=nil;
-  for K:=0 to Share.ComponentCount-1 do if(Share.Components[K]is TEdit)and TEdit(Share.Components[K]).ReadOnly then URL:=TEdit(Share.Components[K]);
-  CopyURL:=TButton(Owned(Share,TButton,'复制'));
-  Check((URL<>nil)and(CopyURL<>nil),'share URL and copy action are visible native controls');Frame:=URL.Parent;
+  F.SelectToolPage(5);Share:=TSharePage(Owned(F,TSharePage));
+  Check(Share<>nil,'share page remains a real native pane');
+  Check((Share.FindComponent('ShareAccessURL')is TEdit)and(Share.FindComponent('ShareCopyAddress')is TButton)and
+    (Share.FindComponent('ShareApplyAddress')is TButton)and(Share.FindComponent('ShareListenAddress')is TComboBox)and
+    (Share.FindComponent('ShareServiceStatus')is TV16Card),'share address actions and binding are identified by stable native component names');
+  URL:=TEdit(Share.FindComponent('ShareAccessURL'));CopyURL:=TButton(Share.FindComponent('ShareCopyAddress'));
+  ApplyURL:=TButton(Share.FindComponent('ShareApplyAddress'));Listen:=TComboBox(Share.FindComponent('ShareListenAddress'));
+  Status:=TWinControl(Share.FindComponent('ShareServiceStatus'));Frame:=URL.Parent;
+  Check(URL.Visible and CopyURL.Visible and ApplyURL.Visible and not URL.ReadOnly and Assigned(URL.OnChange)and Assigned(URL.OnKeyDown)and
+    Assigned(CopyURL.OnClick)and Assigned(ApplyURL.OnClick),'editable share URL and real copy/apply controls retain their interaction handlers');
+  Check((Frame.Parent=Status)and(Listen.Parent=Status)and(Listen.Style=csDropDownList),'service status contains both the editable URL and native listen-address selector');
   Check(Abs(Frame.Left-MulDiv(13,PPI,96))<=1,'share URL occupies its separate line at '+IntToStr(PPI));
-  Check((Abs(Frame.Top-MulDiv(125,PPI,96))<=1)and(Abs(Frame.Width-MulDiv(467,PPI,96))<=1),'share URL row keeps reference geometry at '+IntToStr(PPI));
+  Check((Abs(Frame.Top-MulDiv(135,PPI,96))<=1)and(Abs(Frame.Width-MulDiv(405,PPI,96))<=1),'editable root URL row keeps its current geometry at '+IntToStr(PPI));
+  Check((Abs(ApplyURL.Left-MulDiv(426,PPI,96))<=1)and(Abs(ApplyURL.Top-Frame.Top)<=1)and
+    (Frame.Left+Frame.Width<ApplyURL.Left)and(ApplyURL.Left+ApplyURL.Width<CopyURL.Left),'Apply fits between the address and copy without overlap at '+IntToStr(PPI));
   Check((Abs(CopyURL.Left-MulDiv(488,PPI,96))<=1)and(Abs(CopyURL.Top-Frame.Top)<=1),'copy action aligns beside the URL frame at '+IntToStr(PPI));
-  Check(not Services.Share.Running and not CopyURL.Enabled and(URL.Text=''),'inactive share disables copy and exposes no stale URL');
+  Check(not Services.Share.Running and CopyURL.Enabled and ApplyURL.Enabled and Listen.Enabled and
+    (URL.Text=ShareAccessURL(Services.Share.Config.Address,Services.Share.Config.Port))and(URL.Text=Services.Share.URL),
+    'inactive share previews the configured root URL with usable copy, apply and listener controls');
+  Check((Share.FindComponent('ShareFixedAddress')=nil)and(URL.Text[Length(URL.Text)]='/'),
+    'the removed random/fixed address switch is absent and the preview ends at service root');
   Scroll:=nil;LastCard:=nil;
   for K:=0 to Share.ComponentCount-1 do begin
     if Share.Components[K]is TV16ScrollBox then Scroll:=TV16ScrollBox(Share.Components[K]);
