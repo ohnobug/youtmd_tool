@@ -1,5 +1,17 @@
 # V16 本地版本检查点与回退
 
+## dev IM 紧凑排版与内嵌二维码（2026-12-04）
+
+改版前基线 `073f5392e831ff2076919e7c10a8f41e447426be` 和标签 `checkpoint-2026-12-04-before-inline-share-layout` 已推送到 `ohnobug/youtmd_tool`。本轮完成点由 `checkpoint-2026-12-04-dev-inline-share-layout` 标记，提交号可通过 `git rev-parse checkpoint-2026-12-04-dev-inline-share-layout^{commit}` 查询。
+
+仅撤销本轮 IM 页排版和内嵌二维码，保留无后缀共享地址及 OCR 修复：
+
+```powershell
+git revert --no-edit checkpoint-2026-12-04-dev-inline-share-layout
+```
+
+不回滚用户配置、共享文件、截图、录像或官网仓库。软件沿用现有便携数据和单 JSON 配置；不创建 Release、不部署官网，先前公开发布版本保持不变。
+
 ## dev 直接共享地址与识别结果窗口（2026-12-04）
 
 改造前基线 `156bffc2a6d984e49a202f6021e7932d095f3985` 和标签 `checkpoint-2026-12-04-before-direct-share-root` 已先推送到 `ohnobug/youtmd_tool`。本轮完成点由 `checkpoint-2026-12-04-dev-direct-share-ocr` 标记，提交号可通过 `git rev-parse checkpoint-2026-12-04-dev-direct-share-ocr^{commit}` 查询。

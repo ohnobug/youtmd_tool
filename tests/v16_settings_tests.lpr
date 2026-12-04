@@ -428,41 +428,58 @@ begin
   Check(StateText('cursor')=SavedState,'all cancelled cursor actions leave the saved configuration untouched');
 end;
 procedure ShareLayoutRegression;
-var Share:TSharePage;URL:TEdit;CopyURL,ApplyURL:TButton;Listen:TComboBox;K:Integer;Frame,Status:TWinControl;
-  Scroll:TV16ScrollBox;LastCard:TV16Card;Edge,Bottom:TPoint;
+var Share:TSharePage;URL:TEdit;CopyURL,ApplyURL:TButton;Listen:TComboBox;K:Integer;Frame,Status,SettingsCard:TWinControl;
+  Scroll:TV16ScrollBox;QRCode:TPaintBox;Badge:TControl;Upload,Chat:TCheckBox;UploadLabel,ChatLabel:TLabel;
 begin
   F.SelectToolPage(5);Share:=TSharePage(Owned(F,TSharePage));
   Check(Share<>nil,'share page remains a real native pane');
   Check((Share.FindComponent('ShareAccessURL')is TEdit)and(Share.FindComponent('ShareCopyAddress')is TButton)and
     (Share.FindComponent('ShareApplyAddress')is TButton)and(Share.FindComponent('ShareListenAddress')is TComboBox)and
-    (Share.FindComponent('ShareServiceStatus')is TV16Card),'share address actions and binding are identified by stable native component names');
+    (Share.FindComponent('ShareServiceStatus')is TV16Card)and(Share.FindComponent('ShareSettingsCard')is TV16Card),
+    'share editing controls and both compact cards retain stable native component names');
   URL:=TEdit(Share.FindComponent('ShareAccessURL'));CopyURL:=TButton(Share.FindComponent('ShareCopyAddress'));
   ApplyURL:=TButton(Share.FindComponent('ShareApplyAddress'));Listen:=TComboBox(Share.FindComponent('ShareListenAddress'));
-  Status:=TWinControl(Share.FindComponent('ShareServiceStatus'));Frame:=URL.Parent;
+  Status:=TWinControl(Share.FindComponent('ShareServiceStatus'));SettingsCard:=TWinControl(Share.FindComponent('ShareSettingsCard'));Frame:=URL.Parent;
   Check(URL.Visible and CopyURL.Visible and ApplyURL.Visible and not URL.ReadOnly and Assigned(URL.OnChange)and Assigned(URL.OnKeyDown)and
     Assigned(CopyURL.OnClick)and Assigned(ApplyURL.OnClick),'editable share URL and real copy/apply controls retain their interaction handlers');
   Check((Frame.Parent=Status)and(Listen.Parent=Status)and(Listen.Style=csDropDownList),'service status contains both the editable URL and native listen-address selector');
-  Check(Abs(Frame.Left-MulDiv(13,PPI,96))<=1,'share URL occupies its separate line at '+IntToStr(PPI));
-  Check((Abs(Frame.Top-MulDiv(135,PPI,96))<=1)and(Abs(Frame.Width-MulDiv(405,PPI,96))<=1),'editable root URL row keeps its current geometry at '+IntToStr(PPI));
-  Check((Abs(ApplyURL.Left-MulDiv(426,PPI,96))<=1)and(Abs(ApplyURL.Top-Frame.Top)<=1)and
-    (Frame.Left+Frame.Width<ApplyURL.Left)and(ApplyURL.Left+ApplyURL.Width<CopyURL.Left),'Apply fits between the address and copy without overlap at '+IntToStr(PPI));
-  Check((Abs(CopyURL.Left-MulDiv(488,PPI,96))<=1)and(Abs(CopyURL.Top-Frame.Top)<=1),'copy action aligns beside the URL frame at '+IntToStr(PPI));
+  Check((Abs(SettingsCard.Height-MulDiv(166,PPI,96))<=1)and(Abs(Status.Top-MulDiv(174,PPI,96))<=1)and
+    (Abs(Status.Height-MulDiv(229,PPI,96))<=1),'two compact share cards retain 166 plus gap 8 plus 229 geometry at '+IntToStr(PPI));
+  Check((Abs(Frame.Left-MulDiv(13,PPI,96))<=1)and(Abs(Frame.Top-MulDiv(137,PPI,96))<=1)and
+    (Abs(Frame.Width-MulDiv(354,PPI,96))<=1),'editable root address has a separate full-width left column at '+IntToStr(PPI));
+  Check((Abs(ApplyURL.Left-MulDiv(221,PPI,96))<=1)and(Abs(CopyURL.Left-MulDiv(295,PPI,96))<=1)and
+    (Abs(ApplyURL.Top-MulDiv(180,PPI,96))<=1)and(Abs(ApplyURL.Top-CopyURL.Top)<=1)and
+    (Frame.Top+Frame.Height<ApplyURL.Top)and(ApplyURL.Left+ApplyURL.Width<CopyURL.Left),
+    'apply and copy share their own aligned action row below the URL at '+IntToStr(PPI));
   Check(not Services.Share.Running and CopyURL.Enabled and ApplyURL.Enabled and Listen.Enabled and
     (URL.Text=ShareAccessURL(Services.Share.Config.Address,Services.Share.Config.Port))and(URL.Text=Services.Share.URL),
     'inactive share previews the configured root URL with usable copy, apply and listener controls');
   Check((Share.FindComponent('ShareFixedAddress')=nil)and(URL.Text[Length(URL.Text)]='/'),
     'the removed random/fixed address switch is absent and the preview ends at service root');
-  Scroll:=nil;LastCard:=nil;
-  for K:=0 to Share.ComponentCount-1 do begin
-    if Share.Components[K]is TV16ScrollBox then Scroll:=TV16ScrollBox(Share.Components[K]);
-    if(Share.Components[K]is TV16Card)and(Heading(TV16Card(Share.Components[K]))=UTF8String('使用说明'))then LastCard:=TV16Card(Share.Components[K]);
-  end;
-  Check((Scroll<>nil)and(LastCard<>nil),'share page uses the styled native scroll container');
-  Application.ProcessMessages;
-  Scroll.RefreshScrollMetrics;Scroll.VertScrollBar.Position:=Max(0,Scroll.VertScrollBar.Range-Scroll.VertScrollBar.Page);
-  Edge:=Scroll.ClientToScreen(Types.Point(0,Scroll.ClientHeight));Bottom:=LastCard.ClientToScreen(Types.Point(0,LastCard.Height));
-  Check(Edge.Y-Bottom.Y>=MulDiv(16,PPI,96)-1,Format('share last card keeps visible bottom padding at %d (gap=%d range=%d page=%d pos=%d)',[PPI,Edge.Y-Bottom.Y,Scroll.VertScrollBar.Range,Scroll.VertScrollBar.Page,Scroll.VertScrollBar.Position]));
-  Scroll.VertScrollBar.Position:=0;
+  Check(Share.FindComponent('ShareQRCode')is TPaintBox,'the service status shows an actual inline QR instead of a scan button');
+  QRCode:=TPaintBox(Share.FindComponent('ShareQRCode'));Badge:=TControl(Share.FindComponent('ShareStatusBadge'));
+  Check((QRCode.Parent=Status)and QRCode.Visible and Assigned(QRCode.OnPaint)and Assigned(QRCode.OnClick)and
+    (Abs(QRCode.Left-MulDiv(388,PPI,96))<=1)and(Abs(QRCode.Top-MulDiv(44,PPI,96))<=1)and
+    (Abs(QRCode.Width-MulDiv(154,PPI,96))<=1)and(QRCode.Width=QRCode.Height),
+    'inline QR keeps an actual square paint surface and explicit enlarge action at '+IntToStr(PPI));
+  Check((Badge<>nil)and(Badge.Parent=Status)and(Badge.Top+Badge.Height<QRCode.Top)and
+    (QRCode.Left>CopyURL.Left+CopyURL.Width)and(QRCode.Left+QRCode.Width<=Status.ClientWidth),
+    'simple status badge and inline QR never overlap address actions at '+IntToStr(PPI));
+  Upload:=TCheckBox(Share.FindComponent('ShareUploadAllowed'));Chat:=TCheckBox(Share.FindComponent('ShareChatEnabled'));
+  UploadLabel:=TLabel(Share.FindComponent('ShareUploadLabel'));ChatLabel:=TLabel(Share.FindComponent('ShareChatLabel'));
+  Check((Upload<>nil)and(Chat<>nil)and(UploadLabel<>nil)and(ChatLabel<>nil)and
+    (Upload.Parent=UploadLabel.Parent)and(Chat.Parent=ChatLabel.Parent)and(Upload.Parent<>Chat.Parent),
+    'upload and chat use separate switch panels with their clickable labels');
+  Check((Upload.Parent.Top=Chat.Parent.Top)and(Upload.Parent.Height=Chat.Parent.Height)and
+    (Abs(Upload.Parent.Top-MulDiv(105,PPI,96))<=1)and(Abs(Upload.Parent.Height-MulDiv(46,PPI,96))<=1)and
+    (Upload.Parent.Left+Upload.Parent.Width<Chat.Parent.Left)and(UploadLabel.Left+UploadLabel.Width<Upload.Left)and
+    (ChatLabel.Left+ChatLabel.Width<Chat.Left),'permission switches form one aligned nonoverlapping row at '+IntToStr(PPI));
+  Scroll:=nil;for K:=0 to Share.ComponentCount-1 do if Share.Components[K]is TV16ScrollBox then Scroll:=TV16ScrollBox(Share.Components[K]);
+  Check((Scroll<>nil)and(Scroll.BottomPadding=6),'compact page uses only the necessary six-pixel bottom spacing');
+  Application.ProcessMessages;Scroll.RefreshScrollMetrics;
+  Check((Scroll.VertScrollBar.Position=0)and(Status.Top+Status.Height<=Scroll.ClientHeight)and
+    (Scroll.VertScrollBar.Range<=Scroll.VertScrollBar.Page),
+    'both share cards are completely visible without an unnecessary scrollbar at '+IntToStr(PPI));
 end;
 procedure NavigationDPIRegression;
 var K,H:Integer;R:TRect;

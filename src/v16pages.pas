@@ -5,7 +5,7 @@ Unit V16Pages;
 Interface
 
 Uses Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,StdCtrls,ExtCtrls,Spin,Dialogs,Clipbrd,
-WidgetModel,WidgetRenderer,WidgetManager,CursorThemes,NativeShare,DesktopServices,WorkClock,V16Style,V16ScrollBox,fpjson;
+WidgetModel,WidgetRenderer,WidgetManager,CursorThemes,NativeShare,DesktopServices,WorkClock,V16Style,V16ScrollBox,ShareQREncoder,fpjson;
 
 Type
   TNativePage = Class(TPanel)
@@ -24,11 +24,15 @@ Type
       FAddress: TComboBox;
       FPort: TSpinEdit;
       FUpload,FChatEnabled: TCheckBox;
-      FStatus: TLabel;
+      FStatus,FQRHint: TLabel;
+      FStatusBadge:TV16Card;
       FStart,FBrowse,FCopyURL:TButton;
-      FApplyAddress,FQRCode:TButton;FAddressError:TLabel;FAddressDirty,FBindingDirty:Boolean;
+      FApplyAddress:TButton;FQRCode:TPaintBox;FQRData:TShareQR;FQRURL:string;
+      FAddressError:TLabel;FAddressDirty,FBindingDirty:Boolean;
       FUpdatingUpload:Boolean;
       procedure UpdateState;
+      procedure RefreshQRCode;
+      procedure PaintQRCode(Sender:TObject);
       procedure UploadChanged(Sender:TObject);
       procedure UploadLabelClick(Sender:TObject);
       procedure ChatEnabledChanged(Sender:TObject);
@@ -211,30 +215,32 @@ Begin
   Result.ItemIndex := 0;
 End;
 constructor TSharePage.Create(AOwner:TComponent);
-var C:TShareConfig;Scroll:TScrollBox;Card:TV16Card;
+var C:TShareConfig;Scroll:TV16ScrollBox;Card,Permission:TV16Card;
 begin
   inherited;C:=Services.Share.Config;
-  Scroll:=TV16ScrollBox.Create(Self);Scroll.Parent:=Self;Scroll.SetBounds(0,0,572,409);Scroll.BorderStyle:=bsNone;Scroll.Color:=V16Background;Scroll.HorzScrollBar.Visible:=False;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,0,555,181),'共享设置');
-  L('共享目录',13,35,Card);FRoot:=E(C.Root,13,58,451,Card);FBrowse:=B('选择目录',472,58,72,@Browse,Card);
-  L('服务端口',13,108,Card);FPort:=N(C.Port,1024,65535,444,101,100,Card);FPort.Name:='SharePort';V16Rule(Self,Card,138,555);
-  with L('允许上传',13,146,Card)do begin Name:='ShareUploadLabel';Cursor:=crHandPoint;OnClick:=@UploadLabelClick;end;
-  FUpload:=CB('',243,143,Card);FUpload.Name:='ShareUploadAllowed';FUpload.Width:=16;FUpload.Checked:=C.Upload;FUpload.OnChange:=@UploadChanged;
-  with L('开启聊天',285,146,Card)do begin Name:='ShareChatLabel';Cursor:=crHandPoint;OnClick:=@ChatLabelClick;end;
-  FChatEnabled:=CB('',527,143,Card);FChatEnabled.Name:='ShareChatEnabled';FChatEnabled.Width:=16;FChatEnabled.Checked:=Services.Share.ChatEnabled;FChatEnabled.OnChange:=@ChatEnabledChanged;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,189,555,397),'服务状态');Card.Name:='ShareServiceStatus';
-  L('运行状态',13,41,Card);FStatus:=L('● 未运行',430,41,Card);FStatus.AutoSize:=False;FStatus.Width:=114;FStatus.Alignment:=taRightJustify;
-  FQRCode:=B('扫码打开',335,32,82,@QRCodeClick,Card);FQRCode.Name:='ShareQRCode';
-  L('监听地址',13,77,Card);FAddress:=Combo('',235,70,309,Card);FAddress.Name:='ShareListenAddress';FAddress.Style:=csDropDownList;ShareAddresses(FAddress.Items);FAddress.Text:=C.Address;
-  L('访问地址',13,111,Card);FURL:=E('',13,135,405,Card);FURL.Name:='ShareAccessURL';FURL.OnChange:=@AddressEdited;FURL.OnKeyDown:=@AddressKeyDown;
-  FApplyAddress:=B('应用',426,135,54,@ApplyAddress,Card);FApplyAddress.Name:='ShareApplyAddress';
-  FCopyURL:=B('复制',488,135,54,@CopyURL,Card);FCopyURL.Name:='ShareCopyAddress';
-  FAddressError:=L('',13,170,Card);FAddressError.Name:='ShareAddressError';FAddressError.Caption:='';FAddressError.AutoSize:=False;FAddressError.Width:=529;FAddressError.Height:=30;FAddressError.WordWrap:=True;FAddressError.Font.Height:=-11;FAddressError.Font.Color:=$4545C8;FAddressError.Visible:=False;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,405,555,497),'使用说明');
-  with L('同一网络的设备可通过浏览器聊天、下载文件；允许上传后，',13,39,Card)do Font.Height:=-12;
-  with L('对方把文件拖入网页即可上传。',13,60,Card)do Font.Height:=-12;
+  Scroll:=TV16ScrollBox.Create(Self);Scroll.Name:='ShareContent';Scroll.Parent:=Self;Scroll.SetBounds(0,0,572,409);Scroll.BorderStyle:=bsNone;Scroll.Color:=V16Background;Scroll.HorzScrollBar.Visible:=False;Scroll.BottomPadding:=6;
+  Card:=V16Card(Self,Scroll,Types.Rect(0,0,555,166),'共享设置');Card.Name:='ShareSettingsCard';
+  L('共享目录',13,35,Card);FRoot:=E(C.Root,13,58,327,Card);FRoot.Name:='ShareFolder';FBrowse:=B('选择目录',348,58,76,@Browse,Card);
+  with L('服务端口',432,35,Card)do begin AutoSize:=False;Width:=110;end;
+  FPort:=N(C.Port,1024,65535,432,58,110,Card);FPort.Name:='SharePort';
+  Permission:=V16Card(Self,Card,Types.Rect(13,105,271,151));Permission.Name:='ShareUploadPanel';Permission.Color:=V16Background;Permission.Cursor:=crHandPoint;Permission.OnClick:=@UploadLabelClick;
+  with L('允许上传',12,13,Permission)do begin Name:='ShareUploadLabel';Cursor:=crHandPoint;OnClick:=@UploadLabelClick;end;
+  FUpload:=CB('',206,10,Permission);FUpload.Name:='ShareUploadAllowed';FUpload.Width:=38;FUpload.Height:=26;TV16CheckBox(FUpload).SwitchStyle:=True;FUpload.Checked:=C.Upload;FUpload.OnChange:=@UploadChanged;
+  Permission:=V16Card(Self,Card,Types.Rect(283,105,542,151));Permission.Name:='ShareChatPanel';Permission.Color:=V16Background;Permission.Cursor:=crHandPoint;Permission.OnClick:=@ChatLabelClick;
+  with L('开启聊天',12,13,Permission)do begin Name:='ShareChatLabel';Cursor:=crHandPoint;OnClick:=@ChatLabelClick;end;
+  FChatEnabled:=CB('',207,10,Permission);FChatEnabled.Name:='ShareChatEnabled';FChatEnabled.Width:=38;FChatEnabled.Height:=26;TV16CheckBox(FChatEnabled).SwitchStyle:=True;FChatEnabled.Checked:=Services.Share.ChatEnabled;FChatEnabled.OnChange:=@ChatEnabledChanged;
+  Card:=V16Card(Self,Scroll,Types.Rect(0,174,555,403),'服务状态');Card.Name:='ShareServiceStatus';
+  FStatusBadge:=V16Card(Self,Card,Types.Rect(445,8,542,34));FStatusBadge.Name:='ShareStatusBadge';FStatusBadge.Color:=V16Background;FStatusBadge.Radius:=12;
+  FStatus:=L('● 未运行',0,3,FStatusBadge);FStatus.Name:='ShareStatusText';FStatus.AutoSize:=False;FStatus.SetBounds(0,3,97,20);FStatus.Font.Height:=-11;FStatus.Alignment:=taCenter;
+  L('监听地址',13,47,Card);FAddress:=Combo('',13,72,354,Card);FAddress.Name:='ShareListenAddress';FAddress.Style:=csDropDownList;ShareAddresses(FAddress.Items);FAddress.Text:=C.Address;
+  L('访问地址',13,112,Card);FURL:=E('',13,137,354,Card);FURL.Name:='ShareAccessURL';FURL.OnChange:=@AddressEdited;FURL.OnKeyDown:=@AddressKeyDown;
+  FApplyAddress:=B('应用',221,180,66,@ApplyAddress,Card);FApplyAddress.Name:='ShareApplyAddress';
+  FCopyURL:=B('复制',295,180,72,@CopyURL,Card);FCopyURL.Name:='ShareCopyAddress';
+  FAddressError:=L('',13,180,Card);FAddressError.Name:='ShareAddressError';FAddressError.Caption:='';FAddressError.AutoSize:=False;FAddressError.Width:=200;FAddressError.Height:=36;FAddressError.WordWrap:=True;FAddressError.Font.Height:=-11;FAddressError.Font.Color:=$4545C8;FAddressError.Visible:=False;
+  FQRCode:=TPaintBox.Create(Self);FQRCode.Parent:=Card;FQRCode.Name:='ShareQRCode';FQRCode.SetBounds(388,44,154,154);FQRCode.Cursor:=crHandPoint;FQRCode.ShowHint:=True;FQRCode.OnPaint:=@PaintQRCode;FQRCode.OnClick:=@QRCodeClick;
+  FQRHint:=L('手机扫码访问',388,202,Card);FQRHint.Name:='ShareQRHint';FQRHint.AutoSize:=False;FQRHint.Width:=154;FQRHint.Height:=18;FQRHint.Alignment:=taCenter;FQRHint.Font.Height:=-11;FQRHint.Font.Color:=V16Muted;FQRHint.Cursor:=crHandPoint;FQRHint.OnClick:=@QRCodeClick;
   FAddress.OnChange:=@BindingEdited;FPort.OnChange:=@BindingEdited;
-  FStart:=B('开启服务',472,510,72,@Toggle,Scroll);TV16Button(FStart).Primary:=True;
+  FStart:=B('开启服务',472,0,72,@Toggle);TV16Button(FStart).Primary:=True;
   UpdateState;
 end;
 procedure TSharePage.UpdateState;
@@ -249,17 +255,38 @@ begin
    FURL.Text:=AddressValue;
   end;
  finally FUpdatingUpload:=False;end;
- FStart.Caption:='开启服务';FStatus.Caption:='● 未运行';FStatus.Font.Color:=V16Muted;FCopyURL.Enabled:=True;FQRCode.Enabled:=True;
- if Active then begin FStart.Caption:='停止服务';FStatus.Caption:='● 共享中';FStatus.Font.Color:=$5E8625;end;
+ FStart.Caption:='开启服务';FStatus.Caption:='● 未运行';FStatus.Font.Color:=V16Muted;FStatusBadge.Color:=V16Background;FCopyURL.Enabled:=True;FQRCode.Enabled:=True;
+ if Active then begin FStart.Caption:='停止服务';FStatus.Caption:='● 共享中';FStatus.Font.Color:=$5E8625;FStatusBadge.Color:=$F1F7EC;end;
+ FStatusBadge.Invalidate;
  FURL.ReadOnly:=False;
+ RefreshQRCode;
+end;
+procedure TSharePage.RefreshQRCode;
+var AddressValue:string;
+begin
+ // The image always represents the applied endpoint. Editing a URL or a
+ // binding is a draft and must never publish, restart or persist a listener.
+ AddressValue:=Services.Share.URL;
+ if AddressValue<>FQRURL then begin FQRData:=EncodeShareQRCode(AddressValue);FQRURL:=AddressValue;FQRCode.Invalidate;end;
+ FQRCode.Hint:='点击放大二维码'+LineEnding+FQRURL;
+ if FAddressDirty or FBindingDirty then FQRHint.Caption:='二维码为已应用地址'else FQRHint.Caption:='手机扫码访问';
+end;
+procedure TSharePage.PaintQRCode(Sender:TObject);
+var X,Y,Step,CodeLeft,CodeTop:Integer;C:TCanvas;
+begin
+ C:=FQRCode.Canvas;C.Brush.Color:=clWhite;C.FillRect(FQRCode.ClientRect);if FQRData.Size=0 then Exit;
+ Step:=Min(FQRCode.Width,FQRCode.Height)div(FQRData.Size+8);if Step<1 then Exit;
+ CodeLeft:=(FQRCode.Width-(FQRData.Size+8)*Step)div 2+4*Step;CodeTop:=(FQRCode.Height-(FQRData.Size+8)*Step)div 2+4*Step;
+ C.Brush.Color:=clBlack;
+ for Y:=0 to FQRData.Size-1 do for X:=0 to FQRData.Size-1 do if FQRData.Modules[Y*FQRData.Size+X]<>0 then
+  C.FillRect(Types.Rect(CodeLeft+X*Step,CodeTop+Y*Step,CodeLeft+(X+1)*Step,CodeTop+(Y+1)*Step));
 end;
 procedure TSharePage.QRCodeClick(Sender:TObject);
 begin
- if FAddressDirty or FBindingDirty then begin ApplyAddress(nil);if FAddressDirty or FBindingDirty then Exit;end;
- ShowShareQRCode(GetParentForm(Self),Services.Share.URL);
+ if FQRURL<>''then ShowShareQRCode(GetParentForm(Self),FQRURL);
 end;
 procedure TSharePage.AddressEdited(Sender:TObject);
-begin if FUpdatingUpload then Exit;FAddressDirty:=True;FAddressError.Caption:='';FAddressError.Visible:=False;end;
+begin if FUpdatingUpload then Exit;FAddressDirty:=True;FAddressError.Caption:='';FAddressError.Visible:=False;RefreshQRCode;end;
 procedure TSharePage.AddressKeyDown(Sender:TObject;var Key:Word;Shift:TShiftState);
 begin if(Key=VK_RETURN)and not FURL.ReadOnly then begin Key:=0;ApplyAddress(Sender);end;end;
 procedure TSharePage.ApplyAddress(Sender:TObject);

@@ -3,6 +3,7 @@
 本轮仅更新 `dev` 分支与本地开发包，**未发布 Release**。作者 ohnobug · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · 项目自有源码 MIT。
 
 - 产品更名为“妮挺萌哒”，官网 [https://youtmd.com](https://youtmd.com)，项目迁至 [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool)；原有配置和浏览器偏好继续兼容。
+- 原生 IM 页改为两张紧凑卡片，目录与端口同排，上传／聊天开关对齐；服务状态直接显示二维码，点击可放大，未应用草稿不改变二维码。
 - IM 共享地址改为直接的 http://本机IP:端口/，取消随机／固定路径和额外访问后缀。完整地址始终可编辑，点“应用”或 Enter 生效；未开启时显示预览，开启后可访问。
 - 监听地址移至“服务状态”，访问地址在停止后继续保留，复制与扫码使用同一地址。
 - 快捷键预设移除 F13–F24，保留普通键盘选项和组合键；各功能页与快捷键页同步。

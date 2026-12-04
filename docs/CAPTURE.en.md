@@ -62,7 +62,7 @@ Refresh reloads the current service session's latest 200 messages. New messages 
 
 The sharing URL is directly **`http://local-IP:port/`**, with no random/fixed path or access suffix. Edit the complete local IPv4/port address and click **应用** (Apply) or press Enter. A preview appears before starting, but connections require the service to be on. Network/IP/port changes require copying the current address again. A restart clears chat and rotates send credentials. If the URL is unchanged, the old page offers Refresh; otherwise reopen the new URL.
 
-The native IM page's **扫码打开** opens a QR for the sharing home page. The web topbar uses the current directory instead, displaying its full address and Copy. Connect the phone to the same LAN before scanning. Use Close, Escape or the backdrop to dismiss the dialog. QR generation stays local, without an external QR service.
+The native IM page shows its sharing-home QR directly in the service card; click the image to enlarge it. A pending address edit leaves the QR on the applied URL until Apply or Enter succeeds. The web topbar uses the current directory instead, displaying its full address and Copy. Connect the phone to the same LAN before scanning. Use Close, Escape or the backdrop to dismiss the dialog. QR generation stays local, without an external QR service.
 
 ![Browser-only file sharing and chat attachments; synthetic example](screenshots/im-share-desktop.png)
 
