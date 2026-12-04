@@ -64,6 +64,6 @@ begin
    Fields[0].OnEnter(Fields[0]);CanClose:=False;Settings.OnCloseQuery(Settings,CanClose);Check(CanClose,'normal close remains permitted');CheckAll(False,'normal close query restores shortcuts before disposal');
    Settings.Free;Settings:=nil;Tools.Free;Tools:=nil;CheckAll(True,'shutdown releases only this fixture hotkeys');
    WriteLn('PASS ',Count,' settings hotkey lifecycle checks');
-  finally Settings.Free;Tools.Free;Driver.Free;Probe.Free;Owner.Free;UninstallWorkspaceWindowIsolation;SetEnvironmentVariable('LOCALAPPDATA',PChar(Previous));end;
+  finally Settings.Free;Tools.Free;Driver.Free;Probe.Free;Owner.Free;UninstallWorkspaceWindowIsolation;StopTestDesktopServices;SetEnvironmentVariable('LOCALAPPDATA',PChar(Previous));end;
  except on E:Exception do begin WriteLn(E.Message);Halt(1);end;end;
 end.

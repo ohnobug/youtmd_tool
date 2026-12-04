@@ -1,6 +1,6 @@
 # 妮挺萌哒 · Native Windows desktop tools
 
-Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **2.4.1-dev**, a **local test build with no published Release**. The source repository is `youtmd_tool`.
+Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.0.0**, available from the official website without a GitHub Release. The source repository is `youtmd_tool`.
 
 Official website: [https://youtmd.com](https://youtmd.com)
 
@@ -9,6 +9,20 @@ By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/oh
 It uses Lazarus / Free Pascal, native LCL controls and Canvas in a compact 720 × 540 logical-pixel window. No WebView2 or Electron is required. Fully extract the ZIP and run **`妮挺萌哒.exe`**. The UI and [illustrated guide](docs/V16使用说明.md) are Chinese; [capture instructions](docs/CAPTURE.en.md) are also available in English. Both guides have offline HTML versions in the ZIP.
 
 Ongoing development and test updates use the `dev` branch.
+
+New sharing configurations prefer local `192.168.*` addresses, then `172.16–31.*`, `10.*`, other valid IPv4 addresses, the all-interface listener `0.0.0.0`, and loopback. Explicitly saved choices are retained.
+
+## Download 1.0.0
+
+Downloads are provided on the official website; **no GitHub Release is created**. GitHub continues to host the source.
+
+| Download | Contents |
+| --- | --- |
+| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
+| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
+| [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
+
+Fully extract the archive, then run `妮挺萌哒.exe`.
 
 Single-click the tray icon to open the workspace. The ten sidebar pages cover recordings, screenshots, capture settings, recording settings, desktop streaming, file sharing, cursor themes, desktop clocks, hotkeys and help.
 
@@ -19,9 +33,9 @@ Single-click the tray icon to open the workspace. The ten sidebar pages cover re
 - **开启聊天** (Enable chat) is on by default in the native service page. Turning it off hides all chat controls and makes files full width while browsing/downloads and permitted ordinary uploads continue. Hot enable restores chat. When enabled, collapse the desktop sidebar and use Chat in the file toolbar to expand it; the browser remembers this UI preference without changing the server setting. New messages never force it open.
 - The web page fills the available viewport, with independent file/chat scrolling and a Files/Chat switch on phones. The single topbar contains upload status/actions and **扫码打开** (Open by QR). Click a folder once, press Enter, or choose Open from its context menu; breadcrumbs show the current directory. Small file icons preserve room for image thumbnails.
 - Send real files through the chat File button or by dropping into chat. Upload progress and explicit retry are shown. Receiving must be enabled; the 100 MB limit and no-overwrite policy also apply. File messages download the original bytes.
-- The native IM page displays the sharing-home QR inline in its compact service card; click it to enlarge. Unapplied address edits do not change that QR. The web topbar generates a QR for its current directory and offers the complete URL and Copy. Other devices must be on the same LAN.
+- The native IM page displays the sharing-home QR inline in its compact service card; click it to enlarge. Unsubmitted address edits do not change that QR. The web topbar generates a QR for its current directory and offers the complete URL and Copy. Other devices must be on the same LAN.
 - The page assigns a random visitor number automatically. Users may change their nickname; only nickname and chat-panel display preferences are kept in same-origin `localStorage`, with an in-memory fallback if storage is blocked. Chat shows the session's last 200 messages. A service restart starts a fresh conversation; an old page offers Refresh to obtain current send credentials.
-- Sharing uses **`http://local-IP:port/`** directly, for example `http://192.168.1.8:8080/`, without a random/fixed path or access suffix. The address is always editable: change the local IPv4 and port, then click **应用** (Apply) or press Enter. A preview is shown before starting; other devices can connect only after the service is on. Copy the current URL after network/IP/port changes. `127.0.0.1` is local-only; `0.0.0.0` is a listening setting, not a viewer address.
+- Sharing uses **`http://local-IP:port/`** directly, for example `http://192.168.1.8:8080/`, without a random/fixed path or access suffix. The address is always editable: change the local IPv4 and port, then press Enter in the address field or click **复制** (Copy). A preview is shown before starting; other devices can connect only after the service is on. Copy the current URL after network/IP/port changes. `127.0.0.1` is local-only; `0.0.0.0` is a listening setting, not a viewer address.
 - 25 cursor themes, 17 roles, adjustable hotspots and scale, native ANI waiting animation, and restoration on exit.
 - 36 clock styles with multiple independent instances, work/income schedules excluding lunch, time zones/DST, monitor placement, locking and click-through.
 
@@ -52,15 +66,15 @@ Build on Windows x64 with Lazarus 4.8 / FPC 3.2.2:
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '2.4.1-dev'
+.\package-release.ps1 -Version '1.0.0'
 # Optional complete offline runtime:
-.\package-release.ps1 -Version '2.4.1-dev' -FullRuntime
+.\package-release.ps1 -Version '1.0.0' -FullRuntime
 # SRS included, OCR runtime omitted:
-.\package-release.ps1 -Version '2.4.1-dev' -NoOCR
+.\package-release.ps1 -Version '1.0.0' -NoOCR
 ```
 
 The default tests use synthetic images and isolated offscreen hosts; they do not replace system cursors or attach test clocks to Explorer. Legacy desktop-capture, system-cursor and Explorer checks require the explicit `-Test -InteractiveEffects` option and an idle test desktop. Production units and synthetic-capture test units are built separately.
 
 The separate [Mac basic edition](docs/macOS使用说明.md) remains under `macos/`; this V16 migration targets Windows first.
 
-Own source code is [MIT](LICENSE). Third-party components and supplied artwork retain their own terms; see [notices](THIRD_PARTY_NOTICES.md). The supplied person-image cursor assets require licensing review before public distribution; this build remains local.
+Own source code is [MIT](LICENSE). Third-party components and supplied artwork retain their own terms; see [notices](THIRD_PARTY_NOTICES.md).

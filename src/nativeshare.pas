@@ -64,18 +64,69 @@ function HTMLSafe(const S:string):string;
 function URLSafe(const S:string):string;
 function SafeSharePath(const Root,Relative:string; out Full:string):Boolean;
 procedure ShareAddresses(List:TStrings);
+// Stable private-LAN priority; the input may be an injected OS enumeration.
+procedure OrderShareAddresses(List:TStrings);
+function PreferredShareAddress(Addresses:TStrings):string;
 function ShareAccessURL(const Address:string;Port:Integer):string;
 implementation
 uses SharePage,ShareQREncoder;
 function FinalPath(h:THandle; Buffer:PWideChar; Size,Flags:DWORD):DWORD; stdcall; external 'kernel32.dll' name 'GetFinalPathNameByHandleW';
 function NativeFileSize(h:THandle; out Size:Int64):BOOL; stdcall; external 'kernel32.dll' name 'GetFileSizeEx';
+function NormalizeShareIPv4(const Value:string;out Address:string;out First,Second:Integer):Boolean;
+var S,Part:string;I,J,N,Index:Integer;Octets:array[0..3]of Integer;
+begin
+  Result:=False;Address:='';First:=0;Second:=0;S:=Trim(Value);Part:='';Index:=0;
+  for I:=1 to Length(S)+1 do begin
+    if(I>Length(S))or(S[I]='.')then begin
+      if(Index>3)or(Length(Part)<1)or(Length(Part)>3)or not TryStrToInt(Part,N)or(N>255)then Exit;
+      Octets[Index]:=N;Inc(Index);Part:='';
+    end else begin if not(S[I]in['0'..'9'])then Exit;Part:=Part+S[I];end;
+  end;
+  if(Index<>4)or(Octets[0]>=224)then Exit;
+  if(Octets[0]=0)and((Octets[1]<>0)or(Octets[2]<>0)or(Octets[3]<>0))then Exit;
+  First:=Octets[0];Second:=Octets[1];
+  for J:=0 to 3 do begin if J>0 then Address:=Address+'.';Address:=Address+IntToStr(Octets[J]);end;
+  Result:=True;
+end;
+function AddressPriority(const Address:string):Integer;
+var Normalized:string;A,B:Integer;
+begin
+  if not NormalizeShareIPv4(Address,Normalized,A,B)then Exit(6);
+  if(A=192)and(B=168)then Exit(0);
+  if(A=172)and(B>=16)and(B<=31)then Exit(1);
+  if A=10 then Exit(2);
+  // Retain other assigned unicast IPv4 interfaces (including link-local) as
+  // an OS-ordered fallback before wildcard and loopback choices.
+  if A=0 then Exit(4);if A=127 then Exit(5);Result:=3;
+end;
+procedure OrderShareAddresses(List:TStrings);
+var Valid:TStringList;I,Priority,A,B:Integer;Address:string;
+begin
+  Valid:=TStringList.Create;
+  try
+    for I:=0 to List.Count-1 do if NormalizeShareIPv4(List[I],Address,A,B)and(Valid.IndexOf(Address)<0)then Valid.Add(Address);
+    if Valid.IndexOf('0.0.0.0')<0 then Valid.Add('0.0.0.0');
+    if Valid.IndexOf('127.0.0.1')<0 then Valid.Add('127.0.0.1');
+    List.BeginUpdate;
+    try
+      List.Clear;
+      for Priority:=0 to 5 do for I:=0 to Valid.Count-1 do if AddressPriority(Valid[I])=Priority then List.Add(Valid[I]);
+    finally List.EndUpdate;end;
+  finally Valid.Free;end;
+end;
+function PreferredShareAddress(Addresses:TStrings):string;
+var Ordered:TStringList;
+begin
+  Ordered:=TStringList.Create;
+  try Ordered.Assign(Addresses);OrderShareAddresses(Ordered);Result:=Ordered[0];finally Ordered.Free;end;
+end;
 procedure ShareAddresses(List:TStrings);
 type PPInAddr=^PInAddr;
 var W:TWSAData;Name:array[0..255]of AnsiChar;Host:PHostEnt;A:PPInAddr;IP:string;
 begin
-  List.Clear;List.Add('0.0.0.0');if WSAStartup($202,W)<>0 then begin List.Add('127.0.0.1');Exit;end;
+  List.Clear;if WSAStartup($202,W)<>0 then begin OrderShareAddresses(List);Exit;end;
   try if gethostname(Name,SizeOf(Name)-1)=0 then begin Host:=gethostbyname(Name);if Host<>nil then begin A:=PPInAddr(Host^.h_addr_list);while A^<>nil do begin IP:=string(inet_ntoa(A^^));if(IP<>'127.0.0.1')and(List.IndexOf(IP)<0)then List.Add(IP);Inc(A);end;end;end;
-  finally WSACleanup;end;List.Add('127.0.0.1');
+  finally WSACleanup;end;OrderShareAddresses(List);
 end;
 function HTMLSafe(const S:string):string;
 begin Result:=StringReplace(S,'&','&amp;',[rfReplaceAll]); Result:=StringReplace(Result,'<','&lt;',[rfReplaceAll]); Result:=StringReplace(Result,'>','&gt;',[rfReplaceAll]); Result:=StringReplace(Result,'"','&quot;',[rfReplaceAll]); Result:=StringReplace(Result,'''','&#39;',[rfReplaceAll]); end;
@@ -345,12 +396,18 @@ begin
   end;
 end;
 constructor TNativeShare.Create;
-var O:TJSONObject;
+var O:TJSONObject;Addresses:TStringList;
 begin
   inherited; FSocket:=INVALID_SOCKET; FClients:=TThreadList.Create;FUploadGuard:=TCriticalSection.Create;FPermissionGuard:=TCriticalSection.Create;FChat:=TNativeChat.Create;
   try RecoverUploads;except on E:Exception do FError:='无法恢复上传记录：'+E.Message;end;
   O:=LoadState('share'); try
-    FConfig.Root:=ReadPortablePath(O.Get('root',''));FConfig.Address:=O.Get('address','0.0.0.0');FConfig.Port:=O.Get('port',8080);FConfig.Upload:=O.Get('upload',False);FConfig.Enabled:=O.Get('enabled',False);
+    FConfig.Root:=ReadPortablePath(O.Get('root',''));
+    if O.Find('address')<>nil then FConfig.Address:=O.Get('address','0.0.0.0')
+    else begin
+      Addresses:=TStringList.Create;
+      try ShareAddresses(Addresses);FConfig.Address:=PreferredShareAddress(Addresses);finally Addresses.Free;end;
+    end;
+    FConfig.Port:=O.Get('port',8080);FConfig.Upload:=O.Get('upload',False);FConfig.Enabled:=O.Get('enabled',False);
     FChatEnabled:=O.Get('chatEnabled',True);
   finally O.Free;end;
   if FConfig.Enabled then try Start(FConfig); except on E:Exception do FError:=E.Message; end;
@@ -522,14 +579,13 @@ end;
 function TNativeShare.Running:Boolean;
 begin Result:=(FThread<>nil)and not FThread.Finished;end;
 function ShareAccessURL(const Address:string;Port:Integer):string;
-var A:string;L:TStringList;I:Integer;
+var A:string;L:TStringList;
 begin
   A:=Address;if SameText(A,'localhost')then A:='127.0.0.1';
   if A='0.0.0.0' then begin
     L:=TStringList.Create;
     try
-      ShareAddresses(L);A:='127.0.0.1';
-      for I:=0 to L.Count-1 do if(L[I]<>'0.0.0.0')and(L[I]<>'127.0.0.1')then begin A:=L[I];Break;end;
+      ShareAddresses(L);A:=PreferredShareAddress(L);if A='0.0.0.0'then A:='127.0.0.1';
     finally L.Free;end;
   end;
   Result:=Format('http://%s:%d/',[A,Port]);

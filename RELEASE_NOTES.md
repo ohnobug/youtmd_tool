@@ -1,11 +1,14 @@
-# 妮挺萌哒 2.4.1-dev · 2026-12-04
+# 妮挺萌哒 1.0.0 · 2026-12-04
 
-本轮仅更新 `dev` 分支与本地开发包，**未发布 Release**。作者 ohnobug · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · 项目自有源码 MIT。
+软件通过官网提供公开下载，**不创建 GitHub Release**。作者 ohnobug · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · 项目自有源码 MIT。
 
+- 官网下载：[轻量版](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64.zip)、[含 OCR 版](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64-ocr.zip)、[SHA256 校验](https://youtmd.com/downloads/SHA256SUMS.txt)。轻量版 OCR 按需安装。
 - 产品更名为“妮挺萌哒”，官网 [https://youtmd.com](https://youtmd.com)，项目迁至 [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool)；原有配置和浏览器偏好继续兼容。
-- 原生 IM 页改为两张紧凑卡片，目录与端口同排，上传／聊天开关对齐；服务状态直接显示二维码，点击可放大，未应用草稿不改变二维码。
-- IM 共享地址改为直接的 http://本机IP:端口/，取消随机／固定路径和额外访问后缀。完整地址始终可编辑，点“应用”或 Enter 生效；未开启时显示预览，开启后可访问。
+- 原生 IM 页地址操作只保留“复制”，Enter 或复制均可提交；二维码说明上移并保留完整扫描白边。
+- 原生 IM 页改为两张紧凑卡片，目录与端口同排，上传／聊天开关对齐；服务状态直接显示二维码，点击可放大，未提交草稿不改变二维码。
+- IM 共享地址改为直接的 http://本机IP:端口/，取消随机／固定路径和额外访问后缀。完整地址始终可编辑，在地址框按 Enter 或点击“复制”后生效；未开启时显示预览，开启后可访问。
 - 监听地址移至“服务状态”，访问地址在停止后继续保留，复制与扫码使用同一地址。
+- 新监听配置按 192.168、172.16–31、10、其他合法 IPv4、全部网卡、回环的顺序选择地址，保留已保存的手动设置。
 - 快捷键预设移除 F13–F24，保留普通键盘选项和组合键；各功能页与快捷键页同步。
 - 修复提取文本窗口被截图编辑层遮挡：结果保持在前面，用户关闭或最小化后不自动弹回，后台完成不抢焦点。
 - 新增“开启聊天”来源端开关，关闭时网页隐藏聊天、文件区满宽；不影响浏览下载和允许的普通上传。启用时右栏支持收起／展开及浏览器偏好记忆，新消息不强制展开，手机保留聊天入口与标签切换。

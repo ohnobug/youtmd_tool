@@ -27,7 +27,7 @@ Type
       FStatus,FQRHint: TLabel;
       FStatusBadge:TV16Card;
       FStart,FBrowse,FCopyURL:TButton;
-      FApplyAddress:TButton;FQRCode:TPaintBox;FQRData:TShareQR;FQRURL:string;
+      FQRCode:TPaintBox;FQRData:TShareQR;FQRURL:string;
       FAddressError:TLabel;FAddressDirty,FBindingDirty:Boolean;
       FUpdatingUpload:Boolean;
       procedure UpdateState;
@@ -234,11 +234,10 @@ begin
   FStatus:=L('● 未运行',0,3,FStatusBadge);FStatus.Name:='ShareStatusText';FStatus.AutoSize:=False;FStatus.SetBounds(0,3,97,20);FStatus.Font.Height:=-11;FStatus.Alignment:=taCenter;
   L('监听地址',13,47,Card);FAddress:=Combo('',13,72,354,Card);FAddress.Name:='ShareListenAddress';FAddress.Style:=csDropDownList;ShareAddresses(FAddress.Items);FAddress.Text:=C.Address;
   L('访问地址',13,112,Card);FURL:=E('',13,137,354,Card);FURL.Name:='ShareAccessURL';FURL.OnChange:=@AddressEdited;FURL.OnKeyDown:=@AddressKeyDown;
-  FApplyAddress:=B('应用',221,180,66,@ApplyAddress,Card);FApplyAddress.Name:='ShareApplyAddress';
   FCopyURL:=B('复制',295,180,72,@CopyURL,Card);FCopyURL.Name:='ShareCopyAddress';
   FAddressError:=L('',13,180,Card);FAddressError.Name:='ShareAddressError';FAddressError.Caption:='';FAddressError.AutoSize:=False;FAddressError.Width:=200;FAddressError.Height:=36;FAddressError.WordWrap:=True;FAddressError.Font.Height:=-11;FAddressError.Font.Color:=$4545C8;FAddressError.Visible:=False;
-  FQRCode:=TPaintBox.Create(Self);FQRCode.Parent:=Card;FQRCode.Name:='ShareQRCode';FQRCode.SetBounds(388,44,154,154);FQRCode.Cursor:=crHandPoint;FQRCode.ShowHint:=True;FQRCode.OnPaint:=@PaintQRCode;FQRCode.OnClick:=@QRCodeClick;
-  FQRHint:=L('手机扫码访问',388,202,Card);FQRHint.Name:='ShareQRHint';FQRHint.AutoSize:=False;FQRHint.Width:=154;FQRHint.Height:=18;FQRHint.Alignment:=taCenter;FQRHint.Font.Height:=-11;FQRHint.Font.Color:=V16Muted;FQRHint.Cursor:=crHandPoint;FQRHint.OnClick:=@QRCodeClick;
+  FQRCode:=TPaintBox.Create(Self);FQRCode.Parent:=Card;FQRCode.Name:='ShareQRCode';FQRCode.SetBounds(388,40,154,154);FQRCode.Cursor:=crHandPoint;FQRCode.ShowHint:=True;FQRCode.OnPaint:=@PaintQRCode;FQRCode.OnClick:=@QRCodeClick;
+  FQRHint:=L('手机扫码访问',388,196,Card);FQRHint.Name:='ShareQRHint';FQRHint.AutoSize:=False;FQRHint.Width:=154;FQRHint.Height:=18;FQRHint.Alignment:=taCenter;FQRHint.Font.Height:=-11;FQRHint.Font.Color:=V16Muted;FQRHint.Cursor:=crHandPoint;FQRHint.OnClick:=@QRCodeClick;
   FAddress.OnChange:=@BindingEdited;FPort.OnChange:=@BindingEdited;
   FStart:=B('开启服务',472,0,72,@Toggle);TV16Button(FStart).Primary:=True;
   UpdateState;
@@ -595,7 +594,7 @@ var I:Integer;S:string;P:TV16Card;
   procedure Row(P:TWinControl;const Title:string;Y:Integer);
   begin with L(Title,8,Y+7,P)do Font.Height:=-12;if Y>34 then V16Rule(Self,P,Y-1,185);end;
 begin
-  inherited;FLoading:=True;FAdjusted:=TStringList.Create;LoadWorking;Snapshot;
+  inherited;FLoading:=True;FAdjusted:=TStringList.Create;LoadWorking;
   FFilter:=Combo('已启用|全部|圆盘时钟|普通时钟|下班倒计时|计时工具|多国时钟',0,0,558);FFilter.Visible:=False;FFilter.ItemIndex:=2;
   FFilterTabs:=TV16Segments.Create(Self);FFilterTabs.Parent:=Self;FFilterTabs.SetBounds(0,0,572,27);FFilterTabs.Font.Height:=-11;FFilterTabs.Items.Assign(FFilter.Items);FFilterTabs.ItemIndex:=2;FFilterTabs.OnChange:=@Filter;
   FEnabledCount:=L('',0,39);FEnabledCount.Font.Height:=-11;
@@ -640,6 +639,9 @@ begin
   FName:=E('',8,548,169,FWork);FName.TextHint:='实例名称';
   if FWorking.Count=0 then FWorking.Add(24);
   FSelected:=BaseModel(24);if FSelected=nil then FSelected:=FWorking.Add(24);
+  // The initial preview is a draft baseline, not a user-created instance.
+  // Saving another clock must not persist an untouched fallback style.
+  Snapshot;
   PopulateInstances;FLoading:=False;BuildGrid;Fill;
   FUpdate:=TTimer.Create(Self);FUpdate.Interval:=200;FUpdate.OnTimer:=@Tick;
 end;

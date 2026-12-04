@@ -104,7 +104,7 @@ begin
  finally
   try ClearProbes;FreeAndNil(Tools);
   finally Settings.Free;Observer.Free;Owner.Free;Probe.Free;UninstallWorkspaceWindowIsolation;
-   if PreviousBase=''then Windows.SetEnvironmentVariableW('LOCALAPPDATA',nil)else Windows.SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(PreviousBase)));
+   StopTestDesktopServices;if PreviousBase=''then Windows.SetEnvironmentVariableW('LOCALAPPDATA',nil)else Windows.SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(PreviousBase)));
   end;
  end;
 end.

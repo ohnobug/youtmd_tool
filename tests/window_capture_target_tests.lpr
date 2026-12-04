@@ -5,7 +5,7 @@ uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,Process,
 type TSelectorFixture=class(TScreenSelector)
  public Mode:Integer;TargetBounds:TRect;function ShowModal:Integer;override;end;
 var Bottom,Top,Helper:TForm;Source,Image:TBitmap;Selector:TSelectorFixture;Target:TCaptureWindowTarget;
- Bounds,R,Expected:TRect;Point:TPoint;I,Checks:Integer;Action:TCaptureAction;Region,Hole:HRGN;Child:TProcess;ChildWindow:HWND;ChildTitle:UnicodeString;Deadline:QWord;ForeignPID:DWORD;
+ Bounds,R,Expected:TRect;Point:TPoint;I,Checks:Integer;Action:TCaptureAction;Region,Hole:HRGN;Child:TProcess;ChildWindow,Candidate:HWND;ChildTitle:UnicodeString;Deadline:QWord;ForeignPID:DWORD;RunID:TGUID;
 procedure Check(OK:Boolean;const Msg:string);
 begin Inc(Checks);if not OK then raise Exception.Create(Msg);WriteLn('PASS ',Msg);end;
 function TSelectorFixture.ShowModal:Integer;
@@ -28,18 +28,41 @@ begin
   Application.Initialize;HideTestApplicationWindow;
   if ParamStr(1)='--foreign'then begin
    ChildTitle:=UTF8Decode(ParamStr(2));ChildWindow:=CreateWindowExW(WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE,'STATIC',PWideChar(ChildTitle),WS_POPUP,26000,26000,240,160,0,0,HInstance,nil);
-   if ChildWindow=0 then RaiseLastOSError;SetPropW(ChildWindow,'WinControl',1);ShowWindow(ChildWindow,SW_SHOWNOACTIVATE);Deadline:=GetTickCount64+15000;
-   while(GetPropW(ChildWindow,'OWC.Test.Stop')=0)and(GetTickCount64<Deadline)do Sleep(10);RemovePropW(ChildWindow,'WinControl');DestroyWindow(ChildWindow);Halt(0);
+   if ChildWindow=0 then RaiseLastOSError;
+   // HWND discovery alone is not a readiness signal: CreateWindowEx publishes
+   // the title before these process-local properties are initialized. Keep a
+   // deliberate delay so this ordering is exercised on every regression run.
+   Sleep(StrToIntDef(ParamStr(3),0));
+   if not SetPropW(ChildWindow,'WinControl',1)then RaiseLastOSError;
+   ShowWindow(ChildWindow,SW_SHOWNOACTIVATE);
+   if not SetPropW(ChildWindow,'OWC.Test.Ready',GetCurrentProcessID)then RaiseLastOSError;
+   Deadline:=GetTickCount64+15000;
+   while(GetPropW(ChildWindow,'OWC.Test.Stop')=0)and(GetTickCount64<Deadline)do Sleep(10);
+   RemovePropW(ChildWindow,'OWC.Test.Ready');RemovePropW(ChildWindow,'WinControl');DestroyWindow(ChildWindow);Halt(0);
   end;
   Bottom:=nil;Top:=nil;Helper:=nil;Source:=TBitmap.Create;Image:=nil;
   try
    Child:=TProcess.Create(nil);ChildWindow:=0;
    try
-    ChildTitle:='OWC.ForeignCaptureFixture.'+UnicodeString(IntToStr(GetCurrentProcessID));Child.Executable:=ExpandFileName(ParamStr(0));Child.Parameters.Add('--foreign');Child.Parameters.Add(UTF8Encode(ChildTitle));Child.Options:=[poNoConsole];Child.Execute;Deadline:=GetTickCount64+5000;
-    repeat ChildWindow:=FindWindowW('STATIC',PWideChar(ChildTitle));if ChildWindow<>0 then Break;Sleep(10);until GetTickCount64>=Deadline;
-    Check(ChildWindow<>0,'separate-process window fixture appears entirely offscreen');GetWindowThreadProcessID(ChildWindow,@ForeignPID);Check((ForeignPID<>GetCurrentProcessID)and(GetPropW(ChildWindow,'WinControl')=1),'foreign LCL property is an intentionally non-dereferenceable process-local pointer');
+    CreateGUID(RunID);ChildTitle:='OWC.ForeignCaptureFixture.'+UnicodeString(IntToStr(GetCurrentProcessID)+GUIDToString(RunID));Child.Executable:=ExpandFileName(ParamStr(0));Child.Parameters.Add('--foreign');Child.Parameters.Add(UTF8Encode(ChildTitle));Child.Parameters.Add('125');Child.Options:=[poNoConsole];Child.Execute;Deadline:=GetTickCount64+5000;
+    repeat
+     Candidate:=FindWindowW('STATIC',PWideChar(ChildTitle));ForeignPID:=0;
+     if Candidate<>0 then GetWindowThreadProcessID(Candidate,@ForeignPID);
+     if ForeignPID=Child.ProcessID then ChildWindow:=Candidate;
+     if(ChildWindow<>0)and(GetPropW(ChildWindow,'OWC.Test.Ready')=Child.ProcessID)and IsWindowVisible(ChildWindow)then Break;
+     if not Child.Running then Break;Sleep(10);
+    until GetTickCount64>=Deadline;
+    Check((ChildWindow<>0)and GetWindowRect(ChildWindow,R),'separate-process window fixture appears entirely offscreen');
+    for I:=0 to Screen.MonitorCount-1 do Check(not IntersectRect(Expected,R,Screen.Monitors[I].BoundsRect),'foreign fixture does not intersect visible monitor '+IntToStr(I));
+    GetWindowThreadProcessID(ChildWindow,@ForeignPID);
+    Check((ForeignPID=Child.ProcessID)and(GetPropW(ChildWindow,'OWC.Test.Ready')=Child.ProcessID),'this run waits for its exact child process to publish initialized window state');
+    Check((ForeignPID<>GetCurrentProcessID)and(GetPropW(ChildWindow,'WinControl')=1),'foreign LCL property is an intentionally non-dereferenceable process-local pointer');
     Check(CaptureWindowEligible(ChildWindow,0),'foreign LCL applications remain eligible without dereferencing their object pointers');Target:=FindCaptureWindowAt(Types.Point(26120,26080));Check(Target.Window=ChildWindow,'foreign HWND is still selected normally through Win32 bounds');
-   finally if ChildWindow<>0 then SetPropW(ChildWindow,'OWC.Test.Stop',1);if Child.Running and not Child.WaitOnExit(5000)then Child.Terminate(1);Child.Free;end;
+   finally
+    ForeignPID:=0;if ChildWindow<>0 then GetWindowThreadProcessID(ChildWindow,@ForeignPID);
+    if(ChildWindow<>0)and(ForeignPID=Child.ProcessID)then SetPropW(ChildWindow,'OWC.Test.Stop',1);
+    if Child.Running and not Child.WaitOnExit(5000)then Child.Terminate(1);Child.Free;
+   end;
    Bounds:=Types.Rect(22000,22000,22340,22260);Bottom:=OwnWindow('要你命3000 — 设置',Bounds);Point:=Types.Point(22170,22130);
    Check(CaptureWindowBounds(Bottom.Handle,R)and EqualRect(R,Bounds),'DWM/native visible bounds preserve physical offscreen coordinates');
    Check(CaptureWindowEligible(Bottom.Handle,0),'the normal application settings window remains eligible');

@@ -1,10 +1,22 @@
 # 妮挺萌哒: Windows capture, recognition, recording and streaming
 
-**2.4.1-dev is a local Windows test build, not a published Release.** Fully extract the ZIP and run **`妮挺萌哒.exe`**. By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · [MIT](../LICENSE).
+**1.0.0 is available from the official website; no GitHub Release is created.** Fully extract the ZIP and run **`妮挺萌哒.exe`**. By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · [MIT](../LICENSE).
 
 If optional components are missing, use **安装 / 修复组件** in settings or `Install-Components.cmd`. Components remain inside the app folder without replacing system Python. Installation may need Internet access; recording itself uses Windows Media Foundation rather than FFmpeg. Windows N editions may require Media Feature Pack. The separate Mac edition remains a basic countdown app.
 
 Official website: [https://youtmd.com](https://youtmd.com)
+
+## Download 1.0.0
+
+Downloads are provided on the official website; **no GitHub Release is created**. GitHub continues to host the source.
+
+| Download | Contents |
+| --- | --- |
+| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
+| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
+| [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
+
+Fully extract the archive, then run `妮挺萌哒.exe`.
 
 ## F1 screenshots
 
@@ -60,9 +72,9 @@ The page automatically assigns a random visitor number. Users may change their n
 
 Refresh reloads the current service session's latest 200 messages. New messages do not pull users away from older content; a new-message button returns to the latest message. Connection failures retry with status feedback. Failed sends retain their draft and are never automatically replayed.
 
-The sharing URL is directly **`http://local-IP:port/`**, with no random/fixed path or access suffix. Edit the complete local IPv4/port address and click **应用** (Apply) or press Enter. A preview appears before starting, but connections require the service to be on. Network/IP/port changes require copying the current address again. A restart clears chat and rotates send credentials. If the URL is unchanged, the old page offers Refresh; otherwise reopen the new URL.
+New sharing configurations prefer `192.168.*`, `172.16–31.*`, `10.*`, other valid IPv4 addresses, `0.0.0.0`, then loopback. Explicitly saved manual choices are retained. The sharing URL is directly **`http://local-IP:port/`**, with no random/fixed path or access suffix. Edit the complete local IPv4/port address and press Enter in the address field, or click **复制** (Copy) to submit and copy it. A preview appears before starting, but connections require the service to be on. Network/IP/port changes require copying the current address again. A restart clears chat and rotates send credentials. If the URL is unchanged, the old page offers Refresh; otherwise reopen the new URL.
 
-The native IM page shows its sharing-home QR directly in the service card; click the image to enlarge it. A pending address edit leaves the QR on the applied URL until Apply or Enter succeeds. The web topbar uses the current directory instead, displaying its full address and Copy. Connect the phone to the same LAN before scanning. Use Close, Escape or the backdrop to dismiss the dialog. QR generation stays local, without an external QR service.
+The native IM page shows its sharing-home QR directly in the service card; click the image to enlarge it. A pending address edit leaves the QR on the applied URL until Enter or Copy submits it successfully. The web topbar uses the current directory instead, displaying its full address and Copy. Connect the phone to the same LAN before scanning. Use Close, Escape or the backdrop to dismiss the dialog. QR generation stays local, without an external QR service.
 
 ![Browser-only file sharing and chat attachments; synthetic example](screenshots/im-share-desktop.png)
 

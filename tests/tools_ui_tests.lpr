@@ -200,6 +200,6 @@ begin
       for I:=0 to 11 do DrawCaptureIcon(Bitmap.Canvas,Types.Rect(I*48+12,16,I*48+36,40),I,$00E8DED2,$00251B11);
       PNG.Assign(Bitmap); PNG.SaveToFile('docs\screenshots\capture-icons.png');
     finally PNG.Free; Bitmap.Free; end;
-  finally SetEnvironmentVariable('LOCALAPPDATA',PChar(OldBase)); SetEnvironmentVariable('USERPROFILE',PChar(OldProfile)); end;
+  finally StopTestDesktopServices;SetEnvironmentVariable('LOCALAPPDATA',PChar(OldBase)); SetEnvironmentVariable('USERPROFILE',PChar(OldProfile)); end;
   WriteLn('PASS: ',Count,' region, library and settings UI checks');
 end.

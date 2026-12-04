@@ -3,12 +3,33 @@ unit TestWindowIsolation;
 interface
 procedure HideTestApplicationWindow;
 function InitializeTestDesktopServices(AllowSystemCursorChanges:Boolean=False):PtrUInt;
+procedure StopTestDesktopServices;
 function TestDesktopWidgetsMatch:Boolean;
 function TestDesktopWidgetCount:Integer;
 function TestApplicationWindowIsolated:Boolean;
 implementation
-uses Forms,Windows,Classes,SysUtils,DesktopServices,WidgetModel;
-var TestHost:HWND;
+uses Forms,Windows,Classes,SysUtils,DesktopServices,WidgetModel,AppConfig,ToolsConfig;
+var TestHost:HWND;TestProfile:UnicodeString;TestConfigPath:string;TestProfileBound:Boolean;
+function LocalAppDataValue:UnicodeString;
+var N:DWORD;
+begin
+  N:=GetEnvironmentVariableW('LOCALAPPDATA',nil,0);if N=0 then Exit('');SetLength(Result,N);
+  N:=GetEnvironmentVariableW('LOCALAPPDATA',PWideChar(Result),Length(Result));SetLength(Result,N);
+end;
+procedure StopTestDesktopServices;
+var Previous:UnicodeString;
+begin
+  if not TestProfileBound then Exit;
+  Previous:=LocalAppDataValue;
+  if not SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(TestProfile))then RaiseLastOSError;
+  try
+    if not SameText(ConfigFileName,TestConfigPath)then raise Exception.Create('Isolated desktop services changed configuration destination');
+    StopServices;
+  finally
+    if Previous=''then SetEnvironmentVariableW('LOCALAPPDATA',nil)
+    else SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(Previous));
+  end;
+end;
 procedure HideTestApplicationWindow;
 var W:HWND;Ex:PtrInt;
 begin
@@ -22,9 +43,14 @@ function TestApplicationWindowIsolated:Boolean;
 var Ex:PtrInt;
 begin Ex:=GetWindowLongPtrW(Application.Handle,GWL_EXSTYLE);Result:=((Ex and WS_EX_TOOLWINDOW)<>0)and((Ex and WS_EX_APPWINDOW)=0);end;
 function InitializeTestDesktopServices(AllowSystemCursorChanges:Boolean):PtrUInt;
-var I,X,Y:Integer;Bounds,Overlap:TRect;ProcessID:DWORD;
+var I,X,Y:Integer;Bounds,Overlap:TRect;ProcessID:DWORD;ProfilePath,AllowedRoot:string;
 begin
   if TestHost=0 then begin
+    TestProfile:=LocalAppDataValue;ProfilePath:=IncludeTrailingPathDelimiter(ExpandFileName(UTF8Encode(TestProfile)));
+    AllowedRoot:=IncludeTrailingPathDelimiter(ExpandFileName(ToolsRoot+'\lib'));
+    if(TestProfile='')or not SameText(Copy(ProfilePath,1,Length(AllowedRoot)),AllowedRoot)then
+      raise Exception.Create('Set an isolated LOCALAPPDATA directory under project lib before initializing desktop test services');
+    TestConfigPath:=ConfigFileName;TestProfileBound:=True;
     X:=0;Y:=0;for I:=0 to Screen.MonitorCount-1 do begin if Screen.Monitors[I].BoundsRect.Right>X then X:=Screen.Monitors[I].BoundsRect.Right;if Screen.Monitors[I].BoundsRect.Bottom>Y then Y:=Screen.Monitors[I].BoundsRect.Bottom;end;
     TestHost:=CreateWindowExW(WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE,'STATIC','Isolated desktop test host',WS_POPUP,X+4096,Y+4096,4096,4096,0,0,HInstance,nil);
     if TestHost=0 then RaiseLastOSError;
@@ -58,5 +84,8 @@ begin
   Result:=TestDesktopWidgetCount=EnabledCount;
 end;
 finalization
-  if TestHost<>0 then begin StopServices;DestroyWindow(TestHost);TestHost:=0;end;
+  if TestHost<>0 then begin
+    try StopTestDesktopServices;
+    finally DestroyWindow(TestHost);TestHost:=0;end;
+  end;
 end.

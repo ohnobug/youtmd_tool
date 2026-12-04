@@ -95,6 +95,6 @@ begin
    OpenCapture;AdjustFinalROI;Tools.SavePath:=Base+'\shots\explicit-history-disabled.png';Button('保存').Click;Check(HistoryCount=Before+1,'explicit Save As remains available while automatic history is disabled');CheckSaved(Tools.SavePath);DisposeCapture;
    Before:=HistoryCount;Config.SaveScreenshotHistory:=True;SaveToolsConfig(Config);Tools.Reload;Tools.Choice:=1;Tools.Capture(nil);Check(HistoryCount=Before,'cancelling the initial selector also produces no history');
    Check(TestApplicationWindowIsolated and TestDesktopWidgetsMatch,'all integration windows and desktop services remain isolated');WriteLn('PASS ',Checks,' final screenshot history and completion checks');
-  finally DisposeCapture;Tools.Free;Owner.Free;PNG.Free;Expected.Free;Source.Free;UninstallWorkspaceWindowIsolation;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
+  finally DisposeCapture;Tools.Free;Owner.Free;PNG.Free;Expected.Free;Source.Free;UninstallWorkspaceWindowIsolation;StopTestDesktopServices;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
  except on E:Exception do begin WriteLn('FAIL ',E.Message);DumpExceptionBackTrace(Output);Halt(1);end;end;
 end.

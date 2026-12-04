@@ -19,4 +19,4 @@ The source repository does not contain Python runtime DLLs, ONNX models, FFmpeg 
 
 Snipaste and Bandicam were local reference programs supplied for structural and workflow analysis. Their binaries, assets and decompiled pseudocode are not distributed with this project. New native modules use independently written project code.
 
-Cursor PNG/CUR artwork and the design references were supplied in the user-provided Lazarus kit. Their inclusion does not relicense them under MIT. The kit flags person-image cursor licensing as pending review before public distribution; these assets remain in this local test delivery.
+Cursor PNG/CUR artwork and the design references were supplied in the user-provided Lazarus kit. Their inclusion does not relicense them under MIT. The kit flags person-image cursor licensing as pending review before public distribution; those assets are not covered by the project's MIT license.

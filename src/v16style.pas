@@ -53,11 +53,12 @@ type
     property SwitchStyle:Boolean read FSwitchStyle write FSwitchStyle;
   end;
   TV16Combo=class(TComboBox)
-  private FOldProc,FOldListProc:Pointer;FListWindow:HWND;FSettingHeight:Boolean;FControlDPI:Integer;procedure DrawClosed(DC:HDC);procedure FitHeight;
+  private FOldProc,FOldListProc:Pointer;FListWindow:HWND;FSettingHeight:Boolean;FControlDPI,FDropWheelRemainder:Integer;procedure DrawClosed(DC:HDC);procedure FitHeight;
     procedure Wheel(WP:WPARAM;LP:LPARAM);
     procedure SetLayoutDPI(Value:Integer);
   protected procedure WndProc(var M:TLMessage);override;
     procedure CreateWnd;override;procedure DestroyWnd;override;procedure Resize;override;
+    procedure DropDown;override;procedure CloseUp;override;
     procedure DoAutoAdjustLayout(const AMode:TLayoutAdjustmentPolicy;const AXProportion,AYProportion:Double);override;
   public constructor Create(AOwner:TComponent);override;
     property LayoutDPI:Integer read FControlDPI write SetLayoutDPI;
@@ -130,7 +131,8 @@ function ComboListWheelProc(Wnd:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM):LRESULT;stdca
 var C:TV16Combo;
 begin
   C:=TV16Combo(GetPropW(Wnd,'OWC.V16.ComboWheel'));
-  if(Msg=WM_MOUSEWHEEL)or(Msg=WM_MOUSEHWHEEL)then Exit(0);
+  if(C<>nil)and(Msg=WM_MOUSEWHEEL)then begin C.Wheel(WP,LP);Exit(0);end;
+  if(C<>nil)and(Msg=WM_MOUSEHWHEEL)then Exit(0);
   if(C<>nil)and(C.FOldListProc<>nil)then Result:=CallWindowProcW(WNDPROC(C.FOldListProc),Wnd,Msg,WP,LP)
   else Result:=DefWindowProcW(Wnd,Msg,WP,LP);
 end;
@@ -226,7 +228,30 @@ begin
   if HandleAllocated then begin SetWindowLongPtrW(Handle,GWLP_WNDPROC,PtrInt(FOldProc));RemovePropW(Handle,'OWC.V16.Style');end;FOldProc:=nil;inherited;
 end;
 procedure TV16Combo.Wheel(WP:WPARAM;LP:LPARAM);
-begin if not DroppedDown then ForwardSettingsWheel(Self,WP,LP);end;
+var Lines:DWORD;Steps,TopIndex,VisibleRows,ItemPixels,MaxTop:Integer;R:Windows.TRect;
+begin
+  if not DroppedDown and(Style<>csSimple)then begin
+    FDropWheelRemainder:=0;ForwardSettingsWheel(Self,WP,LP);Exit;
+  end;
+  if(FListWindow=0)or not IsWindow(FListWindow)then Exit;
+  Lines:=3;SystemParametersInfoW($0068,0,@Lines,0); // SPI_GETWHEELSCROLLLINES, read-only.
+  if Lines=0 then Exit;
+  Inc(FDropWheelRemainder,SmallInt(HIWORD(WP)));Steps:=FDropWheelRemainder div 120;
+  FDropWheelRemainder:=FDropWheelRemainder mod 120;if Steps=0 then Exit;
+  Windows.GetClientRect(FListWindow,R);ItemPixels:=SendMessageW(FListWindow,LB_GETITEMHEIGHT,0,0);
+  if ItemPixels<1 then ItemPixels:=Math.Max(1,ItemHeight);
+  VisibleRows:=Math.Max(1,(R.Bottom-R.Top)div ItemPixels);
+  if Lines=DWORD($FFFFFFFF)then Lines:=Math.Max(1,VisibleRows-1); // WHEEL_PAGESCROLL.
+  MaxTop:=Math.Max(0,Items.Count-VisibleRows);TopIndex:=SendMessageW(Handle,CB_GETTOPINDEX,0,0);
+  // Scroll the real popup viewport, without committing a hovered item or
+  // notifying OnChange. Mouse clicks and keyboard selection remain native.
+  TopIndex:=EnsureRange(TopIndex-Steps*Integer(Math.Min(Lines,DWORD(Items.Count))),0,MaxTop);
+  SendMessageW(Handle,CB_SETTOPINDEX,TopIndex,0);
+end;
+procedure TV16Combo.DropDown;
+begin FDropWheelRemainder:=0;inherited;end;
+procedure TV16Combo.CloseUp;
+begin FDropWheelRemainder:=0;inherited;end;
 function ScaleFor(C:TControl;N:Integer):Integer;
 var F:TCustomForm;
 begin F:=GetParentForm(C);if F=nil then Result:=N else Result:=MulDiv(N,F.PixelsPerInch,96);end;

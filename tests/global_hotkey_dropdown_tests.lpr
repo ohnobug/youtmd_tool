@@ -92,6 +92,6 @@ begin
    F.Free;F:=nil;OpenSettings;Check((Boxes[0].Text='Ctrl+Alt+F4')and(Boxes[6].Text='Ctrl+Alt+F4'),'reopening restores the chosen chord in both locations');
    Check(TestApplicationWindowIsolated,'the fixture never exposes an application taskbar proxy');Check(TestDesktopWidgetsMatch,'all potential clock windows stay under the isolated test host');
    WriteLn('PASS ',Checks,' native global hotkey dropdown checks');
-  finally F.Free;Choices.Free;UninstallWorkspaceWindowIsolation;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
+  finally F.Free;Choices.Free;UninstallWorkspaceWindowIsolation;StopTestDesktopServices;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
  except on E:Exception do begin WriteLn(E.Message);Halt(1);end;end;
 end.

@@ -7,6 +7,8 @@ implementation
 uses SysUtils,Windows,Controls,Forms,SettingsDialog,TestWindowIsolation;
 var MessageHook,ActivationHook:HHOOK;
 const ProcProp='OWC.TestWorkspace.OriginalProc';
+function IsFixtureWindow(C:TWinControl):Boolean;
+begin Result:=(C is TClockSettingsForm)or((C<>nil)and(C.ClassName='TQuestionDlg'));end;
 function IsolatedProc(Wnd:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
 var Original:WNDPROC;P:PWindowPos;S:PStyleStruct;
 begin
@@ -19,14 +21,14 @@ function Messages(Code:Integer;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
 var M:PCWPSTRUCT;C:TWinControl;Original:PtrInt;
 begin
  if Code>=0 then begin M:=PCWPSTRUCT(LP);C:=FindControl(M^.hwnd);
-  if(C is TClockSettingsForm)and(GetPropW(M^.hwnd,ProcProp)=0)then begin
+  if IsFixtureWindow(C)and(GetPropW(M^.hwnd,ProcProp)=0)then begin
    Original:=GetWindowLongPtrW(M^.hwnd,GWLP_WNDPROC);SetPropW(M^.hwnd,ProcProp,THandle(Original));SetWindowLongPtrW(M^.hwnd,GWLP_WNDPROC,PtrInt(@IsolatedProc));
    SetWindowLongPtrW(M^.hwnd,GWL_EXSTYLE,(GetWindowLongPtrW(M^.hwnd,GWL_EXSTYLE)and not WS_EX_APPWINDOW)or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE);
   end;
  end;Result:=CallNextHookEx(MessageHook,Code,WP,LP);
 end;
 function Activation(Code:Integer;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
-begin if(Code=HCBT_ACTIVATE)and(FindControl(HWND(WP))is TClockSettingsForm)then Exit(1);Result:=CallNextHookEx(ActivationHook,Code,WP,LP);end;
+begin if(Code=HCBT_ACTIVATE)and IsFixtureWindow(FindControl(HWND(WP)))then Exit(1);Result:=CallNextHookEx(ActivationHook,Code,WP,LP);end;
 procedure InstallWorkspaceWindowIsolation;
 begin
  HideTestApplicationWindow;if MessageHook=0 then MessageHook:=SetWindowsHookExW(WH_CALLWNDPROC,@Messages,0,GetCurrentThreadID);

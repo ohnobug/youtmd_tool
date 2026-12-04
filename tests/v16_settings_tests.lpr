@@ -428,38 +428,38 @@ begin
   Check(StateText('cursor')=SavedState,'all cancelled cursor actions leave the saved configuration untouched');
 end;
 procedure ShareLayoutRegression;
-var Share:TSharePage;URL:TEdit;CopyURL,ApplyURL:TButton;Listen:TComboBox;K:Integer;Frame,Status,SettingsCard:TWinControl;
-  Scroll:TV16ScrollBox;QRCode:TPaintBox;Badge:TControl;Upload,Chat:TCheckBox;UploadLabel,ChatLabel:TLabel;
+var Share:TSharePage;URL:TEdit;CopyURL:TButton;Listen:TComboBox;K:Integer;Frame,Status,SettingsCard:TWinControl;
+  Scroll:TV16ScrollBox;QRCode:TPaintBox;Badge:TControl;Upload,Chat:TCheckBox;UploadLabel,ChatLabel,QRHint:TLabel;
 begin
   F.SelectToolPage(5);Share:=TSharePage(Owned(F,TSharePage));
   Check(Share<>nil,'share page remains a real native pane');
   Check((Share.FindComponent('ShareAccessURL')is TEdit)and(Share.FindComponent('ShareCopyAddress')is TButton)and
-    (Share.FindComponent('ShareApplyAddress')is TButton)and(Share.FindComponent('ShareListenAddress')is TComboBox)and
+    (Share.FindComponent('ShareApplyAddress')=nil)and(Share.FindComponent('ShareListenAddress')is TComboBox)and
     (Share.FindComponent('ShareServiceStatus')is TV16Card)and(Share.FindComponent('ShareSettingsCard')is TV16Card),
     'share editing controls and both compact cards retain stable native component names');
   URL:=TEdit(Share.FindComponent('ShareAccessURL'));CopyURL:=TButton(Share.FindComponent('ShareCopyAddress'));
-  ApplyURL:=TButton(Share.FindComponent('ShareApplyAddress'));Listen:=TComboBox(Share.FindComponent('ShareListenAddress'));
+  Listen:=TComboBox(Share.FindComponent('ShareListenAddress'));
   Status:=TWinControl(Share.FindComponent('ShareServiceStatus'));SettingsCard:=TWinControl(Share.FindComponent('ShareSettingsCard'));Frame:=URL.Parent;
-  Check(URL.Visible and CopyURL.Visible and ApplyURL.Visible and not URL.ReadOnly and Assigned(URL.OnChange)and Assigned(URL.OnKeyDown)and
-    Assigned(CopyURL.OnClick)and Assigned(ApplyURL.OnClick),'editable share URL and real copy/apply controls retain their interaction handlers');
+  Check(URL.Visible and CopyURL.Visible and not URL.ReadOnly and Assigned(URL.OnChange)and Assigned(URL.OnKeyDown)and
+    Assigned(CopyURL.OnClick),'editable share URL retains Enter submission and sole real Copy action');
   Check((Frame.Parent=Status)and(Listen.Parent=Status)and(Listen.Style=csDropDownList),'service status contains both the editable URL and native listen-address selector');
   Check((Abs(SettingsCard.Height-MulDiv(166,PPI,96))<=1)and(Abs(Status.Top-MulDiv(174,PPI,96))<=1)and
     (Abs(Status.Height-MulDiv(229,PPI,96))<=1),'two compact share cards retain 166 plus gap 8 plus 229 geometry at '+IntToStr(PPI));
   Check((Abs(Frame.Left-MulDiv(13,PPI,96))<=1)and(Abs(Frame.Top-MulDiv(137,PPI,96))<=1)and
     (Abs(Frame.Width-MulDiv(354,PPI,96))<=1),'editable root address has a separate full-width left column at '+IntToStr(PPI));
-  Check((Abs(ApplyURL.Left-MulDiv(221,PPI,96))<=1)and(Abs(CopyURL.Left-MulDiv(295,PPI,96))<=1)and
-    (Abs(ApplyURL.Top-MulDiv(180,PPI,96))<=1)and(Abs(ApplyURL.Top-CopyURL.Top)<=1)and
-    (Frame.Top+Frame.Height<ApplyURL.Top)and(ApplyURL.Left+ApplyURL.Width<CopyURL.Left),
-    'apply and copy share their own aligned action row below the URL at '+IntToStr(PPI));
-  Check(not Services.Share.Running and CopyURL.Enabled and ApplyURL.Enabled and Listen.Enabled and
+  Check((Abs(CopyURL.Left-MulDiv(295,PPI,96))<=1)and(Abs(CopyURL.Top-MulDiv(180,PPI,96))<=1)and
+    (Frame.Top+Frame.Height<CopyURL.Top),'only Copy occupies the action row below the URL at '+IntToStr(PPI));
+  Check(not Services.Share.Running and CopyURL.Enabled and Listen.Enabled and
     (URL.Text=ShareAccessURL(Services.Share.Config.Address,Services.Share.Config.Port))and(URL.Text=Services.Share.URL),
     'inactive share previews the configured root URL with usable copy, apply and listener controls');
   Check((Share.FindComponent('ShareFixedAddress')=nil)and(URL.Text[Length(URL.Text)]='/'),
     'the removed random/fixed address switch is absent and the preview ends at service root');
   Check(Share.FindComponent('ShareQRCode')is TPaintBox,'the service status shows an actual inline QR instead of a scan button');
   QRCode:=TPaintBox(Share.FindComponent('ShareQRCode'));Badge:=TControl(Share.FindComponent('ShareStatusBadge'));
+  QRHint:=TLabel(Share.FindComponent('ShareQRHint'));
+  Check((QRHint<>nil)and(Abs(QRHint.Top-MulDiv(196,PPI,96))<=1),'inline QR caption keeps its closer position at '+IntToStr(PPI));
   Check((QRCode.Parent=Status)and QRCode.Visible and Assigned(QRCode.OnPaint)and Assigned(QRCode.OnClick)and
-    (Abs(QRCode.Left-MulDiv(388,PPI,96))<=1)and(Abs(QRCode.Top-MulDiv(44,PPI,96))<=1)and
+    (Abs(QRCode.Left-MulDiv(388,PPI,96))<=1)and(Abs(QRCode.Top-MulDiv(40,PPI,96))<=1)and
     (Abs(QRCode.Width-MulDiv(154,PPI,96))<=1)and(QRCode.Width=QRCode.Height),
     'inline QR keeps an actual square paint surface and explicit enlarge action at '+IntToStr(PPI));
   Check((Badge<>nil)and(Badge.Parent=Status)and(Badge.Top+Badge.Height<QRCode.Top)and

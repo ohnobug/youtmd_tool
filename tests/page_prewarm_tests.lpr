@@ -162,5 +162,5 @@ begin
    WriteLn('PASS ',Checks,' native page preparation, handle reuse, cache and draft checks');
    end;
   except on E:Exception do begin WriteLn('FAIL ',E.ClassName,': ',E.Message);DumpExceptionBackTrace(Output);ExitCode:=1;end;end;
- finally F.Free;Driver.Free;if CBTHook<>0 then UnhookWindowsHookEx(CBTHook);UninstallWorkspaceWindowIsolation;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
+ finally F.Free;Driver.Free;if CBTHook<>0 then UnhookWindowsHookEx(CBTHook);UninstallWorkspaceWindowIsolation;StopTestDesktopServices;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
 end.

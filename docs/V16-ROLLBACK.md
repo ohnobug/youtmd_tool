@@ -1,5 +1,27 @@
 # V16 本地版本检查点与回退
 
+## 妮挺萌哒 1.0.0 公开下载（2026-12-04）
+
+软件代码、默认监听优先级、展开下拉滚动、删除确认和配置持久化修复由 `checkpoint-2026-12-04-youtmd-tool-1.0.0` 标记。仅撤销这一轮软件代码：
+
+```powershell
+git revert --no-edit checkpoint-2026-12-04-youtmd-tool-1.0.0
+```
+
+此命令保留用户配置、时钟、截图、录像及共享文件，不回滚独立官网仓库或服务器。软件版本按用户要求定为 1.0.0，官网下载包含轻量和完整 OCR 两款；不创建 GitHub Release。Docker 的镜像摘要、站点提交、下载校验和回退步骤记录在独立官网仓库 `deploy/` 文档中。
+
+当前已发现并修复测试退出清理顺序造成的跨配置目录保存问题；构建测试另使用独立外层配置目录。修复不会把测试夹具作为用户布局恢复，真实配置的现场副本保留在本地 `lib/user-state-audit/`，不随软件包公开分发。
+
+## dev 监听地址优先级（2026-12-04）
+
+基线为 `7fe0498b84cf109cc3490abb44c267e83742f077`，本轮完成点由 `checkpoint-2026-12-04-dev-share-address-priority` 标记。仅撤销地址排序和新配置默认选择：
+
+```powershell
+git revert --no-edit checkpoint-2026-12-04-dev-share-address-priority
+```
+
+已保存的手动监听地址继续保留；回退代码不删除配置、共享文件或媒体文件，不影响独立官网源码仓库。本轮仍仅更新 dev 和本地测试包，公开发布版本不变。
+
 ## dev IM 紧凑排版与内嵌二维码（2026-12-04）
 
 改版前基线 `073f5392e831ff2076919e7c10a8f41e447426be` 和标签 `checkpoint-2026-12-04-before-inline-share-layout` 已推送到 `ohnobug/youtmd_tool`。本轮完成点由 `checkpoint-2026-12-04-dev-inline-share-layout` 标记，提交号可通过 `git rev-parse checkpoint-2026-12-04-dev-inline-share-layout^{commit}` 查询。

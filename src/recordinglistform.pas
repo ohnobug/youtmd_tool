@@ -388,7 +388,12 @@ procedure TRecordingListForm.PrepareActions(Sender:TObject);
 var Allowed:Boolean;
 begin Allowed:=CanUseFile(SelectedFile);FOpenMenu.Enabled:=Allowed;FDeleteMenu.Enabled:=Allowed;FPropertiesMenu.Enabled:=Allowed;end;
 function TRecordingListForm.ConfirmDelete(const Path:string):Boolean;
-begin Result:=QuestionDlg('删除文件','确认删除“'+ExtractFileName(Path)+'”？'+LineEnding+'文件将移入回收站。',mtConfirmation,[mrYes,'删除',mrCancel,'取消'],0)=mrYes;end;
+begin
+ // LCL's open-array parser accepts vtAnsiString captions, not the
+ // vtUnicodeString emitted for untyped UTF-8 literals by current FPC.
+ Result:=QuestionDlg('删除文件','确认删除“'+ExtractFileName(Path)+'”？'+LineEnding+'文件将移入回收站。',mtConfirmation,
+   [mrYes,AnsiString('删除'),mrCancel,AnsiString('取消'),AnsiString('IsCancel'),AnsiString('IsDefault')],0)=mrYes;
+end;
 function TRecordingListForm.RecycleFile(const Path:string;out Error:string):Boolean;
 begin Result:=RecycleMediaFile(Handle,Path,Error);end;
 function TRecordingListForm.LaunchFile(const Path:string;Properties:Boolean;out Error:string):Boolean;

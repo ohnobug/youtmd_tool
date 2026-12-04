@@ -296,7 +296,9 @@ Type
     destructor TWidgetManager.Destroy;
     Begin
       FTimer.Free;
-      Save;
+      // Explicit Save still reports failures to its caller. Shutdown cannot
+      // redirect a collection or crash unit finalization after a profile move.
+      try Save;except on E:Exception do FError:=E.Message;end;
       FWindows.Free;
       FCollection.Free;
       FMenu.Free;

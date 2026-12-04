@@ -52,6 +52,6 @@ begin
     Check(LoadToolsConfig.ScreenshotKey='Ctrl+Alt+F10','cancel does not overwrite saved values');
     Tools.ShowSettings(nil); Workspace:=FindWorkspace;
     Check(Workspace.ToolsValue.ScreenshotKey='Ctrl+Alt+F10','reopening configuration reloads saved values');
-  finally Tools.Free; Owner.Free; Driver.Free; UninstallWorkspaceWindowIsolation; SetEnvironmentVariable('LOCALAPPDATA',PChar(OldBase)); end;
+  finally Tools.Free; Owner.Free; Driver.Free; UninstallWorkspaceWindowIsolation; StopTestDesktopServices;SetEnvironmentVariable('LOCALAPPDATA',PChar(OldBase)); end;
   WriteLn('PASS: ',Count,' workspace workflow checks');
 end.

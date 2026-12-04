@@ -156,5 +156,5 @@ begin
    Check(TestApplicationWindowIsolated and TestDesktopWidgetsMatch,'application proxy and all native clock children remain isolated');
    WriteLn('PASS ',Checks,' workspace factory, redraw and real five/six-column checks');
   except on E:Exception do begin WriteLn('FAIL ',E.ClassName,': ',E.Message);DumpExceptionBackTrace(Output);ExitCode:=1;end;end;
- finally Tools.Free;Owner.Free;Driver.Free;if Hook<>0 then UnhookWindowsHookEx(Hook);UninstallWorkspaceWindowIsolation;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
+ finally Tools.Free;Owner.Free;Driver.Free;if Hook<>0 then UnhookWindowsHookEx(Hook);UninstallWorkspaceWindowIsolation;StopTestDesktopServices;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
 end.

@@ -84,6 +84,6 @@ begin
    Check((List.Items.Count=Rows-1)and not FileExists(F.Recycled)and not IndexHas(F.Recycled),'per-row delete removes the real fixture and its single-JSON entry');Check(F.CurrentFile=Neighbor,'successful delete selects the adjacent surviving row');List.OnDblClick(List);Check(F.OpenCalls=Before,'delete mouse sequence cannot accidentally open an image');
    F.SelectKind(mkRecording);F.Reload(Config.RecordDir,MovieB,MovieA);Check(RowFor(MovieB)=nil,'currently recording output is absent from actionable rows');ContextOn(RowFor(MovieA));F.Confirmed:=True;DeleteItem.Click;Check(not FileExists(MovieA)and not IndexHas(MovieA),'recording context Delete uses the same real file/index pipeline');
    Check(TestApplicationWindowIsolated and TestDesktopWidgetsMatch,'all desktop services and application proxy remain isolated');WriteLn('PASS ',Checks,' native media action, confirmation, file/index and DPI checks');
-  finally F.Free;UnhookWindowsHookEx(Hook);HideTestApplicationWindow;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
+  finally F.Free;UnhookWindowsHookEx(Hook);HideTestApplicationWindow;StopTestDesktopServices;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
  except on E:Exception do begin WriteLn('FAIL ',E.Message);DumpExceptionBackTrace(Output);Halt(1);end;end;
 end.

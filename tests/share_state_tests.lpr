@@ -38,6 +38,54 @@ begin
   Failed:=False;try S.SetAccessURL(Value);except on Exception do Failed:=True;end;
   Check(Failed and(S.URL=OldURL)and(S.Config.Address=OldConfig.Address)and(S.Config.Port=OldConfig.Port)and(Disk=OldDisk)and(S.Running=WasRunning)and(S.UploadAllowed=WasUpload),'invalid access URL preserves listener, preview, permission and JSON');
 end;
+procedure AddressPreferenceRegressions;
+var Injected,Actual:TStringList;BeforeOrder,Expected,OldDisk:string;Probe:TNativeShare;State:TJSONObject;I:Integer;
+  procedure Supply(const Values:string);
+  begin Injected.DelimitedText:=Values;end;
+  procedure SavedAddress(const Address:string);
+  begin
+    State:=TJSONObject.Create(['address',Address,'enabled',False,'chatEnabled',False]);try SaveState('share',State);finally State.Free;end;
+    OldDisk:=Disk;Probe:=TNativeShare.Create;
+    try
+      Check(not Probe.Running and(Probe.Config.Address=Address)and(Disk=OldDisk),'explicitly saved address is preserved without writes or listening '+Address);
+      Probe.Save;State:=LoadState('share');try Check(State.Get('address','')=Address,'saving retains the exact explicit address '+Address);finally State.Free;end;
+    finally Probe.Free;end;
+  end;
+begin
+  Injected:=TStringList.Create;Actual:=TStringList.Create;
+  try
+    Injected.Delimiter:='|';Injected.StrictDelimiter:=True;Injected.QuoteChar:=#0;
+    Supply('127.0.0.1|10.90.1.2|192.168.10.90|172.20.9.3|0.0.0.0|192.168.1.2|172.16.3.4|10.1.2.3|169.254.2.7|203.0.113.4|192.168.001.002|192.168.999.1|not-an-ip|::1|224.0.0.1|255.255.255.255|0.1.2.3|1.2.3.4.5');
+    BeforeOrder:=Injected.DelimitedText;
+    Check(PreferredShareAddress(Injected)='192.168.10.90','injected private C address wins without lexicographic reordering');
+    Check(Injected.DelimitedText=BeforeOrder,'selecting a preferred address never mutates the injected enumeration');
+    OrderShareAddresses(Injected);
+    Expected:='192.168.10.90|192.168.1.2|172.20.9.3|172.16.3.4|10.90.1.2|10.1.2.3|169.254.2.7|203.0.113.4|0.0.0.0|127.0.0.1';
+    Check(Injected.DelimitedText=Expected,'C B A private groups retain OS order, other unicast precedes wildcard and loopback, invalid and duplicate fields disappear');
+    OrderShareAddresses(Injected);Check(Injected.DelimitedText=Expected,'normalizing and ordering addresses is idempotent');
+    Supply('172.15.1.1|172.31.7.8|172.32.1.1|172.16.9.1|10.99.2.1|192.168.33.1');OrderShareAddresses(Injected);
+    Check(Injected.DelimitedText='192.168.33.1|172.31.7.8|172.16.9.1|10.99.2.1|172.15.1.1|172.32.1.1|0.0.0.0|127.0.0.1','only 172.16 through 172.31 use private B priority; neighboring ranges remain available');
+    Supply('10.90.1.2|172.31.4.7|0.0.0.0|127.0.0.1');Check(PreferredShareAddress(Injected)='172.31.4.7','B is preferred when no private C interface exists');
+    Supply('127.0.0.1|0.0.0.0|10.90.1.2');Check(PreferredShareAddress(Injected)='10.90.1.2','A is preferred when C and B are unavailable');
+    Supply('169.254.2.7|203.0.113.4');Check(PreferredShareAddress(Injected)='169.254.2.7','other usable unicast options stay in OS order before wildcard fallback');
+    Supply('127.0.0.2|127.0.0.1|0.0.0.0');OrderShareAddresses(Injected);
+    Check(Injected.DelimitedText='0.0.0.0|127.0.0.2|127.0.0.1','wildcard precedes all loopback choices without changing their enumeration order');
+    Injected.Clear;OrderShareAddresses(Injected);Check(Injected.DelimitedText='0.0.0.0|127.0.0.1','no usable interfaces still provides wildcard and loopback fallbacks');
+    Check(PreferredShareAddress(Injected)='0.0.0.0','a machine with no concrete interface defaults to all interfaces before loopback');
+    ShareAddresses(Actual);Check((Actual.Count>=2)and(Actual.IndexOf('0.0.0.0')>=0)and(Actual.IndexOf('127.0.0.1')>=0),'actual enumeration retains both fallback choices');
+    for I:=0 to Actual.Count-1 do Check(Actual.IndexOf(Actual[I])=I,'actual enumeration has no duplicate option '+IntToStr(I));
+    Expected:=Actual[0];if Expected='0.0.0.0'then Expected:='127.0.0.1';
+    Check(ShareAccessURL('0.0.0.0',8080)=ShareAccessURL(Expected,8080),'wildcard advertisement selects the same highest-priority usable local address');
+    State:=TJSONObject.Create;try SaveState('share',State);finally State.Free;end;OldDisk:=Disk;
+    Probe:=TNativeShare.Create;
+    try
+      Check(not Probe.Running and(Probe.Config.Address=Actual[0]),'a missing saved address adopts the highest-priority available interface without listening');
+      Check(Disk=OldDisk,'reading a new default address does not rewrite the configuration');
+      Probe.Save;State:=LoadState('share');try Check(State.Get('address','')=Actual[0],'an explicit save persists the selected new default');finally State.Free;end;
+    finally Probe.Free;end;
+    SavedAddress('0.0.0.0');SavedAddress('127.0.0.1');SavedAddress('10.254.250.199');
+  finally Actual.Free;Injected.Free;end;
+end;
 procedure Serve;
 var Line:string;State:TJSONObject;
 begin
@@ -80,15 +128,17 @@ begin
       if ParamStr(1)='serve'then begin Serve;Halt(0);end;
       Base:=ExpandFileName('lib\tests\share-state-'+IntToStr(GetCurrentProcessId));ForceDirectories(Base);SetEnvironmentVariable('LOCALAPPDATA',PChar(Base));
       Folder:=Base+'\files';OtherFolder:=Base+'\other';ForceDirectories(Folder);ForceDirectories(OtherFolder);
+      AddressPreferenceRegressions;
+      if ParamStr(1)='addresses'then begin WriteLn('PASS ',Count,' address ordering, defaults and persistence checks');Halt(0);end;
       // Legacy address-mode keys must not restore a hidden URL prefix.
       O:=TJSONObject.Create(['fixedAddress',True,'fixedToken','Old-Shared-Token']);try SaveState('share',O);finally O.Free;end;
       S:=TNativeShare.Create;
       try
-        Check(S.Config.Address='0.0.0.0','fresh sharing configuration listens on all interfaces');
-        Check(not S.Running and(S.URL=ShareAccessURL('0.0.0.0',8080))and(Copy(S.URL,Length(S.URL),1)='/'),'stopped service previews a direct root URL and ignores legacy mode/token keys');
+        Addresses:=TStringList.Create;try ShareAddresses(Addresses);Check(S.Config.Address=Addresses[0],'fresh sharing configuration uses the preferred available local interface');finally Addresses.Free;end;
+        Check(not S.Running and(S.URL=ShareAccessURL(S.Config.Address,8080))and(Copy(S.URL,Length(S.URL),1)='/'),'stopped service previews a direct root URL and ignores legacy mode/token keys');
         Check(S.ChatEnabled,'legacy or fresh configurations default to enabled chat');
         Addresses:=TStringList.Create;
-        try ShareAddresses(Addresses);Check((Addresses.Count>0)and(Addresses[0]='0.0.0.0'),'all interfaces is the first listening-address choice');finally Addresses.Free;end;
+        try ShareAddresses(Addresses);Check((Addresses.Count>0)and(Addresses.IndexOf('0.0.0.0')<Addresses.IndexOf('127.0.0.1')),'all interfaces precedes the loopback listening-address choice');finally Addresses.Free;end;
         N:=FreePort;S.SetAccessURL('http://localhost:'+IntToStr(N)+'/');
         Check(not S.Running and(S.Config.Address='127.0.0.1')and(S.Config.Port=N)and(S.URL=ShareAccessURL('127.0.0.1',N)),'a stopped service atomically saves localhost URL without starting a listener');
         OriginalDisk:=Disk;S.SetAccessURL(S.URL);Check(Disk=OriginalDisk,'unchanged URL performs no persistence');

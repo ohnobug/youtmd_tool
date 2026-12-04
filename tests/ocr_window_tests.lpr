@@ -112,7 +112,7 @@ begin
   finally
    Tools.Free;Blocker.Free;Owner.Free;
    if Hook<>0 then UnhookWindowsHookEx(Hook);if ActivationHook<>0 then UnhookWindowsHookEx(ActivationHook);HideTestApplicationWindow;
-   SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(OldBase)));
+   StopTestDesktopServices;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(OldBase)));
   end;
  except on E:Exception do begin WriteLn('FAIL ',E.ClassName,': ',E.Message);Halt(1);end;end;
 end.

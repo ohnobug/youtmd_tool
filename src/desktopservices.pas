@@ -49,8 +49,7 @@ begin
 end;
 Procedure StopServices;
 Begin
-  Instance.Free;
-  Instance := Nil;
+  FreeAndNil(Instance);
 End;
 finalization StopServices;
 End.

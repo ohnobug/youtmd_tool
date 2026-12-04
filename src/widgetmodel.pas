@@ -41,6 +41,7 @@ Type
   TClockCollection = Class
     Private FTemplates: array Of TClockTemplate;
       FItems: TObjectList;
+      FConfigPath:string;
     Public
       constructor Create;
       destructor Destroy;
@@ -272,6 +273,7 @@ Var O: TJSONObject;
   Old: TClockConfig;
 Begin
   inherited;
+  FConfigPath:=StatePath('widgets');
   FItems := TObjectList.Create(True);
   S := TStringList.Create;
   Try
@@ -368,6 +370,11 @@ Var O: TJSONObject;
   A: TJSONArray;
   I: Integer;
 Begin
+  // A collection belongs to the configuration it was loaded from. In
+  // particular, an environment switch during test cleanup must never redirect
+  // this instance's final save into somebody else's profile.
+  if not SameText(FConfigPath,StatePath('widgets'))then
+    raise Exception.Create('配置目录在运行期间发生变化，已阻止跨目录保存，请重启程序。');
   O := TJSONObject.Create;
   A := TJSONArray.Create;
   O.Add('instances',A);
