@@ -165,7 +165,7 @@ Type
       WC.style := CS_DBLCLKS;
       WC.hCursor := LoadCursor(0,IDC_ARROW);
       RegisterClassW(WC);
-      FWindow := CreateWindowExW(WS_EX_TOOLWINDOW Or WS_EX_NOACTIVATE,WC.lpszClassName,PWideChar(UTF8Decode(
+      FWindow := CreateWindowExW(WS_EX_TOOLWINDOW Or WS_EX_NOACTIVATE Or DesktopCompositionWindowStyle,WC.lpszClassName,PWideChar(UTF8Decode(
                  Model.ID)),WS_POPUP,Model.X,Model.Y,10,10,0,0,HInstance,Nil);
       If FWindow=0 Then RaiseLastOSError;
       SetWindowLongPtr(FWindow,GWLP_USERDATA,PtrInt(Self));
@@ -188,7 +188,7 @@ Type
       R: HRGN;
     Begin
       if FManager.FHostOverride<>0 then FHost:=FManager.FHostOverride else FHost:=FindWidgetHost(not Model.ClickThrough or FAdjusting);
-      If Not EmbedWindow(FWindow,FHost,Model.X,Model.Y,FWidth,FHeight,Model.Opacity,not Model.ClickThrough or FAdjusting)Then
+      If Not EmbedWindow(FWindow,FHost,Model.X,Model.Y,FWidth,FHeight,Model.Opacity,not Model.ClickThrough or FAdjusting,True)Then
         raise Exception.Create(Tr('桌面层暂不可用，请等待 Explorer 恢复'));
       E := GetWindowLongPtr(FWindow,GWL_EXSTYLE);
       If Model.ClickThrough And Not FAdjusting Then E := E Or WS_EX_TRANSPARENT
@@ -200,7 +200,6 @@ Type
                                                                                                FHeight-3)
       Else R := CreateRoundRectRgn(0,0,FWidth,FHeight,12,12);
       SetWindowRgn(FWindow,R,True);
-      SetLayeredWindowAttributes(FWindow,0,Round(Model.Opacity*255/100),LWA_ALPHA);
     End;
     Procedure TDesktopWidget.Update(Force:Boolean);
 
@@ -242,7 +241,7 @@ Type
     Begin
       If (FRenderer=Nil)Or Not Model.Enabled Then Exit;
       if FAlphaRaster<>nil then begin
-        FAlphaRaster.Render(Model,FManager.Collection.Template(Model.TemplateIndex),UTCNow,FAdjusting);
+        FAlphaRaster.Render(Model,FManager.Collection.Template(Model.TemplateIndex),UTCNow,FAdjusting,Model.Opacity);
         FRenderer.PresentAlpha(FAlphaRaster.Pixels,FWidth*4);
         Windows.SetProp(FWindow,'OffWorkCountdown.CommittedFrames',THandle(FRenderer.Frames));
         Windows.SetProp(FWindow,'OffWorkCountdown.AlphaSurface',1);

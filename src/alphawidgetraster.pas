@@ -18,7 +18,7 @@ Type
       constructor Create(Width,Height:Integer);
       destructor Destroy;
       override;
-      Procedure Render(M:TClockInstance;Const Template:TClockTemplate;UTC:TDateTime;Adjusting:Boolean=False);
+      Procedure Render(M:TClockInstance;Const Template:TClockTemplate;UTC:TDateTime;Adjusting:Boolean=False;Opacity:Integer=100);
       Procedure PaintTo(Canvas:TCanvas;Const Bounds:TRect;Opacity:Integer=100);
       property Pixels: Pointer read FColor;
       property Width: Integer read FWidth;
@@ -82,11 +82,12 @@ Begin
   If FMaskDC<>0 Then DeleteDC(FMaskDC);
   inherited;
 End;
-Procedure TAlphaWidgetRaster.Render(M:TClockInstance;Const Template:TClockTemplate;UTC:TDateTime;Adjusting:Boolean);
+Procedure TAlphaWidgetRaster.Render(M:TClockInstance;Const Template:TClockTemplate;UTC:TDateTime;Adjusting:Boolean;Opacity:Integer);
 
 Var I: Integer;
   C,A: PPixels;
 Begin
+  if Opacity<0 then Opacity:=0 else if Opacity>100 then Opacity:=100;
   RenderWidget(FColorCanvas,Types.Rect(0,0,FWidth,FHeight),M,Template,UTC,True,False,wcDesktop);
   RenderWidget(FMaskCanvas,Types.Rect(0,0,FWidth,FHeight),M,Template,UTC,True,True,wcDesktop);
   If Adjusting Then
@@ -121,6 +122,14 @@ Begin
       If C^[I].R>C^[I].A Then C^[I].R := C^[I].A;
       If C^[I].G>C^[I].A Then C^[I].G := C^[I].A;
       If C^[I].B>C^[I].A Then C^[I].B := C^[I].A;
+      // Apply opacity to the premultiplied surface itself. A global HWND
+      // alpha bitmap would composite the text over a black window rectangle.
+      if Opacity<>100 then begin
+        C^[I].A:=(Integer(C^[I].A)*Opacity+50)div 100;
+        C^[I].R:=(Integer(C^[I].R)*Opacity+50)div 100;
+        C^[I].G:=(Integer(C^[I].G)*Opacity+50)div 100;
+        C^[I].B:=(Integer(C^[I].B)*Opacity+50)div 100;
+      end;
     End;
 End;
 Procedure TAlphaWidgetRaster.PaintTo(Canvas:TCanvas;Const Bounds:TRect;Opacity:Integer);

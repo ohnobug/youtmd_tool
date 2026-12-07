@@ -6,10 +6,12 @@ interface
 
 uses Windows, SysUtils, Types, Math, MultiMon;
 
+const DesktopCompositionWindowStyle=$00200000; // WS_EX_NOREDIRECTIONBITMAP
+
 function FindWallpaperHost: HWND;
 function FindWidgetHost(Interactive:Boolean):HWND;
 function EmbedWindow(Wnd, Host: HWND; ScreenX, ScreenY, W, H: Integer;
-  OpacityPercent: Integer = 100; Interactive:Boolean=False): Boolean;
+  OpacityPercent: Integer = 100; Interactive:Boolean=False;PixelAlpha:Boolean=False): Boolean;
 procedure FloatWindow(Wnd: HWND; X, Y, W, H: Integer);
 procedure KeepOnScreen(var X, Y: Integer; W, H: Integer);
 function WindowClass(Wnd: HWND): string;
@@ -102,7 +104,7 @@ begin
 end;
 
 function EmbedWindow(Wnd, Host: HWND; ScreenX, ScreenY, W, H: Integer;
-  OpacityPercent: Integer;Interactive:Boolean): Boolean;
+  OpacityPercent: Integer;Interactive:Boolean;PixelAlpha:Boolean): Boolean;
 var Style, ExStyle, NewEx: PtrInt; P: TPoint; R: TRect;
   OldParent, InsertAfter, Icons: HWND; Raised: Boolean;
 begin
@@ -122,7 +124,8 @@ begin
   NewEx := (ExStyle and not (WS_EX_APPWINDOW or WS_EX_TOPMOST)) or
     WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE;
   if Interactive then NewEx:=NewEx and not WS_EX_TRANSPARENT else NewEx:=NewEx or WS_EX_TRANSPARENT;
-  if Raised or Interactive or (OpacityPercent < 100) then NewEx := NewEx or WS_EX_LAYERED;
+  if PixelAlpha then NewEx:=(NewEx and not WS_EX_LAYERED)or DesktopCompositionWindowStyle
+  else if Raised or Interactive or (OpacityPercent < 100) then NewEx := NewEx or WS_EX_LAYERED;
   SetWindowLongPtr(Wnd, GWL_EXSTYLE, NewEx);
   Windows.SetParent(Wnd, Host);
   if GetParent(Wnd) <> Host then
@@ -136,7 +139,7 @@ begin
   ScreenToClient(Host, P);
   if Raised then
   begin
-    if not SetLayeredWindowAttributes(Wnd, 0,
+    if not PixelAlpha and not SetLayeredWindowAttributes(Wnd, 0,
       Round(EnsureRange(OpacityPercent, 40, 100) * 255 / 100), LWA_ALPHA) then
     begin
       Windows.SetParent(Wnd, OldParent);
@@ -150,7 +153,7 @@ begin
   else
   begin
     InsertAfter := HWND_TOP;
-    if OpacityPercent < 100 then SetWidgetOpacity(Wnd, OpacityPercent);
+    if not PixelAlpha and(OpacityPercent < 100)then SetWidgetOpacity(Wnd, OpacityPercent);
   end;
   SetWindowPos(Wnd, InsertAfter, P.X, P.Y, W, H,
     SWP_NOACTIVATE or SWP_FRAMECHANGED or SWP_SHOWWINDOW);
