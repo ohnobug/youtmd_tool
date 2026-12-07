@@ -99,6 +99,7 @@ const SharePageTemplate =
 '<script>'+#10+
 '''use strict'';'+#10+
 'const $=s=>document.querySelector(s),workspace=$(''#workspace''),search=$(''#search''),dialog=$(''#image-preview''),preview=$(''#preview-image'');let view=$(''#file-list'').dataset.view,lastFocus=null,toastTimer=null;'+#10+
+'let filesMarkup=$(''#file-list'').innerHTML,filesRefreshTask=null,filesRefreshController=null,fileSyncTimer=null,fileSyncDisposed=false,fileSyncDelay=2500;'+#10+
 'function announce(text){const t=$(''#toast'');t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4500)}'+#10+
 'function fitVisibleViewport(){const viewport=window.visualViewport,compact=matchMedia(''(max-width:1060px)'').matches,height=viewport&&viewport.scale===1?Math.round(viewport.height):innerHeight;document.documentElement.style.setProperty(''--app-height'',compact?height+''px'':''100dvh'');document.documentElement.classList.toggle(''compact-height'',compact&&height<580)}'+#10+
 'fitVisibleViewport();window.visualViewport?.addEventListener(''resize'',fitVisibleViewport);window.addEventListener(''resize'',fitVisibleViewport);'+#10+
@@ -123,8 +124,27 @@ const SharePageTemplate =
 'function closePreview(){if(dialog.open&&dialog.close)dialog.close();else dialog.removeAttribute(''open'');preview.removeAttribute(''src'');if(lastFocus&&lastFocus.isConnected)lastFocus.focus()}'+#10+
 'document.addEventListener(''click'',e=>{const b=e.target.closest(''[data-preview]'');if(!b)return;lastFocus=b;$(''#preview-title'').textContent=b.dataset.title;$(''#preview-download'').href=b.dataset.download;$(''#preview-download'').download=b.dataset.title;$(''#preview-loading'').hidden=false;$(''#preview-error'').hidden=true;preview.hidden=true;preview.alt=b.dataset.title;preview.onload=()=>{preview.hidden=false;$(''#preview-loading'').hidden=true};preview.onerror=()=>{$(''#preview-error'').hidden=false;$(''#preview-loading'').hidden=true};preview.src=b.dataset.preview;if(dialog.showModal)dialog.showModal();else dialog.setAttribute(''open'','''');$(''#preview-close'').focus()});'+#10+
 '$(''#preview-close'').addEventListener(''click'',closePreview);dialog.addEventListener(''cancel'',e=>{e.preventDefault();closePreview()});dialog.addEventListener(''click'',e=>{if(e.target===dialog)closePreview()});document.addEventListener(''keydown'',e=>{if(e.key===''Escape''&&dialog.open)closePreview()});'+#10+
-'async function refreshFiles(){const response=await fetch(location.href,{cache:''no-store''});if(!response.ok)throw Error(''refresh'');const doc=new DOMParser().parseFromString(await response.text(),''text/html'');const next=doc.querySelector(''#file-list'');if(!next)throw Error(''refresh'');$(''#file-list'').replaceChildren(...next.children);$(''#file-list'').dataset.summary=doc.querySelector(''#file-count'').textContent;setView(view);watchImages();filter()}'+#10+
-'$(''#refresh'').addEventListener(''click'',async()=>{const b=$(''#refresh'');b.disabled=true;try{await refreshFiles();announce(''文件列表已刷新'')}catch{announce(''刷新失败，请稍后重试'')}finally{b.disabled=false}});'+#10+
+'function matchingFileControl(previous){'+#10+
+' if(!previous)return null;const row=previous.closest(''.file-row'');if(!row)return null;'+#10+
+' const index=[...row.querySelectorAll(''a,button'')].indexOf(previous),next=[...$(''#file-list'').children].find(item=>item.dataset.name===row.dataset.name);'+#10+
+' return next?.querySelectorAll(''a,button'')[Math.max(0,index)]||null;'+#10+
+'}'+#10+
+'async function refreshFiles(force=false){'+#10+
+' if(filesRefreshTask){if(!force)return filesRefreshTask;await filesRefreshTask.catch(()=>{});return refreshFiles()}'+#10+
+' const controller=new AbortController();filesRefreshController=controller;const timeout=setTimeout(()=>controller.abort(),7000);'+#10+
+' const task=(async()=>{'+#10+
+'  const response=await fetch(location.href,{cache:''no-store'',signal:controller.signal});if(!response.ok)throw Error(''refresh'');'+#10+
+'  const doc=new DOMParser().parseFromString(await response.text(),''text/html''),next=doc.querySelector(''#file-list''),count=doc.querySelector(''#file-count'');'+#10+
+'  if(!next||!count)throw Error(''refresh'');const markup=next.innerHTML,list=$(''#file-list'');fileSyncDelay=2500;'+#10+
+'  if(markup===filesMarkup&&list.dataset.summary===count.textContent)return false;'+#10+
+'  const scroll=$(''#file-scroll''),position=scroll.scrollTop,focused=list.contains(document.activeElement)?document.activeElement:null,previewFocus=list.contains(lastFocus)?lastFocus:null;'+#10+
+'  list.replaceChildren(...next.children);list.dataset.summary=count.textContent;filesMarkup=markup;setView(view);watchImages();filter();'+#10+
+'  if(previewFocus)lastFocus=matchingFileControl(previewFocus)||search;'+#10+
+'  if(focused)(matchingFileControl(focused)||search).focus({preventScroll:true});scroll.scrollTop=position;return true;'+#10+
+' })();filesRefreshTask=task;'+#10+
+' try{return await task}finally{clearTimeout(timeout);if(filesRefreshTask===task)filesRefreshTask=null;if(filesRefreshController===controller)filesRefreshController=null}'+#10+
+'}'+#10+
+'$(''#refresh'').addEventListener(''click'',async()=>{const b=$(''#refresh'');b.disabled=true;try{await refreshFiles(true);announce(''文件列表已刷新'')}catch{announce(''刷新失败，请稍后重试'')}finally{b.disabled=false}});'+#10+
 'const d=$(''#drop''),picker=$(''#file-picker''),choose=$(''#choose-files''),shortcut=$(''#upload-shortcut'');let busy=false,dragDepth=0,fileXHR=null;'+#10+
 'if(d){choose.addEventListener(''click'',()=>picker.click());if(shortcut)shortcut.addEventListener(''click'',()=>picker.click());picker.addEventListener(''change'',()=>upload(picker.files));d.ondragenter=e=>{e.preventDefault();dragDepth++;d.classList.add(''over'')};d.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect=busy?''none'':''copy''};d.ondragleave=e=>{e.preventDefault();if(--dragDepth<=0){dragDepth=0;d.classList.remove(''over'')}};d.ondrop=e=>{e.preventDefault();e.stopPropagation();dragDepth=0;d.classList.remove(''over'');upload(e.dataTransfer.files)}}'+#10+
 'document.addEventListener(''dragover'',e=>{if([...e.dataTransfer.types].includes(''Files''))e.preventDefault()});document.addEventListener(''drop'',e=>{if(![...e.dataTransfer.types].includes(''Files''))return;e.preventDefault();if(d)upload(e.dataTransfer.files);else announce(''请在允许上传的共享根目录接收文件'')});'+#10+
@@ -134,7 +154,7 @@ const SharePageTemplate =
 'if(!uploadAllowed||staleCredentials||file.size>104857600||!file.name||/[\\/\0]/.test(file.name)||file.name===''.''||file.name===''..''){row.classList.add(''error'');state.textContent=!uploadAllowed||staleCredentials?''当前不允许上传'':file.size>104857600?''超过 100 MB'':''文件名不受支持'';bar.hidden=true;failed++;continue}'+#10+
 'await new Promise(resolve=>{const x=new XMLHttpRequest();fileXHR=x;let finished=false;function done(ok,text){if(finished)return;finished=true;if(fileXHR===x)fileXHR=null;row.classList.add(ok?''success'':''error'');state.textContent=text;if(ok){bar.value=100;succeeded++}else{bar.hidden=true;failed++}resolve()}'+#10+
 'try{const target=new URL(encodeURIComponent(file.name),location.origin+d.dataset.uploadRoot);x.open(''PUT'',target.href);x.timeout=300000;x.setRequestHeader(''X-CSRF-Token'',''{{CSRF}}'');state.textContent=''上传中 0%'';x.upload.onprogress=e=>{if(e.lengthComputable&&e.total>0){const p=Math.round(e.loaded/e.total*100);bar.value=p;state.textContent=''上传中 ''+p+''%''}};x.onload=()=>done(x.status===201,x.status===201?''上传成功'':errorFor(x.status));x.onerror=()=>done(false,''网络连接中断，请重试'');x.ontimeout=()=>done(false,''上传超时，请重试'');x.onabort=()=>done(false,''上传已取消'');x.send(file)}catch{done(false,''无法发送这个文件，请检查文件名后重试'')}})}'+#10+
-'if(succeeded){try{await refreshFiles()}catch{announce(''文件已上传，请点击刷新查看'')}}$(''#upload-summary'').textContent=''完成 ''+succeeded+'' 个''+(failed?'' · 失败 ''+failed+'' 个'':'''');$(''#upload-summary'').hidden=false;'+#10+
+'if(succeeded){try{await refreshFiles(true)}catch{announce(''文件已上传，请点击刷新查看'')}}$(''#upload-summary'').textContent=''完成 ''+succeeded+'' 个''+(failed?'' · 失败 ''+failed+'' 个'':'''');$(''#upload-summary'').hidden=false;'+#10+
 '}finally{busy=false;syncUploadControls();picker.value='''';d.setAttribute(''aria-busy'',''false'')}}'+#10+
 ''+#10+
 '// Only nickname and panel display preferences are persistent. Messages and'+#10+
@@ -304,7 +324,7 @@ const SharePageTemplate =
 '  x.onload=()=>{'+#10+
 '   if(disposed||generation!==epoch||chatVersion!==chatGeneration||!chatEnabled){done(false,task.cancelReason||''未确认发送结果，请刷新后检查'');return}'+#10+
 '   if(x.status!==201){if(x.status===403)schedulePoll(0);done(false,x.status===403?''文件未发送，上传权限或链接已更新'':errorFor(x.status));return}'+#10+
-'   try{const data=JSON.parse(x.responseText),messages=validateBatch(data,true);if(messages[0].type!==''file'')throw Error(''invalid-response'');changeSession(data.session);own.add(data.message.id);mergeMessages(messages,true);state(''connected'',''已连接 · 最近200条'');schedulePoll(0);done(true,''已发送'');refreshFiles().catch(()=>{})}catch{done(false,''未确认文件消息，请刷新后检查；不要重复发送'')}'+#10+
+'   try{const data=JSON.parse(x.responseText),messages=validateBatch(data,true);if(messages[0].type!==''file'')throw Error(''invalid-response'');changeSession(data.session);own.add(data.message.id);mergeMessages(messages,true);state(''connected'',''已连接 · 最近200条'');schedulePoll(0);done(true,''已发送'');refreshFiles(true).catch(()=>{})}catch{done(false,''未确认文件消息，请刷新后检查；不要重复发送'')}'+#10+
 '  };'+#10+
 '  x.onerror=()=>done(false,''网络中断，文件未确认发送，请检查后重试'');x.ontimeout=()=>done(false,''发送超时，请检查后重试'');x.onabort=()=>done(false,task.cancelReason||''发送已取消'');x.send(task.file);'+#10+
 ' }catch{done(false,''无法发送这个文件，请检查后重试'')}'+#10+
@@ -321,5 +341,19 @@ const SharePageTemplate =
 'window.addEventListener(''pageshow'',event=>{if(event.persisted){disposed=false;state(''connecting'',''正在连接…'');schedulePoll(0)}});'+#10+
 'document.addEventListener(''visibilitychange'',()=>{if(document.hidden){clearTimeout(pollTimer);pollController?.abort()}else if(!disposed)schedulePoll(0)});'+#10+
 'schedulePoll(0);'+#10+
+'// Directory sync is independent of chat, and updates only changed file rows.'+#10+
+'function scheduleFileSync(delay=2500){clearTimeout(fileSyncTimer);if(!fileSyncDisposed&&!document.hidden&&navigator.onLine!==false)fileSyncTimer=setTimeout(syncFiles,delay)}'+#10+
+'async function syncFiles(){'+#10+
+' if(fileSyncDisposed||document.hidden||navigator.onLine===false)return;'+#10+
+' if(busy){scheduleFileSync(1000);return}'+#10+
+' try{await refreshFiles()}catch{fileSyncDelay=Math.min(15000,fileSyncDelay*2)}'+#10+
+' scheduleFileSync(fileSyncDelay);'+#10+
+'}'+#10+
+'function pauseFileSync(){clearTimeout(fileSyncTimer);filesRefreshController?.abort()}'+#10+
+'window.addEventListener(''pagehide'',()=>{fileSyncDisposed=true;pauseFileSync()});'+#10+
+'window.addEventListener(''pageshow'',event=>{if(event.persisted){fileSyncDisposed=false;scheduleFileSync(0)}});'+#10+
+'document.addEventListener(''visibilitychange'',()=>{if(document.hidden)pauseFileSync();else scheduleFileSync(0)});'+#10+
+'window.addEventListener(''focus'',()=>scheduleFileSync(0));window.addEventListener(''online'',()=>scheduleFileSync(0));window.addEventListener(''offline'',pauseFileSync);'+#10+
+'scheduleFileSync();'+#10+
 '</script>'+#10+
 '</body></html>'+#10;
