@@ -21,6 +21,12 @@ Type
       FMediaPage: TTabSheet;
       FMedia: TRecordingListForm;
       FInitializing,FMediaDirty,FMediaLoading:Boolean;
+      FRestorePaintQueued,FNativeRestoreQueued:Boolean;
+      FOriginalNativeProc:Pointer;
+      procedure RestorePainting(Data:PtrInt);
+      procedure SynchronizeNativeRestore(Data:PtrInt);
+    private
+
       FMediaFolder,FMediaExcluded,FMediaSelection:string;
       FPageUpdateDepth:Integer;FPageRedrawWindow,FPendingRedrawWindow:HWND;
       FPreparingPages:Boolean;FPreparedPPI,FPrepareCount,FPreparedControls:Integer;
@@ -108,6 +114,8 @@ Type
       procedure EndPageUpdate;
       procedure PreparePages;
       procedure SetVisible(Value:Boolean);override;
+      procedure CreateWnd;override;
+      procedure DestroyWnd;override;
       procedure DoShow;override;
       procedure DoHide;override;
       procedure WndProc(var M:TLMessage);override;
@@ -120,6 +128,7 @@ Type
       function LiveValue:TDesktopToolsConfig;
       procedure UpdateLiveState(State:TLivePageState;const URL,Status:string);
       procedure ReportLiveCopyResult(Success:Boolean;const Detail:string='');
+      procedure ShowRestored;
       Function MediaList: TRecordingListForm;
       Function IsFileView: Boolean;
       Procedure ShowFiles(Kind:TMediaKind;Const Folder,Excluded,SelectedPath:String);
@@ -153,6 +162,45 @@ type
     function IsControlVisible:Boolean;override;
   end;
 function ReadSettingsLastInputInfo(var Info:TSettingsLastInputInfo):BOOL;stdcall;external 'user32.dll' name 'GetLastInputInfo';
+function SettingsNativeWindowProc(Wnd:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
+var C:TClockSettingsForm;Old:WNDPROC;
+begin
+ C:=TClockSettingsForm(GetPropW(Wnd,'Youtmd.Workspace.Native'));
+ if C=nil then Exit(DefWindowProcW(Wnd,Msg,WP,LP));
+ Old:=WNDPROC(C.FOriginalNativeProc);
+ if(Msg=WM_SETREDRAW)and(WP<>0)and not C.Visible and not C.FInitializing and not(csDestroying in C.ComponentState)then begin
+  // Defer the enable itself. Enabling and immediately hiding again causes
+  // two shell/taskbar transitions and briefly exposes an empty native tree.
+  C.FPendingRedrawWindow:=Wnd;
+
+  Exit(0);
+ end;
+ Result:=CallWindowProcW(Old,Wnd,Msg,WP,LP);
+ // Some Win32 visibility/style messages never reach the translated LCL
+ // WndProc. Observe the actual HWND transition here rather than relying on
+ // only LM_SHOWWINDOW, so every real shell restore also reveals graphics.
+ if Msg in[WM_SHOWWINDOW,WM_WINDOWPOSCHANGED,WM_STYLECHANGED,WM_PAINT,WM_ACTIVATE,WM_SETFOCUS]then begin
+  if not C.FInitializing and not C.Visible and not C.FNativeRestoreQueued and not(csDestroying in C.ComponentState)and(C.FPageUpdateDepth=0)and IsWindowVisible(Wnd)and not IsIconic(Wnd)then begin
+   C.FNativeRestoreQueued:=True;
+
+   Application.QueueAsyncCall(@C.SynchronizeNativeRestore,0);
+  end;
+ end;
+end;
+procedure TClockSettingsForm.CreateWnd;
+begin
+ inherited CreateWnd;SetPropW(Handle,'Youtmd.Workspace.Native',THandle(Self));SetPropW(Handle,'Youtmd.Workspace.NativeProc',THandle(@SettingsNativeWindowProc));
+ FOriginalNativeProc:=Pointer(SetWindowLongPtrW(Handle,GWLP_WNDPROC,PtrInt(@SettingsNativeWindowProc)));
+end;
+procedure TClockSettingsForm.DestroyWnd;
+begin
+ if HandleAllocated then begin
+  if FOriginalNativeProc<>nil then SetWindowLongPtrW(Handle,GWLP_WNDPROC,PtrInt(FOriginalNativeProc));
+  RemovePropW(Handle,'Youtmd.Workspace.Native');
+  RemovePropW(Handle,'Youtmd.Workspace.NativeProc');
+ end;
+ FOriginalNativeProc:=nil;inherited DestroyWnd;
+end;
 function TV16LazyTabSheet.IsControlVisible:Boolean;
 begin
   // TCustomPage treats every page as visible during global autosizing. These
@@ -265,7 +313,8 @@ begin
   FError.Caption:=Error;FError.Hint:=Error;FError.ShowHint:=Error<>'';FSave.Enabled:=Valid;
 end;
 destructor TClockSettingsForm.Destroy;
-begin FreeAndNil(FPrewarmTimer);FEditorLoading:=True;FreeAndNil(FEditorKeys);inherited;end;
+begin
+  Application.RemoveAsyncCalls(Self); FreeAndNil(FPrewarmTimer);FEditorLoading:=True;FreeAndNil(FEditorKeys);inherited;end;
 constructor TClockSettingsForm.CreateSettings(AOwner:TComponent;Const Config:TClockConfig);
 const Navs:array[0..9]of string=('录像列表','截屏列表','截屏设置','录屏设置','桌面直播','IM文件共享','鼠标样式','桌面时钟','快捷键','帮助与关于');
 var Side,Titlebar:TPanel;RecBody,LiveBody,KeysBody:TScrollBox;Logo:TPaintBox;Shot,Rec,Live,Share,Cur,Clock,Keys,About:TTabSheet;
@@ -285,7 +334,7 @@ begin
   Titlebar:=TPanel.Create(Self);Titlebar.Parent:=Self;Titlebar.SetBounds(0,0,720,31);Titlebar.BevelOuter:=bvNone;Titlebar.Color:=clWhite;Titlebar.OnMouseDown:=@MoveTitle;
   with LabelAt(Titlebar,'妮挺萌哒',12,7)do begin Font.Height:=-12;OnMouseDown:=@MoveTitle;end;
   BorderIcons:=[biSystemMenu,biMinimize];
-  with TV16Button(ButtonAt(Titlebar,'最小化',638,1,40,@Minimize))do begin Name:='WindowMinimize';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgMinimize;Hint:='收起到托盘';ShowHint:=True;end;
+  with TV16Button(ButtonAt(Titlebar,'最小化',638,1,40,@Minimize))do begin Name:='WindowMinimize';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgMinimize;Hint:='最小化';ShowHint:=True;end;
   with TV16Button(ButtonAt(Titlebar,'关闭',678,1,40,@Cancel))do begin Name:='WindowClose';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgClose;Hint:='关闭窗口';ShowHint:=True;end;
   Side:=TPanel.Create(Self);Side.Parent:=Self;Side.SetBounds(0,31,127,509);Side.BevelOuter:=bvNone;Side.Color:=V16Sidebar;
   Logo:=TPaintBox.Create(Self);Logo.Parent:=Side;Logo.SetBounds(9,8,27,27);Logo.OnPaint:=@PaintLogo;
@@ -410,8 +459,10 @@ begin
   Inc(FPageUpdateDepth);if FPageUpdateDepth<>1 then Exit;
   DisableAlign;if FPages<>nil then FPages.DisableAlign;
   FPageRedrawWindow:=0;
-  if HandleAllocated and IsWindowVisible(Handle)then begin
-    FPageRedrawWindow:=Handle;SendMessageW(FPageRedrawWindow,WM_SETREDRAW,0,0);
+  if HandleAllocated and IsWindowVisible(Handle)and(FPages<>nil)and FPages.HandleAllocated then begin
+    // Only freeze the child content surface. WM_SETREDRAW on a top-level
+    // window changes WS_VISIBLE and makes its taskbar button disappear.
+    FPageRedrawWindow:=FPages.Handle;SendMessageW(FPageRedrawWindow,WM_SETREDRAW,0,0);
   end;
 end;
 procedure TClockSettingsForm.EndPageUpdate;
@@ -422,29 +473,58 @@ begin
   try
     try if FPages<>nil then FPages.EnableAlign;finally EnableAlign;end;
   finally
-  if(W<>0)and IsWindow(W)then if not Visible then begin
-    // WM_SETREDRAW(TRUE) adds WS_VISIBLE. Keep a hidden form suspended until
-    // its next explicit Show, rather than accidentally displaying it here.
-    FPendingRedrawWindow:=W;
-  end else begin
+  if(W<>0)and IsWindow(W)then begin
+    // A child may safely resume redraw while its top-level parent is hidden;
+    // this cannot reveal the workspace or change its taskbar membership.
     SendMessageW(W,WM_SETREDRAW,1,0);
     RedrawWindow(W,nil,0,RDW_INVALIDATE or RDW_ERASE or RDW_FRAME or RDW_ALLCHILDREN);
   end;
   end;
 end;
 procedure TClockSettingsForm.SetVisible(Value:Boolean);
-var W:HWND;
+var W:HWND;WasVisible:Boolean;
 begin
+  WasVisible:=Visible;
+
   if Value then begin UpdatePageVisibility;EnsureMediaLoaded;end
   else if FPrewarmTimer<>nil then FPrewarmTimer.Enabled:=False;
   inherited SetVisible(Value);
+  if not Value and HandleAllocated and IsWindowVisible(Handle)then ShowWindow(Handle,SW_HIDE);
+
   if Value then begin
     W:=FPendingRedrawWindow;FPendingRedrawWindow:=0;
     if(W<>0)and IsWindow(W)then begin SendMessageW(W,WM_SETREDRAW,1,0);RedrawWindow(W,nil,0,RDW_INVALIDATE or RDW_ERASE or RDW_FRAME or RDW_ALLCHILDREN);end;
     if FMedia<>nil then FMedia.RefreshViewport;
     PrepareCurrentPage;SchedulePrewarm;
+    if not WasVisible and not FRestorePaintQueued then begin FRestorePaintQueued:=True;Application.QueueAsyncCall(@RestorePainting,0);end;
+
   end;
 end;
+procedure TClockSettingsForm.RestorePainting(Data:PtrInt);
+begin
+ FRestorePaintQueued:=False;
+ if not Visible or not HandleAllocated or(csDestroying in ComponentState)or(FPageUpdateDepth<>0)then Exit;
+ // TCustomForm.Show calls native ShowWindow after SetVisible returns. Paint
+ // cached parents after that transition, when windowless children are visible
+ // in both LCL and Win32. A synchronous redraw in SetVisible is too early.
+
+ RedrawWindow(Handle,nil,0,RDW_INVALIDATE or RDW_ERASE or RDW_FRAME or RDW_ALLCHILDREN or RDW_UPDATENOW);
+
+end;
+procedure TClockSettingsForm.SynchronizeNativeRestore(Data:PtrInt);
+begin
+ FNativeRestoreQueued:=False;
+ if FInitializing or(csDestroying in ComponentState)or not HandleAllocated or not IsWindowVisible(Handle)or IsIconic(Handle)then Exit;
+ // A shell/taskbar restore can call Win32 ShowWindow directly. Native child
+ // HWNDs reappear, but windowless labels/images consult LCL IsVisible. Bring
+ // both visibility models back into agreement after the native transition.
+ if not Visible then begin
+
+  if WindowState=wsMinimized then WindowState:=wsNormal;
+  Visible:=True;
+ end;
+end;
+
 procedure TClockSettingsForm.DoShow;
 begin EnsureMediaLoaded;inherited DoShow;end;
 procedure TClockSettingsForm.UpdatePageVisibility;
@@ -849,8 +929,14 @@ Begin
 End;
 Procedure TClockSettingsForm.Minimize(Sender:TObject);
 Begin
-  Hide;
+  if FPrewarmTimer<>nil then FPrewarmTimer.Enabled:=False;
+  SetHotkeyEditing(False);WindowState:=wsMinimized;
 End;
+procedure TClockSettingsForm.ShowRestored;
+begin
+ if WindowState=wsMinimized then WindowState:=wsNormal;
+ Show;
+end;
 procedure TClockSettingsForm.WndProc(var M:TLMessage);
 begin
   if M.Msg=WM_SYSCOMMAND then case M.WParam and $FFF0 of
@@ -858,5 +944,8 @@ begin
     SC_MAXIMIZE:begin M.Result:=0;Exit;end;
   end;
   inherited WndProc(M);
+  if(M.Msg=WM_SHOWWINDOW)and(M.WParam<>0)and not FInitializing and not Visible and not FNativeRestoreQueued and not(csDestroying in ComponentState)then begin
+    FNativeRestoreQueued:=True;Application.QueueAsyncCall(@SynchronizeNativeRestore,0);
+  end;
 End;
 End.

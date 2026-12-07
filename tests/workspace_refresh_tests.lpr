@@ -20,7 +20,7 @@ type
  end;
 var Tools:TFactoryTools;Owner:TForm;F,Old:TClockSettingsForm;Driver:TDriver;Config:TDesktopToolsConfig;
  Base,Previous,Shot,Movie,ActiveMovie:string;I,J,PPI,Checks,Before,Scans:Integer;List:TListView;Pages:TPageControl;Saved:TNotifyEvent;
- Hook:HHOOK;RedrawOff,RedrawOn,HiddenEnable,ClearWithoutLock:Integer;ListLocked:Boolean;R:TRect;
+ Hook:HHOOK;RedrawOff,RedrawOn,HiddenEnable,ClearWithoutLock,TopLevelRedraw:Integer;ListLocked:Boolean;R:TRect;
 procedure Check(OK:Boolean;const Text:string);
 begin Inc(Checks);if not OK then raise Exception.Create(Text);WriteLn('PASS ',Text);end;
 procedure TSettingsAccess.BeginBatch;begin BeginPageUpdate;end;
@@ -48,9 +48,8 @@ function Watch(Code:Integer;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
 var M:PCWPSTRUCT;C:TWinControl;
 begin
  if Code>=0 then begin M:=PCWPSTRUCT(LP);C:=FindControl(M^.hwnd);
-  if C is TClockSettingsForm then if M^.message=WM_SETREDRAW then begin
-   if M^.wParam=0 then Inc(RedrawOff)else begin Inc(RedrawOn);if not TClockSettingsForm(C).Visible then Inc(HiddenEnable);end;
-  end;
+  if(C is TClockSettingsForm)and(M^.message=WM_SETREDRAW)then begin Inc(TopLevelRedraw);if(M^.wParam<>0)and not TClockSettingsForm(C).Visible then Inc(HiddenEnable);end;
+  if(C is TPageControl)and(GetParentForm(C)is TClockSettingsForm)and(M^.message=WM_SETREDRAW)then begin if M^.wParam=0 then Inc(RedrawOff)else Inc(RedrawOn);end;
   if(C is TListView)and not(csDestroying in C.ComponentState)then begin
    if M^.message=WM_SETREDRAW then ListLocked:=M^.wParam=0;
    if(M^.message=LVM_DELETEALLITEMS)and not ListLocked then Inc(ClearWithoutLock);
@@ -145,13 +144,14 @@ begin
     Pages:=nil;for I:=0 to F.ComponentCount-1 do if F.Components[I]is TPageControl then Pages:=TPageControl(F.Components[I]);Check((Pages<>nil)and(Abs(Pages.Width-MulDiv(580,PPI,96))<=1),'final page geometry keeps the reference width at '+IntToStr(PPI));
    end;
    Scans:=F.MediaList.ScanCount;Config.ScreenshotDir:=Config.RecordDir;SaveToolsConfig(Config);F.MediaList.Reload(Config.RecordDir,'',Movie);Check(F.MediaList.ScanCount=Scans+1,'identical media directories are scanned only once');
-   Before:=RedrawOff;TSettingsAccess(F).BeginBatch;try F.SelectToolPage(2);F.SelectToolPage(3);finally TSettingsAccess(F).EndBatch;end;
-   Check((RedrawOff=Before+1)and(RedrawOn=RedrawOff),'nested navigation uses one native redraw suspension and balanced restore');
+   Before:=RedrawOff;TopLevelRedraw:=0;TSettingsAccess(F).BeginBatch;try F.SelectToolPage(2);F.SelectToolPage(3);finally TSettingsAccess(F).EndBatch;end;
+   Check((RedrawOff=Before+1)and(RedrawOn=RedrawOff),'nested navigation freezes the content once with balanced restore');
+   Check(TopLevelRedraw=0,'navigation never suspends top-level visibility or its taskbar button');
    Saved:=F.OnPageChanged;F.OnPageChanged:=@Driver.FailPage;Before:=RedrawOn;
    try try F.SelectToolPage(2);except on E:Exception do Check(E.Message='expected page failure','fixture receives the real navigation exception');end;finally F.OnPageChanged:=Saved;end;
    Check((RedrawOn=Before+1)and IsWindowVisible(F.Handle),'navigation failure restores native redraw in finally');
-   TSettingsAccess(F).BeginBatch;F.Hide;Before:=RedrawOn;TSettingsAccess(F).EndBatch;Check((RedrawOn=Before)and not IsWindowVisible(F.Handle),'ending a hidden batch cannot display a settings window');
-   F.Visible:=True;Pump;Check((RedrawOn=Before+1)and IsWindowVisible(F.Handle),'explicit Show restores a pending redraw suspension once');Check(HiddenEnable=0,'no native redraw-enable message is sent to a logically hidden workspace');Check(ClearWithoutLock=0,'native list clearing always happens inside BeginUpdate redraw protection');
+   TSettingsAccess(F).BeginBatch;F.Hide;Before:=RedrawOn;TSettingsAccess(F).EndBatch;Check((RedrawOn=Before+1)and not IsWindowVisible(F.Handle),'a hidden batch resumes its child without revealing the workspace');
+   F.Visible:=True;Pump;Check((RedrawOn=Before+1)and IsWindowVisible(F.Handle),'explicit Show reuses the already restored child surface');Check(HiddenEnable=0,'no native redraw-enable message is sent to a logically hidden workspace');Check(ClearWithoutLock=0,'native list clearing always happens inside BeginUpdate redraw protection');
    Old:=F;F.Close;Tools.ShowSettings(nil);F:=Tools.SettingsWorkspace;Check((F<>Old)and(Tools.Created=2)and(WorkspaceCount(True)=1),'close then immediate reopen hides the pending-release window and creates exactly one replacement');Pump;Check(WorkspaceCount(False)=1,'processing asynchronous release leaves only the replacement workspace');
    Check(TestApplicationWindowIsolated and TestDesktopWidgetsMatch,'application proxy and all native clock children remain isolated');
    WriteLn('PASS ',Checks,' workspace factory, redraw and real five/six-column checks');

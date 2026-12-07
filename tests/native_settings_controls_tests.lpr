@@ -45,9 +45,9 @@ begin
         end;
         Check((ButtonCount=3)and(N=4),'three consistent component actions and four plain numeric fields');
         SendMessageW(MinButton.Handle,BM_CLICK,0,0);Application.ProcessMessages;
-        Check(not F.Visible and not IsWindowVisible(F.Handle)and(F.WindowState=wsNormal),'minimize button hides the window to tray at '+IntToStr(PPI));
-        F.Visible:=True;ShowWindow(F.Handle,SW_SHOWNOACTIVATE);Application.ProcessMessages;
-        Check(F.Visible and IsWindowVisible(F.Handle)and(F.WindowState=wsNormal),'hidden workspace reopens at its normal size');
+        Check(F.Visible and IsIconic(F.Handle)and(F.WindowState=wsMinimized),'minimize keeps the workspace as a normal minimized window at '+IntToStr(PPI));
+        F.ShowRestored;Application.ProcessMessages;
+        Check(F.Visible and not IsIconic(F.Handle)and(F.WindowState=wsNormal),'minimized workspace restores at its normal size');
       end;
       Number:=nil;for I:=0 to F.ComponentCount-1 do if F.Components[I]is TV16NumberEdit then begin Number:=TV16NumberEdit(F.Components[I]);Break;end;
       Saved:=Number.Text;Number.Text:='18080';Check(Number.Value=18080,'numeric entry accepts a valid port exactly');

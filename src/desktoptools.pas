@@ -499,7 +499,7 @@ begin
       ShellExecuteW(0,'open',PWideChar(Path),nil,nil,SW_SHOWNORMAL);
     end;
     rcFileList:ShowLibrary(nil);
-    rcSettings:begin if not EnsureWorkspace then Exit;if IsLive then FWorkspace.SelectToolPage(4)else FWorkspace.SelectToolPage(3);FWorkspace.Show;FWorkspace.BringToFront;WorkspacePageChanged(nil);end;
+    rcSettings:begin if not EnsureWorkspace then Exit;if IsLive then FWorkspace.SelectToolPage(4)else FWorkspace.SelectToolPage(3);FWorkspace.ShowRestored;WorkspacePageChanged(nil);end;
     rcCopyRegion:begin Image:=CaptureRectangle(Picker.Region);try Clipboard.Assign(Image);finally Image.Free;end;end;
     rcHideWorkspace:begin if FWorkspace<>nil then FWorkspace.Hide;RegisterKeys;end;
   end;
@@ -513,11 +513,11 @@ var Excluded:string;
 begin
   if not EnsureWorkspace then Exit;
   Excluded:=''; if FRecorder.Active then Excluded:=FRecorder.OutputFile;
-  FWorkspace.ShowFiles(mkRecording,FConfig.RecordDir,Excluded,''); FWorkspace.Show; FWorkspace.BringToFront;
+  FWorkspace.ShowFiles(mkRecording,FConfig.RecordDir,Excluded,''); FWorkspace.ShowRestored;
   WorkspacePageChanged(nil);
 end;
 procedure TDesktopTools.ShowSettings(Sender:TObject);
-begin if not EnsureWorkspace then Exit;FWorkspace.SelectSettings; FWorkspace.Show; FWorkspace.BringToFront; WorkspacePageChanged(nil); end;
+begin if not EnsureWorkspace then Exit;FWorkspace.SelectSettings; FWorkspace.ShowRestored; WorkspacePageChanged(nil); end;
 function TDesktopTools.SettingsWorkspace:TClockSettingsForm;
 begin if EnsureWorkspace then Result:=FWorkspace else Result:=nil;end;
 function TDesktopTools.CreateWorkspace:TClockSettingsForm;
@@ -575,7 +575,7 @@ begin
   ConfigureClock(nil);
 end;
 procedure TDesktopTools.ConfigureClock(Sender:TObject);
-begin if not EnsureWorkspace then Exit;FWorkspace.SelectClock(Services.Clocks.Selected); FWorkspace.Show; FWorkspace.BringToFront; WorkspacePageChanged(nil); end;
+begin if not EnsureWorkspace then Exit;FWorkspace.SelectClock(Services.Clocks.Selected); FWorkspace.ShowRestored; WorkspacePageChanged(nil); end;
 procedure TDesktopTools.ShowClocks(Sender:TObject);
 begin ConfigureClock(Sender); end;
 procedure TDesktopTools.AdjustClockLayout(Sender:TObject);
@@ -658,7 +658,7 @@ begin
         FWorkspace.MediaList.AddCompleted(FRecorder.OutputFile,FRecorder.ElapsedMS,FRecordingBounds.Right-FRecordingBounds.Left,FRecordingBounds.Bottom-FRecordingBounds.Top);
         if not FClosing then
         begin
-          FWorkspace.ShowFiles(mkRecording,FConfig.RecordDir,'',FRecorder.OutputFile); FWorkspace.Show; FWorkspace.BringToFront;
+          FWorkspace.ShowFiles(mkRecording,FConfig.RecordDir,'',FRecorder.OutputFile); FWorkspace.ShowRestored;
           WorkspacePageChanged(nil);
         end;
       except on E:Exception do Notify('录像已保存，但列表更新失败：'+E.Message);end
