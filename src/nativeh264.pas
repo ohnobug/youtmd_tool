@@ -1,7 +1,7 @@
 unit NativeH264;
 {$mode objfpc}{$H+}{$codepage utf8}{$packrecords c}
 interface
-uses Classes,SysUtils,Windows,ActiveX,WinMediaFoundation;
+uses AppLanguage, Classes,SysUtils,Windows,ActiveX,WinMediaFoundation;
 type
   TH264PacketEvent=procedure(const Data:RawByteString;Time100NS:Int64) of object;
   TMFTOutputInfo=record Flags,Size,Alignment:DWORD;end;
@@ -70,29 +70,29 @@ constructor TNativeH264Encoder.Create(Width,Height,FPS,Bitrate:Integer;Handler:T
 var InputType,OutputType:IMFMediaType;A:IMFAttributes;Codec:ICodecAPI;
   procedure SetVideo(T:IMFMediaType;const Subtype:TGUID);
   begin
-    MFCheck(T.SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Video),'设置直播媒体类型');
-    MFCheck(T.SetGUID(MF_MT_SUBTYPE,Subtype),'设置直播编码格式');
-    MFCheck(T.SetUINT64(MF_MT_FRAME_SIZE,MFPack(Width,Height)),'设置直播尺寸');
-    MFCheck(T.SetUINT64(MF_MT_FRAME_RATE,MFPack(FPS,1)),'设置直播帧率');
-    MFCheck(T.SetUINT64(MF_MT_PIXEL_ASPECT_RATIO,MFPack(1,1)),'设置直播像素比例');
-    MFCheck(T.SetUINT32(MF_MT_INTERLACE_MODE,2),'设置直播逐行扫描');
+    MFCheck(T.SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Video),Tr('设置直播媒体类型'));
+    MFCheck(T.SetGUID(MF_MT_SUBTYPE,Subtype),Tr('设置直播编码格式'));
+    MFCheck(T.SetUINT64(MF_MT_FRAME_SIZE,MFPack(Width,Height)),Tr('设置直播尺寸'));
+    MFCheck(T.SetUINT64(MF_MT_FRAME_RATE,MFPack(FPS,1)),Tr('设置直播帧率'));
+    MFCheck(T.SetUINT64(MF_MT_PIXEL_ASPECT_RATIO,MFPack(1,1)),Tr('设置直播像素比例'));
+    MFCheck(T.SetUINT32(MF_MT_INTERLACE_MODE,2),Tr('设置直播逐行扫描'));
   end;
   procedure CodecUInt(const Key:TGUID;Value:DWORD);
   var V:TVariantArg;
-  begin FillChar(V,SizeOf(V),0);V.vt:=VT_UI4;V.ulVal:=Value;MFCheck(Codec.SetValue(Key,@V),'配置 Windows H.264 编码器');end;
+  begin FillChar(V,SizeOf(V),0);V.vt:=VT_UI4;V.ulVal:=Value;MFCheck(Codec.SetValue(Key,@V),Tr('配置 Windows H.264 编码器'));end;
 begin
   inherited Create;FWidth:=Width;FHeight:=Height;FFPS:=FPS;FOnPacket:=Handler;
-  MFCheck(CoCreateInstance(EncoderCLSID,nil,CLSCTX_INPROC_SERVER,IMFTransform,FTransform),'创建 Windows H.264 编码器');
+  MFCheck(CoCreateInstance(EncoderCLSID,nil,CLSCTX_INPROC_SERVER,IMFTransform,FTransform),Tr('创建 Windows H.264 编码器'));
   if FTransform.GetAttributes(A)>=0 then A.SetUINT32(LowLatency,1);
-  MFCheck(FTransform.QueryInterface(ICodecAPI,Codec),'获取编码配置');CodecUInt(GOPSize,FPS*2);CodecUInt(BFrames,0);
-  MFCheck(MFCreateMediaType(OutputType),'创建 H.264 输出类型');SetVideo(OutputType,MFVideoFormat_H264);
-  MFCheck(OutputType.SetUINT32(MF_MT_AVG_BITRATE,Bitrate),'设置直播码率');MFCheck(OutputType.SetUINT32(Profile,66),'设置浏览器兼容编码');
-  MFCheck(FTransform.SetOutputType(0,OutputType,0),'设置 H.264 输出');
-  MFCheck(MFCreateMediaType(InputType),'创建 NV12 输入类型');SetVideo(InputType,MFVideoFormat_NV12);
-  MFCheck(FTransform.SetInputType(0,InputType,0),'设置 NV12 输入');
-  MFCheck(FTransform.GetOutputStreamInfo(0,FOutputInfo),'获取编码缓冲区');
-  MFCheck(FTransform.ProcessMessage($10000000,0),'准备 H.264 编码');
-  MFCheck(FTransform.ProcessMessage($10000003,0),'开始 H.264 编码');ReadHeader;
+  MFCheck(FTransform.QueryInterface(ICodecAPI,Codec),Tr('获取编码配置'));CodecUInt(GOPSize,FPS*2);CodecUInt(BFrames,0);
+  MFCheck(MFCreateMediaType(OutputType),Tr('创建 H.264 输出类型'));SetVideo(OutputType,MFVideoFormat_H264);
+  MFCheck(OutputType.SetUINT32(MF_MT_AVG_BITRATE,Bitrate),Tr('设置直播码率'));MFCheck(OutputType.SetUINT32(Profile,66),Tr('设置浏览器兼容编码'));
+  MFCheck(FTransform.SetOutputType(0,OutputType,0),Tr('设置 H.264 输出'));
+  MFCheck(MFCreateMediaType(InputType),Tr('创建 NV12 输入类型'));SetVideo(InputType,MFVideoFormat_NV12);
+  MFCheck(FTransform.SetInputType(0,InputType,0),Tr('设置 NV12 输入'));
+  MFCheck(FTransform.GetOutputStreamInfo(0,FOutputInfo),Tr('获取编码缓冲区'));
+  MFCheck(FTransform.ProcessMessage($10000000,0),Tr('准备 H.264 编码'));
+  MFCheck(FTransform.ProcessMessage($10000003,0),Tr('开始 H.264 编码'));ReadHeader;
 end;
 destructor TNativeH264Encoder.Destroy;
 begin if FTransform<>nil then FTransform.ProcessMessage($10000001,0);FTransform:=nil;inherited;end;
@@ -100,7 +100,7 @@ procedure TNativeH264Encoder.ReadHeader;
 var T:IMFMediaType;N:DWORD;
 begin
   FHeader:='';if FTransform.GetOutputCurrentType(0,T)<0 then Exit;
-  if(T.GetBlobSize(SequenceHeader,N)<0)or(N=0)then Exit;SetLength(FHeader,N);MFCheck(T.GetBlob(SequenceHeader,@FHeader[1],N,nil),'读取编码头');
+  if(T.GetBlobSize(SequenceHeader,N)<0)or(N=0)then Exit;SetLength(FHeader,N);MFCheck(T.GetBlob(SequenceHeader,@FHeader[1],N,nil),Tr('读取编码头'));
 end;
 procedure TNativeH264Encoder.Drain;
 var O:TMFTOutput;B:IMFMediaBuffer;Status,N:DWORD;HR:HRESULT;P:Pointer;Data:RawByteString;Time:Int64;T:IMFMediaType;
@@ -108,14 +108,14 @@ begin
   repeat
     O.StreamID:=0;O.Status:=0;O.Events:=nil;O.Sample:=nil;B:=nil;
     if(FOutputInfo.Flags and $100)=0 then begin
-      MFCheck(MFCreateSample(O.Sample),'创建编码输出样本');MFCheck(MFCreateMemoryBuffer(Max(FOutputInfo.Size,DWORD(FWidth*FHeight*2)),B),'创建编码输出缓冲');MFCheck(O.Sample.AddBuffer(B),'绑定编码输出缓冲');
+      MFCheck(MFCreateSample(O.Sample),Tr('创建编码输出样本'));MFCheck(MFCreateMemoryBuffer(Max(FOutputInfo.Size,DWORD(FWidth*FHeight*2)),B),Tr('创建编码输出缓冲'));MFCheck(O.Sample.AddBuffer(B),Tr('绑定编码输出缓冲'));
     end;
     HR:=FTransform.ProcessOutput(0,1,O,Status);O.Events:=nil;
     if DWORD(HR)=NeedInput then Exit;
-    if DWORD(HR)=StreamChange then begin MFCheck(FTransform.GetOutputAvailableType(0,0,T),'更新直播编码类型');MFCheck(FTransform.SetOutputType(0,T,0),'更新直播编码格式');MFCheck(FTransform.GetOutputStreamInfo(0,FOutputInfo),'更新编码缓冲区');ReadHeader;Continue;end;
-    MFCheck(HR,'获取 H.264 视频帧');
+    if DWORD(HR)=StreamChange then begin MFCheck(FTransform.GetOutputAvailableType(0,0,T),Tr('更新直播编码类型'));MFCheck(FTransform.SetOutputType(0,T,0),Tr('更新直播编码格式'));MFCheck(FTransform.GetOutputStreamInfo(0,FOutputInfo),Tr('更新编码缓冲区'));ReadHeader;Continue;end;
+    MFCheck(HR,Tr('获取 H.264 视频帧'));
     if O.Sample<>nil then begin
-      MFCheck(O.Sample.ConvertToContiguousBuffer(B),'读取 H.264 视频帧');MFCheck(B.Lock(P,nil,@N),'访问 H.264 视频帧');try SetString(Data,PAnsiChar(P),N);finally B.Unlock;end;
+      MFCheck(O.Sample.ConvertToContiguousBuffer(B),Tr('读取 H.264 视频帧'));MFCheck(B.Lock(P,nil,@N),Tr('访问 H.264 视频帧'));try SetString(Data,PAnsiChar(P),N);finally B.Unlock;end;
       Time:=0;O.Sample.GetSampleTime(Time);if(Data<>'')and Assigned(FOnPacket)then FOnPacket(Data,Time);
     end;
   until False;
@@ -123,8 +123,8 @@ end;
 procedure TNativeH264Encoder.EncodeNV12(Data:Pointer;Bytes:DWORD;Time100NS:Int64);
 var S:IMFSample;B:IMFMediaBuffer;P:Pointer;
 begin
-  MFCheck(MFCreateSample(S),'创建原始视频帧');MFCheck(MFCreateMemoryBuffer(Bytes,B),'创建原始视频缓冲');MFCheck(B.Lock(P,nil,nil),'访问原始视频缓冲');try Move(Data^,P^,Bytes);finally B.Unlock;end;
-  MFCheck(B.SetCurrentLength(Bytes),'设置原始视频长度');MFCheck(S.AddBuffer(B),'绑定原始视频缓冲');MFCheck(S.SetSampleTime(Time100NS),'设置直播时间戳');MFCheck(S.SetSampleDuration(10000000 div FFPS),'设置直播帧时长');MFCheck(FTransform.ProcessInput(0,S,0),'编码直播视频');Drain;
+  MFCheck(MFCreateSample(S),Tr('创建原始视频帧'));MFCheck(MFCreateMemoryBuffer(Bytes,B),Tr('创建原始视频缓冲'));MFCheck(B.Lock(P,nil,nil),Tr('访问原始视频缓冲'));try Move(Data^,P^,Bytes);finally B.Unlock;end;
+  MFCheck(B.SetCurrentLength(Bytes),Tr('设置原始视频长度'));MFCheck(S.AddBuffer(B),Tr('绑定原始视频缓冲'));MFCheck(S.SetSampleTime(Time100NS),Tr('设置直播时间戳'));MFCheck(S.SetSampleDuration(10000000 div FFPS),Tr('设置直播帧时长'));MFCheck(FTransform.ProcessInput(0,S,0),Tr('编码直播视频'));Drain;
 end;
 procedure BGRAtoNV12(Source,Dest:Pointer;Width,Height:Integer);
 type TBGRA=packed record B,G,R,A:Byte;end;PBGRA=^TBGRA;

@@ -4,7 +4,7 @@ Unit WidgetModel;
 
 Interface
 
-Uses Classes,SysUtils,Math,Windows,DateUtils,Contnrs,fpjson,jsonparser,V16Storage,AppConfig,WorkClock,
+Uses AppLanguage, Classes,SysUtils,Math,Windows,DateUtils,Contnrs,fpjson,jsonparser,V16Storage,AppConfig,WorkClock,
 ToolsConfig;
 
 Const ZoneKeys: array[0..10] Of string = ('','China Standard Time','GMT Standard Time','Eastern Standard Time'
@@ -106,7 +106,7 @@ Begin
         End;
       Inc(I);
     End;
-  raise Exception.Create('未知时区：'+Zone);
+  raise Exception.Create(Tr('未知时区：')+Zone);
 End;
 constructor TClockInstance.Create(Template:Integer);
 
@@ -294,7 +294,7 @@ End;
 Finally
   S.Free;
 End;
-If Length(FTemplates)<>36 Then raise Exception.Create('时钟目录应包含 36 种样式');
+If Length(FTemplates)<>36 Then raise Exception.Create(Tr('时钟目录应包含 36 种样式'));
 O := LoadState('widgets');
 Try
   D := O.Find('instances');
@@ -348,7 +348,7 @@ Begin
 End;
 Function TClockCollection.Add(TemplateIndex:Integer): TClockInstance;
 Begin
-  If Count>=128 Then raise Exception.Create('最多显示 128 个时钟实例');
+  If Count>=128 Then raise Exception.Create(Tr('最多显示 128 个时钟实例'));
   Result := TClockInstance.Create(TemplateIndex);
   FItems.Add(Result);
 End;
@@ -374,7 +374,7 @@ Begin
   // particular, an environment switch during test cleanup must never redirect
   // this instance's final save into somebody else's profile.
   if not SameText(FConfigPath,StatePath('widgets'))then
-    raise Exception.Create('配置目录在运行期间发生变化，已阻止跨目录保存，请重启程序。');
+    raise Exception.Create(Tr('配置目录在运行期间发生变化，已阻止跨目录保存，请重启程序。'));
   O := TJSONObject.Create;
   A := TJSONArray.Create;
   O.Add('instances',A);

@@ -3,7 +3,7 @@ Unit RegionPicker;
 
 Interface
 
-Uses Classes,SysUtils,Types,Math,Windows,Forms,Controls,Graphics,StdCtrls,Menus,Dialogs,ExtCtrls,LMessages,LCLType,LCLProc,CaptureIcons,
+Uses AppLanguage, Classes,SysUtils,Types,Math,Windows,Forms,Controls,Graphics,StdCtrls,Menus,Dialogs,ExtCtrls,LMessages,LCLType,LCLProc,CaptureIcons,
 RecordOverlay;
 
 Type
@@ -246,15 +246,17 @@ Begin
 End;
 Begin
   inherited CreateNew(Nil);
-  Caption := '区域框';
+  Caption := Tr('区域框');
   BorderStyle := bsNone;
   FormStyle := fsStayOnTop;
   ShowInTaskbar := stNever;
   Position := poDesigned;
   Scaled := False;
   KeyPreview := True;
-  FStartCaption := StartCaption;
-  FIsLive := StartCaption='开始推流';
+  FStartCaption := Tr(StartCaption);
+  // Keep the established raw constructor marker working in every locale;
+  // translated display text never becomes a persisted mode identifier.
+  FIsLive := (StartCaption='开始推流')or(StartCaption=Tr('开始推流'));
   FDPI := 96;
   FOpacity := 100;
   FOffscreenPreview := OffscreenPreview;
@@ -289,29 +291,29 @@ FHeader.KeyPreview := True;
 FHeader.OnKeyDown := @KeyPressed;
 FHeader.OnMouseDown := @PointerDown;
 FGrip:=TRegionAccessory.CreateNew(nil);FGrip.BorderStyle:=bsNone;FGrip.ShowInTaskbar:=stNever;FGrip.FormStyle:=FormStyle;FGrip.Position:=poDesigned;FGrip.Scaled:=False;FGrip.PopupMode:=pmExplicit;FGrip.PopupParent:=Self;FGrip.KeyPreview:=True;FGrip.OnKeyDown:=@KeyPressed;FGrip.Color:=$9e7447;FGrip.Cursor:=crSizeNWSE;FGrip.OnMouseDown:=@PointerDown;FGrip.OnMouseMove:=@PointerMove;FGrip.OnMouseUp:=@PointerUp;
-FMenuButton := Icon(17,0,'菜单',@OpenMenu);
-FRegionButton := Icon(18,10,'重新选择区域',@MenuClicked);
-FPresetButton := Icon(19,1,'尺寸',@OpenMenu);
-FAlphaButton := Icon(20,2,'工具条不透明度',@OpenMenu);
-FFullButton := Icon(-1,30,'全屏幕',@MenuClicked);
+FMenuButton := Icon(17,0,Tr('菜单'),@OpenMenu);
+FRegionButton := Icon(18,10,Tr('重新选择区域'),@MenuClicked);
+FPresetButton := Icon(19,1,Tr('尺寸'),@OpenMenu);
+FAlphaButton := Icon(20,2,Tr('工具条不透明度'),@OpenMenu);
+FFullButton := Icon(-1,30,Tr('全屏幕'),@MenuClicked);
 FFullButton.TextButton := True;
-FFullButton.Caption := '全屏幕';
+FFullButton.Caption := Tr('全屏幕');
 FSize := TLabel.Create(FHeader);
 FSize.Parent := FHeader;
 FSize.AutoSize := False;
 FSize.ShowHint := True;
 FSize.OnMouseDown := @PointerDown;
 FSize.Cursor := crSizeAll;
-FStartButton := Icon(11,0,'开始 / 停止',@StartClicked);
+FStartButton := Icon(11,0,Tr('开始 / 停止'),@StartClicked);
 FStartButton.TextButton := True;
 FStartButton.GlyphInk := $504cf0;
 FStartButton.Caption := 'REC';
-If FIsLive Then FStartButton.Caption := '开始推流';
-FStopButton := Icon(21,0,'暂停 / 继续',@PauseClicked);
-FLiveCopyButton:=Icon(-1,20,'复制直播地址',@CopyLiveClicked);FLiveCopyButton.TextButton:=True;FLiveCopyButton.Caption:='复制直播地址';FLiveCopyButton.Enabled:=False;FLiveCopyButton.Visible:=FIsLive;
-FShotButton := Icon(13,11,'截取当前区域',@MenuClicked);
-FDrawButton := Icon(4,31,'绘制模式 Ctrl+Alt+D',@MenuClicked);
-FCancelButton := Icon(24,0,'关闭选框',@CancelClicked);
+If FIsLive Then FStartButton.Caption := Tr('开始推流');
+FStopButton := Icon(21,0,Tr('暂停 / 继续'),@PauseClicked);
+FLiveCopyButton:=Icon(-1,20,Tr('复制直播地址'),@CopyLiveClicked);FLiveCopyButton.TextButton:=True;FLiveCopyButton.Caption:=Tr('复制直播地址');FLiveCopyButton.Enabled:=False;FLiveCopyButton.Visible:=FIsLive;
+FShotButton := Icon(13,11,Tr('截取当前区域'),@MenuClicked);
+FDrawButton := Icon(4,31,Tr('绘制模式 Ctrl+Alt+D'),@MenuClicked);
+FCancelButton := Icon(24,0,Tr('关闭选框'),@CancelClicked);
 FCountdownTimer := TTimer.Create(Self);
 FCountdownTimer.Enabled := False;
 FCountdownTimer.Interval := 100;
@@ -430,7 +432,7 @@ begin
   FHeader.Canvas.Font.Height:=-D(13);FullW:=D(51);
   if FIsLive then FHeader.Canvas.Font.Name:='Microsoft YaHei UI';
   RecW:=Max(D(52),FHeader.Canvas.TextWidth(FStartButton.Caption)+D(26));
-  CopyW:=Max(D(92),FHeader.Canvas.TextWidth('复制直播地址')+D(16));
+  CopyW:=Max(D(92),FHeader.Canvas.TextWidth(Tr('复制直播地址'))+D(16));
   Required:=D(4+28*3)+SizeW+D(2+28)+FullW+D(2+28*4)+RecW+D(6);
   if FIsLive then Inc(Required,CopyW-D(26));
   Area:=WorkAreaAt(Types.Point(FRegion.Left+W div 2,FRegion.Top+H div 2));
@@ -465,7 +467,7 @@ Begin
   SetLiveURL('');
   FStartButton.Kind := 11;
   FStartButton.Caption := 'REC';
-  If FIsLive Then FStartButton.Caption := '开始推流';
+  If FIsLive Then FStartButton.Caption := Tr('开始推流');
   FStartButton.Enabled := True;
   FStopButton.Enabled:=True;
   FHeaderHidden := False;
@@ -534,11 +536,11 @@ Begin
   OldLength:=Length(FStartButton.Caption);WasActive := FActive;
   FActive := True;FGrip.Hide;
   FStatus := StatusText;
-  FPaused := (Not FIsLive)And(ActionCaption='继续');
+  FPaused := (Not FIsLive)And(ActionCaption=Tr('继续'));
   FStopButton.Enabled := ActionEnabled;
   FStartButton.Enabled := StopEnabled;
   FStartButton.Kind := 23;
-  FStartButton.Caption := '停止';
+  FStartButton.Caption := Tr('停止');
   If Not FIsLive Then
     Begin
       P := LastDelimiter(' ',StatusText);
@@ -548,7 +550,7 @@ Begin
   Else FStopButton.Kind := 21;
   If FIsLive Then
     Begin
-      FStartButton.Caption := '停止直播';
+      FStartButton.Caption := Tr('停止直播');
       FStartButton.GlyphInk := $98dcaf;
     End;
   if not WasActive then SetRegion(FRegion)else if Length(FStartButton.Caption)<>OldLength then LayoutBar;
@@ -682,7 +684,7 @@ Begin
       ExecuteStart;
       Exit;
     End;
-  FStartButton.Caption := IntToStr((FCountdown-NowTick+999)Div 1000)+' 秒';
+  FStartButton.Caption := IntToStr((FCountdown-NowTick+999)Div 1000)+Tr(' 秒');
   FStartButton.Invalidate;
 End;
 Procedure TRegionPicker.Start;

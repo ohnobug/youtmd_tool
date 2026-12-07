@@ -4,7 +4,7 @@ Unit SettingsDialog;
 
 Interface
 
-Uses Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,StdCtrls,ComCtrls,ExtCtrls,Spin,Dialogs,
+Uses AppLanguage, Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,StdCtrls,ComCtrls,ExtCtrls,Spin,Dialogs,
 ShellAPI,LCLType,LMessages,
 AppConfig,ToolsConfig,RecordingListForm,RecordingLibrary,V16Pages,DesktopServices,WidgetModel,V16Style,V16ScrollBox,ActionShortcuts,StartupManager;
 
@@ -26,7 +26,6 @@ Type
       procedure RestorePainting(Data:PtrInt);
       procedure SynchronizeNativeRestore(Data:PtrInt);
     private
-
       FMediaFolder,FMediaExcluded,FMediaSelection:string;
       FPageUpdateDepth:Integer;FPageRedrawWindow,FPendingRedrawWindow:HWND;
       FPreparingPages:Boolean;FPreparedPPI,FPrepareCount,FPreparedControls:Integer;
@@ -69,6 +68,9 @@ Type
       FRecordFPSSelect:TComboBox;FAboutScroll:TScrollBox;
       FAboutBack:TButton;
       FAutoStart:TV16CheckBox;FAutoStartOriginal:Boolean;
+      FLanguage:TComboBox;FLanguageOriginal:string;
+      procedure SelectLanguageChoice(const Preference:string);
+    private
       FLiveAction,FLiveCopy:TButton;FLiveURL:TEdit;FLiveStatus:TLabel;
       FLivePageState:TLivePageState;FOnLiveCommand:TLivePageEvent;
       procedure LiveActionClicked(Sender:TObject);procedure LiveCopyClicked(Sender:TObject);
@@ -108,14 +110,15 @@ Type
       Procedure OpenLink(Sender:TObject);
       Procedure MoveTitle(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
       Procedure Minimize(Sender:TObject);
+
     protected
+      procedure CreateWnd;override;
+      procedure DestroyWnd;override;
       function CanPrewarmIdlePages:Boolean;virtual;
       procedure BeginPageUpdate;
       procedure EndPageUpdate;
       procedure PreparePages;
       procedure SetVisible(Value:Boolean);override;
-      procedure CreateWnd;override;
-      procedure DestroyWnd;override;
       procedure DoShow;override;
       procedure DoHide;override;
       procedure WndProc(var M:TLMessage);override;
@@ -152,7 +155,7 @@ Type
 
 Implementation
 
-Uses CaptureIcons;
+Uses CaptureIcons,I18nUI;
 type
   TSettingsLastInputInfo=record cbSize,dwTime:DWORD;end;
   TV16LazyTabSheet=class(TTabSheet)
@@ -224,7 +227,7 @@ Function TClockSettingsForm.LabelAt(P:TWinControl;Const S:String;X,Y:Integer): T
 Begin
   Result := TLabel.Create(Self);
   Result.Parent := P;
-  Result.Caption := S;
+  Result.Caption := Tr(S);
   if P is TV16Card then Inc(X);
   Result.SetBounds(X,Y,300,20);
   Result.Font.Color := V16Text;
@@ -252,7 +255,7 @@ Function TClockSettingsForm.ButtonAt(P:TWinControl;Const S:String;X,Y,W:Integer;
 Begin
   Result := TV16Button.Create(Self);
   Result.Parent := P;
-  Result.Caption := S;
+  Result.Caption := Tr(S);
   if P is TV16Card then Inc(X);
   Result.SetBounds(X,Y,W,31);
   Result.Tag := ATag;
@@ -262,15 +265,15 @@ procedure TClockSettingsForm.CreateEditorKeys(Container:TWinControl;Y:Integer);
 var Card:TV16Card;BindingAction:TEditorAction;Row:Integer;Combo:TV16Combo;
 begin
   FEditorKeys:=TActionShortcuts.Create;
-  Card:=V16Card(Self,Container,Types.Rect(0,Y,555,Y+78+(Ord(High(TEditorAction))+1)*38),'编辑快捷键');
-  with ButtonAt(Card,'恢复默认',457,9,87,@ResetEditorKeys)do begin Height:=24;Font.Height:=-11;end;
+  Card:=V16Card(Self,Container,Types.Rect(0,Y,555,Y+78+(Ord(High(TEditorAction))+1)*38),Tr('编辑快捷键'));
+  with ButtonAt(Card,Tr('恢复默认'),457,9,87,@ResetEditorKeys)do begin Height:=24;Font.Height:=-11;end;
   for BindingAction:=Low(TEditorAction)to High(TEditorAction)do begin
     Row:=Ord(BindingAction);LabelAt(Card,EditorActionLabel(BindingAction),12,43+Row*38);
     Combo:=TV16Combo.Create(Self);Combo.Parent:=Card;Combo.Name:='EditorShortcut_'+EditorActionName(BindingAction);
     Combo.Style:=csDropDownList;Combo.SetBounds(324,36+Row*38,220,31);Combo.Tag:=Row;Combo.OnChange:=@EditorKeyChanged;FEditorCombos[BindingAction]:=Combo;
     if Row>0 then V16Rule(Self,Card,32+Row*38,555);
   end;
-  with LabelAt(Card,'鼠标双击复制始终独立于复制热键。',12,43+(Ord(High(TEditorAction))+1)*38)do begin
+  with LabelAt(Card,Tr('鼠标双击复制始终独立于复制热键。'),12,43+(Ord(High(TEditorAction))+1)*38)do begin
     Font.Height:=-11;Font.Color:=V16Muted;Width:=520;
   end;
   RefreshEditorKeys;
@@ -313,79 +316,84 @@ begin
   FError.Caption:=Error;FError.Hint:=Error;FError.ShowHint:=Error<>'';FSave.Enabled:=Valid;
 end;
 destructor TClockSettingsForm.Destroy;
-begin
-  Application.RemoveAsyncCalls(Self); FreeAndNil(FPrewarmTimer);FEditorLoading:=True;FreeAndNil(FEditorKeys);inherited;end;
+begin Application.RemoveAsyncCalls(Self);FreeAndNil(FPrewarmTimer);FEditorLoading:=True;FreeAndNil(FEditorKeys);inherited;end;
 constructor TClockSettingsForm.CreateSettings(AOwner:TComponent;Const Config:TClockConfig);
 const Navs:array[0..9]of string=('录像列表','截屏列表','截屏设置','录屏设置','桌面直播','IM文件共享','鼠标样式','桌面时钟','快捷键','帮助与关于');
 var Side,Titlebar:TPanel;RecBody,LiveBody,KeysBody:TScrollBox;Logo:TPaintBox;Shot,Rec,Live,Share,Cur,Clock,Keys,About:TTabSheet;
-      Basic,Options,ComponentCard:TV16Card;I:Integer;
+      Basic,Options,ComponentCard:TV16Card;I:Integer;Language:TAppLanguage;
   function Page(const S:string):TTabSheet;
   begin Result:=TV16LazyTabSheet.Create(Self);Result.PageControl:=FPages;Result.Caption:=S;Result.Color:=V16Background;end;
   procedure Small(P:TWinControl;const S:string;X,Y:Integer);
   begin with LabelAt(P,S,X,Y)do begin Font.Height:=-11;Font.Color:=V16Muted;end;end;
+  procedure AlignAboutValue(L:TLabel);
+  begin
+    L.AutoSize:=False;L.Alignment:=taRightJustify;L.Left:=200;
+    L.Width:=L.Parent.ClientWidth-L.Left-13;L.Anchors:=[akTop,akRight];
+  end;
   procedure KeyChip(P:TWinControl;const S:string;X,Y,W:Integer);
   var Chip:TV16Card;
   begin Chip:=V16Card(Self,P,Types.Rect(X,Y,X+W,Y+23),'');Chip.Radius:=4;Chip.Color:=$FAF6F4;with LabelAt(Chip,S,0,2)do begin AutoSize:=False;Left:=0;Width:=W;Height:=19;Alignment:=taCenter;Font.Height:=-12;end;end;
   function Card(P:TWinControl;const S:string;Y,H:Integer):TV16Card;
   begin if P is TScrollBox then Result:=V16Card(Self,P,Types.Rect(0,Y,555,Y+H),S)else Result:=V16Card(Self,P,Types.Rect(0,Y,572,Y+H),S);end;
 begin
-  inherited CreateNew(AOwner);FInitializing:=True;FMediaDirty:=True;FValue:=Config;FTools:=LoadToolsConfig;FMediaFolder:=FTools.RecordDir;Caption:='妮挺萌哒';BorderStyle:=bsNone;ShowInTaskbar:=stAlways;Position:=poScreenCenter;
+  inherited CreateNew(AOwner);FInitializing:=True;FMediaDirty:=True;FValue:=Config;FTools:=LoadToolsConfig;FMediaFolder:=FTools.RecordDir;Caption:=ProductName;BorderStyle:=bsNone;ShowInTaskbar:=stAlways;Position:=poScreenCenter;
   Font.Name:='Microsoft YaHei UI';Font.Height:=-13;Font.Color:=V16Text;Color:=V16Background;ClientWidth:=720;ClientHeight:=540;DoubleBuffered:=True;OnCloseQuery:=@DiscardOnClose;
   Titlebar:=TPanel.Create(Self);Titlebar.Parent:=Self;Titlebar.SetBounds(0,0,720,31);Titlebar.BevelOuter:=bvNone;Titlebar.Color:=clWhite;Titlebar.OnMouseDown:=@MoveTitle;
-  with LabelAt(Titlebar,'妮挺萌哒',12,7)do begin Font.Height:=-12;OnMouseDown:=@MoveTitle;end;
+  with LabelAt(Titlebar,ProductName,12,7)do begin Font.Height:=-12;OnMouseDown:=@MoveTitle;end;
   BorderIcons:=[biSystemMenu,biMinimize];
-  with TV16Button(ButtonAt(Titlebar,'最小化',638,1,40,@Minimize))do begin Name:='WindowMinimize';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgMinimize;Hint:='最小化';ShowHint:=True;end;
-  with TV16Button(ButtonAt(Titlebar,'关闭',678,1,40,@Cancel))do begin Name:='WindowClose';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgClose;Hint:='关闭窗口';ShowHint:=True;end;
+  with TV16Button(ButtonAt(Titlebar,Tr('最小化'),638,1,40,@Minimize))do begin Name:='WindowMinimize';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgMinimize;Hint:=Tr('最小化');ShowHint:=True;end;
+  with TV16Button(ButtonAt(Titlebar,Tr('关闭'),678,1,40,@Cancel))do begin Name:='WindowClose';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgClose;Hint:=Tr('关闭窗口');ShowHint:=True;end;
+
   Side:=TPanel.Create(Self);Side.Parent:=Self;Side.SetBounds(0,31,127,509);Side.BevelOuter:=bvNone;Side.Color:=V16Sidebar;
   Logo:=TPaintBox.Create(Self);Logo.Parent:=Side;Logo.SetBounds(9,8,27,27);Logo.OnPaint:=@PaintLogo;
-  with LabelAt(Side,'妮挺萌哒',41,14)do begin Font.Height:=-14;Font.Style:=[fsBold];end;
+  with LabelAt(Side,ProductName,41,14)do begin Font.Height:=-14;Font.Style:=[fsBold];end;
   FNavigation:=TListBox.Create(Self);FNavigation.Parent:=Side;FNavigation.SetBounds(5,51,116,411);FNavigation.BorderStyle:=bsNone;FNavigation.Color:=Side.Color;
   FNavigation.Options:=FNavigation.Options-[lboDrawFocusRect];
   FNavigation.Style:=lbOwnerDrawVariable;FNavigation.OnMeasureItem:=@MeasureNavigation;FNavigation.OnDrawItem:=@DrawNavigation;FNavigation.OnSelectionChange:=@NavigationChanged;
-  for I:=0 to 9 do FNavigation.Items.Add(Navs[I]);
-  FTitle:=LabelAt(Self,'录像列表',137,43);FTitle.Font.Height:=-20;FTitle.Font.Style:=[fsBold];
+  for I:=0 to 9 do FNavigation.Items.Add(Tr(Navs[I]));
+  FTitle:=LabelAt(Self,Tr('录像列表'),137,43);FTitle.Font.Height:=-20;FTitle.Font.Style:=[fsBold];
   FHeadCount:=LabelAt(Self,'',235,49);FHeadCount.Font.Height:=-12;FHeadCount.Font.Color:=V16Muted;
   FHeadActions:=TPanel.Create(Self);FHeadActions.Parent:=Self;FHeadActions.SetBounds(527,40,182,32);FHeadActions.BevelOuter:=bvNone;FHeadActions.Color:=V16Background;
   FPages:=TV16PageControl.Create(Self);FPages.Parent:=Self;FPages.SetBounds(133,78,580,413);FPages.ShowTabs:=False;FPages.Style:=tsFlatButtons;
-  FMediaPage:=Page('文件');Shot:=Page('截屏');Rec:=Page('录屏');Live:=Page('直播');Share:=Page('共享');Cur:=Page('鼠标');Clock:=Page('时钟');Keys:=Page('快捷键');About:=Page('关于');
+  FMediaPage:=Page(Tr('文件'));Shot:=Page(Tr('截屏'));Rec:=Page(Tr('录屏'));Live:=Page(Tr('直播'));Share:=Page(Tr('共享'));Cur:=Page(Tr('鼠标'));Clock:=Page(Tr('时钟'));Keys:=Page(Tr('快捷键'));About:=Page(Tr('关于'));
   LiveBody:=TV16ScrollBox.Create(Self);LiveBody.Parent:=Live;LiveBody.Align:=alClient;LiveBody.BorderStyle:=bsNone;LiveBody.Color:=V16Background;LiveBody.HorzScrollBar.Visible:=False;
   KeysBody:=TV16ScrollBox.Create(Self);KeysBody.Parent:=Keys;KeysBody.Align:=alClient;KeysBody.BorderStyle:=bsNone;KeysBody.Color:=V16Background;KeysBody.HorzScrollBar.Visible:=False;
-  Basic:=Card(Shot,'基本设置',0,157);LabelAt(Basic,'快捷键',12,35);Small(Basic,'全局快捷键',12,60);FShotKey:=HotkeyAt(Basic,FTools.ScreenshotKey,408,42,150);
-  LabelAt(Basic,'保存目录',12,92);FShotDir:=EditAt(Basic,FTools.ScreenshotDir,12,115,492);ButtonAt(Basic,'浏览',512,115,46,@Browse);
-  Options:=Card(Shot,'截图选项',165,77);LabelAt(Options,'自动保存截图到列表',12,41);FHistory:=TV16CheckBox.Create(Self);FHistory.Parent:=Options;FHistory.Caption:='启用';FHistory.SetBounds(513,39,46,24);FHistory.Checked:=FTools.SaveScreenshotHistory;
-  ComponentCard:=Card(Shot,'组件管理',250,92);LabelAt(ComponentCard,'识字组件',12,35);if OcrComponentsReady then Small(ComponentCard,'已就绪',12,60)else Small(ComponentCard,'未安装',12,60);ButtonAt(ComponentCard,'安装 / 修复组件',ComponentCard.Width-124,43,110,@Install);
+  Basic:=Card(Shot,Tr('基本设置'),0,157);LabelAt(Basic,Tr('快捷键'),12,35);Small(Basic,Tr('全局快捷键'),12,60);FShotKey:=HotkeyAt(Basic,FTools.ScreenshotKey,408,42,150);
+  LabelAt(Basic,Tr('保存目录'),12,92);FShotDir:=EditAt(Basic,FTools.ScreenshotDir,12,115,492);ButtonAt(Basic,Tr('浏览'),512,115,46,@Browse);
+  Options:=Card(Shot,Tr('截图选项'),165,77);LabelAt(Options,Tr('自动保存截图到列表'),12,41);FHistory:=TV16CheckBox.Create(Self);FHistory.Parent:=Options;FHistory.Caption:=Tr('启用');FHistory.SetBounds(513,39,46,24);FHistory.Checked:=FTools.SaveScreenshotHistory;
+  ComponentCard:=Card(Shot,Tr('组件管理'),250,92);LabelAt(ComponentCard,Tr('识字组件'),12,35);if OcrComponentsReady then Small(ComponentCard,Tr('已就绪'),12,60)else Small(ComponentCard,Tr('未安装'),12,60);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install);
   RecBody:=TV16ScrollBox.Create(Self);RecBody.Parent:=Rec;RecBody.Align:=alClient;RecBody.BorderStyle:=bsNone;RecBody.Color:=V16Background;RecBody.HorzScrollBar.Visible:=False;
-  Basic:=Card(RecBody,'基本设置',0,246);
-  LabelAt(Basic,'开始录屏快捷键',12,43);FRecordKey:=HotkeyAt(Basic,FTools.RecordKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
-  LabelAt(Basic,'结束录屏快捷键',12,87);FRecordStopKey:=HotkeyAt(Basic,FTools.RecordStopKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
-  LabelAt(Basic,'暂停 / 继续快捷键',12,131);FRecordPauseKey:=HotkeyAt(Basic,FTools.RecordPauseKey,Basic.Width-162,124,150);
-  LabelAt(Basic,'保存目录',12,181);FRecordDir:=EditAt(Basic,FTools.RecordDir,12,204,467);ButtonAt(Basic,'浏览',488,204,54,@Browse,1);
-  Options:=Card(RecBody,'录制选项',254,123);LabelAt(Options,'录制帧率',12,49);FRecordFPS:=SpinAt(Options,FTools.RecordFPS,1,60,408,36);FRecordFPS.Parent.Visible:=False;
+  Basic:=Card(RecBody,Tr('基本设置'),0,246);
+  LabelAt(Basic,Tr('开始录屏快捷键'),12,43);FRecordKey:=HotkeyAt(Basic,FTools.RecordKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
+  LabelAt(Basic,Tr('结束录屏快捷键'),12,87);FRecordStopKey:=HotkeyAt(Basic,FTools.RecordStopKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
+  LabelAt(Basic,Tr('暂停 / 继续快捷键'),12,131);FRecordPauseKey:=HotkeyAt(Basic,FTools.RecordPauseKey,Basic.Width-162,124,150);
+  LabelAt(Basic,Tr('保存目录'),12,181);FRecordDir:=EditAt(Basic,FTools.RecordDir,12,204,467);ButtonAt(Basic,Tr('浏览'),488,204,54,@Browse,1);
+  Options:=Card(RecBody,Tr('录制选项'),254,123);LabelAt(Options,Tr('录制帧率'),12,49);FRecordFPS:=SpinAt(Options,FTools.RecordFPS,1,60,408,36);FRecordFPS.Parent.Visible:=False;
   FRecordFPSSelect:=TV16Combo.Create(Self);FRecordFPSSelect.Parent:=Options;FRecordFPSSelect.SetBounds(Options.Width-91,41,79,33);FRecordFPSSelect.Items.CommaText:='15,24,25,30,60';FRecordFPSSelect.ItemIndex:=FRecordFPSSelect.Items.IndexOf(IntToStr(FTools.RecordFPS));if FRecordFPSSelect.ItemIndex<0 then begin FRecordFPSSelect.Items.Add(IntToStr(FTools.RecordFPS));FRecordFPSSelect.ItemIndex:=FRecordFPSSelect.Items.Count-1;end;V16Rule(Self,Options,72,555);
-  LabelAt(Options,'录制鼠标光标',12,88);FRecordCursor:=TV16CheckBox.Create(Self);FRecordCursor.Parent:=Options;FRecordCursor.Caption:='启用';FRecordCursor.SetBounds(Options.Width-59,85,46,24);FRecordCursor.Checked:=FTools.RecordCursor;
-  ComponentCard:=Card(RecBody,'组件管理',385,92);LabelAt(ComponentCard,'录屏组件',12,35);Small(ComponentCard,'Windows 系统组件',12,60);ButtonAt(ComponentCard,'安装 / 修复组件',ComponentCard.Width-124,43,110,@Install,1);
-  Basic:=Card(LiveBody,'直播设置',0,221);
-  LabelAt(Basic,'开始直播快捷键',12,43);FLiveKey:=HotkeyAt(Basic,FTools.LiveKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
-  LabelAt(Basic,'停止直播快捷键',12,87);FLiveStopKey:=HotkeyAt(Basic,FTools.LiveStopKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
-  LabelAt(Basic,'服务端口',12,131);FLivePort:=V16Number(Self,Basic,FTools.LivePort,1024,65535,Basic.Width-161,124,150);V16Rule(Self,Basic,164,555);
-  LabelAt(Basic,'观看人数上限',12,175);FLiveMaxViewers:=V16Number(Self,Basic,FTools.LiveMaxViewers,1,100,Basic.Width-161,168,150);
-  Options:=Card(LiveBody,'画面参数',229,133);LabelAt(Options,'帧率',12,43);FLiveFPS:=V16Number(Self,Options,FTools.LiveFPS,1,30,Options.Width-161,36,150);V16Rule(Self,Options,76,555);
-  LabelAt(Options,'画质',12,87);FLiveQuality:=V16Number(Self,Options,FTools.LiveQuality,30,95,Options.Width-161,80,150);
-  Basic:=Card(LiveBody,'直播状态',370,161);FLiveStatus:=LabelAt(Basic,'未直播',13,41);FLiveStatus.Font.Color:=V16Muted;
-  LabelAt(Basic,'观看地址',13,77);FLiveURL:=EditAt(Basic,'',13,101,467);FLiveURL.Name:='LiveAccessURL';FLiveURL.ReadOnly:=True;FLiveURL.TextHint:='开始直播后显示';FLiveCopy:=ButtonAt(Basic,'复制',488,101,54,@LiveCopyClicked);FLiveCopy.Name:='LiveCopyAddress';
-  FLiveAction:=ButtonAt(Self,'开始直播',618,40,91,@LiveActionClicked);TV16Button(FLiveAction).Primary:=True;FLiveAction.Visible:=False;
-  ComponentCard:=Card(LiveBody,'组件管理',539,92);LabelAt(ComponentCard,'直播组件',12,35);ButtonAt(ComponentCard,'安装 / 修复组件',ComponentCard.Width-124,43,110,@Install,2);
+  LabelAt(Options,Tr('录制鼠标光标'),12,88);FRecordCursor:=TV16CheckBox.Create(Self);FRecordCursor.Parent:=Options;FRecordCursor.Caption:=Tr('启用');FRecordCursor.SetBounds(Options.Width-59,85,46,24);FRecordCursor.Checked:=FTools.RecordCursor;
+  ComponentCard:=Card(RecBody,Tr('组件管理'),385,92);LabelAt(ComponentCard,Tr('录屏组件'),12,35);Small(ComponentCard,Tr('Windows 系统组件'),12,60);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,1);
+  Basic:=Card(LiveBody,Tr('直播设置'),0,221);
+  LabelAt(Basic,Tr('开始直播快捷键'),12,43);FLiveKey:=HotkeyAt(Basic,FTools.LiveKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
+  LabelAt(Basic,Tr('停止直播快捷键'),12,87);FLiveStopKey:=HotkeyAt(Basic,FTools.LiveStopKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
+  LabelAt(Basic,Tr('服务端口'),12,131);FLivePort:=V16Number(Self,Basic,FTools.LivePort,1024,65535,Basic.Width-161,124,150);V16Rule(Self,Basic,164,555);
+  LabelAt(Basic,Tr('观看人数上限'),12,175);FLiveMaxViewers:=V16Number(Self,Basic,FTools.LiveMaxViewers,1,100,Basic.Width-161,168,150);
+  Options:=Card(LiveBody,Tr('画面参数'),229,133);LabelAt(Options,Tr('帧率'),12,43);FLiveFPS:=V16Number(Self,Options,FTools.LiveFPS,1,30,Options.Width-161,36,150);V16Rule(Self,Options,76,555);
+  LabelAt(Options,Tr('画质'),12,87);FLiveQuality:=V16Number(Self,Options,FTools.LiveQuality,30,95,Options.Width-161,80,150);
+  Basic:=Card(LiveBody,Tr('直播状态'),370,161);FLiveStatus:=LabelAt(Basic,Tr('未直播'),13,41);FLiveStatus.Font.Color:=V16Muted;
+  LabelAt(Basic,Tr('观看地址'),13,77);FLiveURL:=EditAt(Basic,'',13,101,467);FLiveURL.Name:='LiveAccessURL';FLiveURL.ReadOnly:=True;FLiveURL.TextHint:=Tr('开始直播后显示');FLiveCopy:=ButtonAt(Basic,Tr('复制'),488,101,54,@LiveCopyClicked);FLiveCopy.Name:='LiveCopyAddress';
+  FLiveAction:=ButtonAt(Self,Tr('开始直播'),618,40,91,@LiveActionClicked);TV16Button(FLiveAction).Primary:=True;FLiveAction.Visible:=False;
+  ComponentCard:=Card(LiveBody,Tr('组件管理'),539,92);LabelAt(ComponentCard,Tr('直播组件'),12,35);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,2);
   UpdateLiveState(lpsIdle,'','');
   FShare:=TSharePage.Create(Self);FShare.Parent:=Share;FShare.Align:=alClient;
   FCursors:=TCursorPage.Create(Self);FCursors.Parent:=Cur;FCursors.Align:=alClient;
   FClocks:=TClockPage.Create(Self);FClocks.Parent:=Clock;FClocks.Align:=alClient;
-  Basic:=Card(KeysBody,'全局快捷键',0,309);
-  LabelAt(Basic,'截屏',12,43);FAllShotKey:=HotkeyAt(Basic,FTools.ScreenshotKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
-  LabelAt(Basic,'开始录屏',12,87);FAllRecordKey:=HotkeyAt(Basic,FTools.RecordKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
-  LabelAt(Basic,'结束录屏',12,131);FAllRecordStopKey:=HotkeyAt(Basic,FTools.RecordStopKey,Basic.Width-162,124,150);V16Rule(Self,Basic,164,555);
-  LabelAt(Basic,'暂停 / 继续录屏',12,175);FAllRecordPauseKey:=HotkeyAt(Basic,FTools.RecordPauseKey,Basic.Width-162,168,150);V16Rule(Self,Basic,208,555);
-  LabelAt(Basic,'开始直播',12,219);FAllLiveKey:=HotkeyAt(Basic,FTools.LiveKey,Basic.Width-162,212,150);V16Rule(Self,Basic,252,555);
-  LabelAt(Basic,'停止直播',12,263);FAllLiveStopKey:=HotkeyAt(Basic,FTools.LiveStopKey,Basic.Width-162,256,150);
+  Basic:=Card(KeysBody,Tr('全局快捷键'),0,309);
+  LabelAt(Basic,Tr('截屏'),12,43);FAllShotKey:=HotkeyAt(Basic,FTools.ScreenshotKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
+  LabelAt(Basic,Tr('开始录屏'),12,87);FAllRecordKey:=HotkeyAt(Basic,FTools.RecordKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
+  LabelAt(Basic,Tr('结束录屏'),12,131);FAllRecordStopKey:=HotkeyAt(Basic,FTools.RecordStopKey,Basic.Width-162,124,150);V16Rule(Self,Basic,164,555);
+  LabelAt(Basic,Tr('暂停 / 继续录屏'),12,175);FAllRecordPauseKey:=HotkeyAt(Basic,FTools.RecordPauseKey,Basic.Width-162,168,150);V16Rule(Self,Basic,208,555);
+  LabelAt(Basic,Tr('开始直播'),12,219);FAllLiveKey:=HotkeyAt(Basic,FTools.LiveKey,Basic.Width-162,212,150);V16Rule(Self,Basic,252,555);
+  LabelAt(Basic,Tr('停止直播'),12,263);FAllLiveStopKey:=HotkeyAt(Basic,FTools.LiveStopKey,Basic.Width-162,256,150);
   CreateEditorKeys(KeysBody,Basic.Top+Basic.Height+8);
   FHotkeyFields[0]:=FShotKey;FHotkeyFields[1]:=FRecordKey;FHotkeyFields[2]:=FRecordStopKey;FHotkeyFields[3]:=FRecordPauseKey;FHotkeyFields[4]:=FLiveKey;FHotkeyFields[5]:=FLiveStopKey;
   FHotkeyFields[6]:=FAllShotKey;FHotkeyFields[7]:=FAllRecordKey;FHotkeyFields[8]:=FAllRecordStopKey;FHotkeyFields[9]:=FAllRecordPauseKey;FHotkeyFields[10]:=FAllLiveKey;FHotkeyFields[11]:=FAllLiveStopKey;
@@ -397,18 +405,26 @@ begin
   OnActivate:=@HotkeyWindowActivated;OnDeactivate:=@HotkeyWindowDeactivated;
   FAboutScroll:=TV16ScrollBox.Create(Self);FAboutScroll.Parent:=About;FAboutScroll.Align:=alClient;FAboutScroll.BorderStyle:=bsNone;FAboutScroll.Color:=V16Background;FAboutScroll.HorzScrollBar.Visible:=False;
   Basic:=Card(FAboutScroll,'',0,64);Logo:=TPaintBox.Create(Self);Logo.Parent:=Basic;Logo.SetBounds(13,18,27,27);Logo.OnPaint:=@PaintLogo;
-  with LabelAt(Basic,'妮挺萌哒',49,10)do begin Font.Height:=-17;Font.Style:=[fsBold];end;Small(Basic,'截图 · 录屏 · 桌面直播 · 时钟',49,35);Small(Basic,'原生便携版',475,27);
-  ComponentCard:=Card(FAboutScroll,'项目与联系',72,165);LabelAt(ComponentCard,'作者',12,41);with LabelAt(ComponentCard,'ohnobug ↗',468,41)do begin Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
-  V16Rule(Self,ComponentCard,64,555);LabelAt(ComponentCard,'GitHub 项目',12,71);with LabelAt(ComponentCard,'https://github.com/ohnobug/youtmd_tool ↗',232,71)do begin Font.Height:=-12;Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
-  V16Rule(Self,ComponentCard,94,555);LabelAt(ComponentCard,'官方网站',12,101);with LabelAt(ComponentCard,'https://youtmd.com ↗',405,101)do begin Name:='ApplicationWebsite';Font.Height:=-12;Font.Color:=V16Blue;Tag:=3;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
-  V16Rule(Self,ComponentCard,124,555);LabelAt(ComponentCard,'问题反馈',12,131);with LabelAt(ComponentCard,'提交 Issue ↗',464,131)do begin Font.Color:=V16Blue;Tag:=2;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
-  Options:=Card(FAboutScroll,'启动设置',245,82);
+  with LabelAt(Basic,ProductName,49,10)do begin Font.Height:=-17;Font.Style:=[fsBold];end;Small(Basic,Tr('截图 · 录屏 · 桌面直播 · 时钟'),49,35);Small(Basic,Tr('原生便携版'),475,27);
+  ComponentCard:=Card(FAboutScroll,Tr('项目与联系'),72,165);LabelAt(ComponentCard,Tr('作者'),12,41);with LabelAt(ComponentCard,'ohnobug ↗',468,41)do begin Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
+  V16Rule(Self,ComponentCard,64,555);LabelAt(ComponentCard,Tr('GitHub 项目'),12,71);with LabelAt(ComponentCard,'https://github.com/ohnobug/youtmd_tool ↗',232,71)do begin Font.Height:=-12;Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
+  V16Rule(Self,ComponentCard,94,555);LabelAt(ComponentCard,Tr('官方网站'),12,101);with LabelAt(ComponentCard,'https://youtmd.com ↗',405,101)do begin Name:='ApplicationWebsite';Font.Height:=-12;Font.Color:=V16Blue;Tag:=3;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
+  V16Rule(Self,ComponentCard,124,555);LabelAt(ComponentCard,Tr('问题反馈'),12,131);with LabelAt(ComponentCard,Tr('提交 Issue ↗'),464,131)do begin Font.Color:=V16Blue;Tag:=2;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
+  for I:=0 to ComponentCard.ControlCount-1 do
+    if(ComponentCard.Controls[I]is TLabel)and(ComponentCard.Controls[I].Cursor=crHandPoint)then AlignAboutValue(TLabel(ComponentCard.Controls[I]));
+  Options:=Card(FAboutScroll,Tr('启动设置'),245,82);
   FAutoStartOriginal:=LoadAutoStartPreference;
-  FAutoStart:=TV16CheckBox.Create(Self);FAutoStart.Name:='ApplicationAutoStart';FAutoStart.Caption:='开机启动';FAutoStart.Parent:=Options;FAutoStart.SetBounds(12,35,200,30);FAutoStart.Checked:=FAutoStartOriginal;
+  FAutoStart:=TV16CheckBox.Create(Self);FAutoStart.Name:='ApplicationAutoStart';FAutoStart.Caption:=Tr('开机启动');FAutoStart.Parent:=Options;FAutoStart.SetBounds(12,35,200,30);FAutoStart.Checked:=FAutoStartOriginal;
+  Options:=Card(FAboutScroll,Tr('语言设置'),335,113);
+  LabelAt(Options,Tr('界面语言'),12,42);
+  FLanguage:=TV16Combo.Create(Self);FLanguage.Name:='ApplicationLanguage';FLanguage.Parent:=Options;FLanguage.Style:=csDropDownList;FLanguage.SetBounds(269,35,274,31);
+  FLanguage.Items.Add(Tr('跟随系统'));for Language:=Low(TAppLanguage)to High(TAppLanguage)do FLanguage.Items.Add(LanguageNames[Language]);
+  FLanguageOriginal:=SavedLanguagePreference;SelectLanguageChoice(FLanguageOriginal);
+  Small(Options,Tr('重启软件后生效'),12,80);
   FFooter:=TPanel.Create(Self);FFooter.Parent:=Self;FFooter.SetBounds(127,491,593,49);FFooter.BevelOuter:=bvNone;FFooter.Color:=clWhite;
   FError:=LabelAt(FFooter,'',10,16);FError.Name:='SettingsStatus';FError.AutoSize:=False;FError.Width:=350;FError.Font.Color:=V16Muted;
-  FCancel:=ButtonAt(FFooter,'取消',484,9,46,@Cancel);FSave:=ButtonAt(FFooter,'保存',536,9,46,@Accept);FSave.Name:='SettingsSave';FCancel.Name:='SettingsCancel';TV16Button(FSave).Primary:=True;FSave.Default:=True;FCancel.Cancel:=True;
-  FAboutBack:=ButtonAt(FFooter,'返回录像列表',10,9,98,@BackToFiles);
+  FCancel:=ButtonAt(FFooter,Tr('取消'),484,9,46,@Cancel);FSave:=ButtonAt(FFooter,Tr('保存'),536,9,46,@Accept);FSave.Name:='SettingsSave';FCancel.Name:='SettingsCancel';TV16Button(FSave).Primary:=True;FSave.Default:=True;FCancel.Cancel:=True;
+  FAboutBack:=ButtonAt(FFooter,Tr('返回录像列表'),10,9,98,@BackToFiles);
   FShare.AttachFooter(FFooter);FNavigation.ItemIndex:=0;NavigationChanged(nil,False);
   // A borderless tool window still needs a visible edge on white desktops.
   // Thin HWND siblings remain above the title, sidebar and footer controls.
@@ -420,9 +436,15 @@ begin
   FPrewarmTimer:=TTimer.Create(Self);FPrewarmTimer.Name:='SettingsPagePrewarm';FPrewarmTimer.Enabled:=False;FPrewarmTimer.Interval:=25;FPrewarmTimer.OnTimer:=@PrewarmNext;
   UpdatePageVisibility;
   FInitializing:=False;
+  LocalizeUI(Self);
+end;
+procedure TClockSettingsForm.SelectLanguageChoice(const Preference:string);
+var L:TAppLanguage;
+begin
+ FLanguage.ItemIndex:=0;for L:=Low(TAppLanguage)to High(TAppLanguage)do if LanguageCodes[L]=Preference then FLanguage.ItemIndex:=Ord(L)+1;
 end;
 procedure TClockSettingsForm.DiscardOnClose(Sender:TObject;var CanClose:Boolean);
-  begin SetHotkeyEditing(False);FCursors.CancelChanges;FClocks.CancelChanges;DiscardEditorKeys;FAutoStart.Checked:=FAutoStartOriginal;CanClose:=True;end;
+  begin SetHotkeyEditing(False);FCursors.CancelChanges;FClocks.CancelChanges;DiscardEditorKeys;FAutoStart.Checked:=FAutoStartOriginal;SelectLanguageChoice(FLanguageOriginal);CanClose:=True;end;
 procedure TClockSettingsForm.SetHotkeyEditing(Value:Boolean);
 begin
  if FHotkeyEditing=Value then Exit;FHotkeyEditing:=Value;
@@ -686,6 +708,7 @@ begin
   end;
   if(PreviousPPI<>PixelsPerInch)or(PreviousWidth<>ClientWidth)or(PreviousHeight<>ClientHeight)then EnsurePreparationState;
   if not FInitializing and not FPreparingPages and Visible then begin PrepareCurrentPage;SchedulePrewarm;end;
+  if not FInitializing then LocalizeUI(Self);
 end;
 procedure TClockSettingsForm.PaintLogo(Sender:TObject);
 var C:TCanvas;
@@ -726,21 +749,29 @@ Begin
   if Visible and not FInitializing then begin PrepareCurrentPage;SchedulePrewarm;end;
 End;
 procedure TClockSettingsForm.DrawNavigation(Control:TWinControl;Index:Integer;R:TRect;State:TOwnerDrawState);
-var C:TCanvas;Ink,Back:TColor;Y,S:Integer;Group:string;
+var C:TCanvas;Ink,Back:TColor;Y,S:Integer;Group:string;TextBox,IconBox:TRect;
 begin
   C:=FNavigation.Canvas;C.Brush.Color:=V16Sidebar;C.FillRect(R);Group:='';
-  case Index of 0:Group:='文件管理';2:Group:='功能设置';6:Group:='通用';end;
-  if Group<>''then begin C.Font.Assign(Font);C.Font.Height:=-Scale96ToForm(11);C.Font.Color:=$A49389;C.TextOut(R.Left+Scale96ToForm(7),R.Top+Scale96ToForm(2),Group);Inc(R.Top,Scale96ToForm(23));end;
+  case Index of 0:Group:=Tr('文件管理');2:Group:=Tr('功能设置');6:Group:=Tr('通用');end;
+  if Group<>''then begin C.Font.Assign(Font);C.Font.Height:=-Scale96ToForm(11);C.Font.Color:=$A49389;
+   if RightToLeftLanguage then begin TextBox:=Types.Rect(R.Left+Scale96ToForm(7),R.Top+Scale96ToForm(2),R.Right-Scale96ToForm(7),R.Top+Scale96ToForm(20));V16TextOut(C,Group,TextBox,DT_RIGHT or DT_SINGLELINE);end
+   else C.TextOut(R.Left+Scale96ToForm(7),R.Top+Scale96ToForm(2),Group);Inc(R.Top,Scale96ToForm(23));end;
   if Index=9 then begin C.Pen.Color:=V16Border;C.Line(R.Left,R.Top+Scale96ToForm(7),R.Right,R.Top+Scale96ToForm(7));Inc(R.Top,Scale96ToForm(16));end;
   Back:=V16Sidebar;Ink:=$756153;if LCLType.odSelected in State then begin Back:=V16Selection;Ink:=V16SelectedInk;end;
   C.Brush.Color:=Back;C.Pen.Style:=psClear;C.RoundRect(R.Left+1,R.Top+1,R.Right-1,R.Bottom-1,10,10);C.Pen.Style:=psSolid;S:=Scale96ToForm(17);Y:=R.Top+(R.Bottom-R.Top-S)div 2;
-  DrawV16Icon(C,Types.Rect(R.Left+Scale96ToForm(5),Y,R.Left+Scale96ToForm(5)+S,Y+S),Index,Ink);
-  C.Font.Assign(Font);C.Font.Height:=-Scale96ToForm(12);C.Font.Color:=Ink;if LCLType.odSelected in State then C.Font.Style:=[fsBold];C.TextOut(R.Left+Scale96ToForm(27),R.Top+(R.Bottom-R.Top-C.TextHeight('字'))div 2,FNavigation.Items[Index]);
+  IconBox:=Types.Rect(R.Left+Scale96ToForm(5),Y,R.Left+Scale96ToForm(5)+S,Y+S);if RightToLeftLanguage then IconBox:=Types.Rect(R.Right-Scale96ToForm(5)-S,Y,R.Right-Scale96ToForm(5),Y+S);
+  DrawV16Icon(C,IconBox,Index,Ink);
+  C.Font.Assign(Font);C.Font.Height:=-Scale96ToForm(12);C.Font.Color:=Ink;if LCLType.odSelected in State then C.Font.Style:=[fsBold];
+  TextBox:=Types.Rect(R.Left+Scale96ToForm(27),R.Top,R.Right-Scale96ToForm(5),R.Bottom);
+  if RightToLeftLanguage then TextBox:=Types.Rect(R.Left+Scale96ToForm(5),R.Top,R.Right-Scale96ToForm(27),R.Bottom);
+  if CurrentLanguage<>alSimplifiedChinese then while(C.TextWidth(FNavigation.Items[Index])>TextBox.Right-TextBox.Left)and(C.Font.Height< -Scale96ToForm(10))do C.Font.Height:=C.Font.Height+1;
+  V16TextOut(C,FNavigation.Items[Index],TextBox,DT_VCENTER or DT_SINGLELINE or DT_END_ELLIPSIS or DT_NOPREFIX);
+
 end;
 Procedure TClockSettingsForm.Accept(Sender:TObject);
 
 Var C: TDesktopToolsConfig;
-  Err: string;
+  Err,LanguagePreference:string;LanguageChanged:Boolean;
 Begin
   Try
     C := ToolsValue;
@@ -756,7 +787,11 @@ Begin
     if(FAutoStart.Checked<>FAutoStartOriginal)or(FAutoStart.Checked and ApplicationAutoStartNeedsUpdate)then begin SaveApplicationAutoStart(FAutoStart.Checked);FAutoStartOriginal:=FAutoStart.Checked;end;
     If Assigned(FOnApply)Then FOnApply(Self)
     Else SaveToolsConfig(C);
-    FError.Caption := '已保存';
+    LanguagePreference:='system';if(FLanguage.ItemIndex>=1)and(FLanguage.ItemIndex<=Length(LanguageCodes))then LanguagePreference:=LanguageCodes[TAppLanguage(FLanguage.ItemIndex-1)];
+    LanguageChanged:=LanguagePreference<>FLanguageOriginal;
+    if LanguageChanged then begin SaveLanguagePreference(LanguagePreference);FLanguageOriginal:=LanguagePreference;end;
+    if LanguageChanged then FError.Caption:=Tr('语言已保存，请重新启动软件')else FError.Caption := Tr('已保存');
+    FError.Hint:=FError.Caption;FError.ShowHint:=True;
   Except
     on E: Exception Do
           Begin
@@ -768,6 +803,7 @@ End;
 Procedure TClockSettingsForm.Cancel(Sender:TObject);
 Begin
     FAutoStart.Checked:=FAutoStartOriginal;
+    SelectLanguageChoice(FLanguageOriginal);
     FCursors.CancelChanges;FClocks.CancelChanges;DiscardEditorKeys;
   If Assigned(FOnCancel)Then FOnCancel(Self)
   Else Close;
@@ -814,7 +850,7 @@ procedure TClockSettingsForm.LiveActionClicked(Sender:TObject);
 var C:TDesktopToolsConfig;Error:string;
 begin
  try
-  if not Assigned(FOnLiveCommand)then raise Exception.Create('直播控制尚未连接');
+  if not Assigned(FOnLiveCommand)then raise Exception.Create(Tr('直播控制尚未连接'));
   if FLivePageState in[lpsStarting,lpsRunning]then begin FOnLiveCommand(Self,lpcStop);Exit;end;
   C:=LiveValue;if not ValidateToolsConfig(C,Error)then raise Exception.Create(Error);
   if not EditorKeysValid(C,Error)then raise Exception.Create(Error);SaveToolsConfig(C);
@@ -825,7 +861,7 @@ end;
 procedure TClockSettingsForm.LiveCopyClicked(Sender:TObject);
 begin
  if not FLiveCopy.Enabled then Exit;
- if not Assigned(FOnLiveCommand)then begin ReportLiveCopyResult(False,'直播控制尚未连接');Exit;end;
+ if not Assigned(FOnLiveCommand)then begin ReportLiveCopyResult(False,Tr('直播控制尚未连接'));Exit;end;
  // The controller owns the current session address. A display field or an
  // unrelated settings draft must not suppress the actual copy command.
  try FOnLiveCommand(Self,lpcCopy);
@@ -834,16 +870,16 @@ end;
 procedure TClockSettingsForm.ReportLiveCopyResult(Success:Boolean;const Detail:string);
 begin
  if FError=nil then Exit;
- if Success then begin FError.Caption:='观看地址已复制';FError.Font.Color:=V16Muted;end
- else begin FError.Caption:='复制失败：'+Detail;FError.Font.Color:=$4545C8;end;
+ if Success then begin FError.Caption:=Tr('观看地址已复制');FError.Font.Color:=V16Muted;end
+ else begin FError.Caption:=Tr('复制失败：')+Detail;FError.Font.Color:=$4545C8;end;
  FError.Hint:=FError.Caption;FError.ShowHint:=True;
 end;
 procedure TClockSettingsForm.UpdateLiveState(State:TLivePageState;const URL,Status:string);
 const Names:array[TLivePageState]of string=('未直播','请调整区域后点击框内的开始推流','正在启动直播…','直播中','直播未启动');
 var Address:string;
 begin
- FLivePageState:=State;FLiveStatus.Caption:=Status;if FLiveStatus.Caption=''then FLiveStatus.Caption:=Names[State];
- FLiveAction.Caption:='开始直播';if State=lpsPreparing then FLiveAction.Caption:='显示直播框'else if State in[lpsStarting,lpsRunning]then FLiveAction.Caption:='停止直播';
+ FLivePageState:=State;FLiveStatus.Caption:=Tr(Status);if FLiveStatus.Caption=''then FLiveStatus.Caption:=Tr(Names[State]);
+ FLiveAction.Caption:=Tr('开始直播');if State=lpsPreparing then FLiveAction.Caption:=Tr('显示直播框')else if State in[lpsStarting,lpsRunning]then FLiveAction.Caption:=Tr('停止直播');
  Address:='';if State=lpsRunning then Address:=Trim(URL);
  if FLiveURL.Text<>Address then FLiveURL.Text:=Address;
  FLiveCopy.Enabled:=(State=lpsRunning)and(Address<>'');
@@ -894,7 +930,7 @@ Var P: string;
 Begin
   If TControl(Sender).Tag=0 Then P := FShotDir.Text
   Else P := FRecordDir.Text;
-  If SelectDirectory('保存目录','',P)Then If TControl(Sender).Tag=0 Then FShotDir.Text := P
+  If SelectDirectory(Tr('保存目录'),'',P)Then If TControl(Sender).Tag=0 Then FShotDir.Text := P
   Else FRecordDir.Text := P;
 End;
 Procedure TClockSettingsForm.Install(Sender:TObject);

@@ -1,7 +1,7 @@
 unit MediaShellActions;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Windows;
+uses AppLanguage, Windows;
 // IFileOperation::SetOperationFlags (Microsoft Win32 documentation):
 // RECYCLEONDELETE | ADDUNDORECORD | EARLYFAILURE | ALLOWUNDO | NOERRORUI |
 // NOCONFIRMATION (our own confirmation) | SILENT | WANTNUKEWARNING.
@@ -45,25 +45,25 @@ var WidePath:UnicodeString;Root:array[0..32767]of WideChar;Operation:IMediaFileO
  InitResult,Performed,AbortResult:HRESULT;Aborted:BOOL;
  procedure Require(S:HRESULT);
  begin if S<0 then begin
-  if(LongWord(S)and $FFFF0000)=$80070000 then raise Exception.Create('无法移入回收站：'+SysErrorMessage(LongWord(S)and $FFFF));
-  raise Exception.CreateFmt('Windows 回收站操作失败（0x%.8x）。',[LongWord(S)]);
+  if(LongWord(S)and $FFFF0000)=$80070000 then raise Exception.Create(Tr('无法移入回收站：')+SysErrorMessage(LongWord(S)and $FFFF));
+  raise Exception.CreateFmt(Tr('Windows 回收站操作失败（0x%.8x）。'),[LongWord(S)]);
  end;end;
 begin
  Result:=False;Error:='';Operation:=nil;Item:=nil;WidePath:=UTF8Decode(ExpandFileName(Path));
  try
-  if GetFileAttributesW(PWideChar(WidePath))=INVALID_FILE_ATTRIBUTES then raise Exception.Create('文件已不存在。');
-  if(GetFileAttributesW(PWideChar(WidePath))and FILE_ATTRIBUTE_DIRECTORY)<>0 then raise Exception.Create('只能删除列表中的媒体文件。');
+  if GetFileAttributesW(PWideChar(WidePath))=INVALID_FILE_ATTRIBUTES then raise Exception.Create(Tr('文件已不存在。'));
+  if(GetFileAttributesW(PWideChar(WidePath))and FILE_ATTRIBUTE_DIRECTORY)<>0 then raise Exception.Create(Tr('只能删除列表中的媒体文件。'));
   // Network/removable locations do not promise a local Recycle Bin. Refuse
   // instead of falling back to a permanent delete operation.
-  if not MediaVolumePathName(PWideChar(WidePath),Root,Length(Root))or(GetDriveTypeW(Root)<>DRIVE_FIXED)then raise Exception.Create('此位置不支持安全回收，文件未删除。');
+  if not MediaVolumePathName(PWideChar(WidePath),Root,Length(Root))or(GetDriveTypeW(Root)<>DRIVE_FIXED)then raise Exception.Create(Tr('此位置不支持安全回收，文件未删除。'));
   InitResult:=OleInitialize(nil);Require(InitResult);
   try
    Require(CoCreateInstance(CLSID_MediaFileOperation,nil,CLSCTX_INPROC_SERVER,IID_MediaFileOperation,Operation));
    Require(Operation.SetOwnerWindow(OwnerWindow));Require(Operation.SetOperationFlags(MediaRecycleFlags));
    Require(CreateShellItem(PWideChar(WidePath),nil,IID_MediaShellItem,Item));Require(Operation.DeleteItem(Item,nil));
    Performed:=Operation.PerformOperations;Aborted:=True;AbortResult:=Operation.GetAnyOperationsAborted(Aborted);
-   Require(Performed);Require(AbortResult);if Aborted then raise Exception.Create('删除已取消，文件未移入回收站。');
-   if GetFileAttributesW(PWideChar(WidePath))<>INVALID_FILE_ATTRIBUTES then raise Exception.Create('文件未移入回收站，请重试。');
+   Require(Performed);Require(AbortResult);if Aborted then raise Exception.Create(Tr('删除已取消，文件未移入回收站。'));
+   if GetFileAttributesW(PWideChar(WidePath))<>INVALID_FILE_ATTRIBUTES then raise Exception.Create(Tr('文件未移入回收站，请重试。'));
    Result:=True;
   finally Item:=nil;Operation:=nil;OleUninitialize;end;
  except on E:Exception do Error:=E.Message;end;
@@ -74,6 +74,6 @@ begin
  Error:='';WidePath:=UTF8Decode(ExpandFileName(Path));FillChar(Info,SizeOf(Info),0);Info.cbSize:=SizeOf(Info);Info.Wnd:=OwnerWindow;
  Info.fMask:=SEE_MASK_FLAG_NO_UI;Info.lpVerb:='open';if Properties then begin Info.lpVerb:='properties';Info.fMask:=Info.fMask or SEE_MASK_INVOKEIDLIST;end;
  Info.lpFile:=PWideChar(WidePath);Info.nShow:=SW_SHOWNORMAL;Result:=ShellExecuteExW(@Info);
- if not Result then Error:='无法打开文件：'+SysErrorMessage(GetLastError);
+ if not Result then Error:=Tr('无法打开文件：')+SysErrorMessage(GetLastError);
 end;
 end.

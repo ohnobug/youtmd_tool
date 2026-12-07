@@ -1,7 +1,7 @@
 unit RecordingListForm;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes, SysUtils, Forms, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls,
+uses AppLanguage, Classes, SysUtils, Forms, Controls, Graphics, StdCtrls, ExtCtrls, ComCtrls,
   LCLIntf, Windows, ShellAPI, Dialogs, Menus,RecordingLibrary, MediaMetadata, Types, LCLType, LMessages, V16Style;
 type
   TRecordingListForm=class(TForm)
@@ -123,22 +123,22 @@ var L:TLabel; Panel:TPanel; B:TButton;
   var C:TListColumn;
   begin C:=FList.Columns.Add; C.Caption:=Caption; C.Width:=Width; end;
 begin
-  inherited CreateNew(AOwner); Caption:='截图与录像'; Position:=poScreenCenter;FDeleteHover:=-1;
+  inherited CreateNew(AOwner); Caption:=Tr('截图与录像'); Position:=poScreenCenter;FDeleteHover:=-1;
   ClientWidth:=840; ClientHeight:=520; Color:=V16Background; Font.Name:='Microsoft YaHei UI'; Font.Size:=10;
   Constraints.MinWidth:=720; Constraints.MinHeight:=400; OnClose:=@CloseList;
   FLibrary:=TRecordingLibrary.Create(ConfigFileName);
   Panel:=TPanel.Create(Self); Panel.Parent:=Self; Panel.Align:=alTop; Panel.Height:=100; Panel.BevelOuter:=bvNone;
   FHeader:=Panel;
-  L:=TLabel.Create(Self); L.Parent:=Panel; L.Caption:='截图与录像'; L.Font.Size:=20; L.Font.Style:=[fsBold]; L.SetBounds(24,16,280,32);
+  L:=TLabel.Create(Self); L.Parent:=Panel; L.Caption:=Tr('截图与录像'); L.Font.Size:=20; L.Font.Style:=[fsBold]; L.SetBounds(24,16,280,32);
   FSubtitle:=TLabel.Create(Self); FSubtitle.Parent:=Panel; FSubtitle.SetBounds(24,60,680,24); FSubtitle.Font.Color:=$00675B51; FSubtitle.AutoSize:=False;
   FSearchPanel:=TPanel.Create(Self);FSearchPanel.Parent:=Self;FSearchPanel.Align:=alTop;FSearchPanel.Height:=38;FSearchPanel.BevelOuter:=bvNone;
-  FSearch:=V16Edit(Self,FSearchPanel,'',8,4,290);FSearch.TextHint:='搜索文件名';FSearch.OnChange:=@SearchChanged;
+  FSearch:=V16Edit(Self,FSearchPanel,'',8,4,290);FSearch.TextHint:=Tr('搜索文件名');FSearch.OnChange:=@SearchChanged;
   Panel:=TPanel.Create(Self); Panel.Parent:=Self; Panel.Align:=alBottom; Panel.Height:=48; Panel.BevelOuter:=bvNone;FBottom:=Panel;Panel.Color:=clWhite;
-  FPlay:=TV16Button.Create(Self); FPlay.Parent:=Panel; FPlay.Caption:='播放录像'; FPlay.SetBounds(510,9,72,31); FPlay.OnClick:=@PlayClicked;TV16Button(FPlay).Primary:=True;
-  FShowFile:=TV16Button.Create(Self); FShowFile.Parent:=Panel; FShowFile.Caption:='在文件夹中显示'; FShowFile.SetBounds(393,9,111,31); FShowFile.OnClick:=@ShowFileClicked;
-  B:=TV16Button.Create(Self); B.Parent:=Panel; B.Caption:='刷新'; B.SetBounds(258,10,51,31); B.OnClick:=@RefreshClicked;FRefresh:=B;
+  FPlay:=TV16Button.Create(Self); FPlay.Parent:=Panel; FPlay.Caption:=Tr('播放录像'); FPlay.SetBounds(510,9,72,31); FPlay.OnClick:=@PlayClicked;TV16Button(FPlay).Primary:=True;
+  FShowFile:=TV16Button.Create(Self); FShowFile.Parent:=Panel; FShowFile.Caption:=Tr('在文件夹中显示'); FShowFile.SetBounds(393,9,111,31); FShowFile.OnClick:=@ShowFileClicked;
+  B:=TV16Button.Create(Self); B.Parent:=Panel; B.Caption:=Tr('刷新'); B.SetBounds(258,10,51,31); B.OnClick:=@RefreshClicked;FRefresh:=B;
   FTabs:=TTabControl.Create(Self); FTabs.Parent:=Self; FTabs.Align:=alTop; FTabs.Height:=38;
-  FTabs.Tabs.Add('截图'); FTabs.Tabs.Add('录像'); FTabs.TabIndex:=0; FTabs.OnChange:=@TabChanged;
+  FTabs.Tabs.Add(Tr('截图')); FTabs.Tabs.Add(Tr('录像')); FTabs.TabIndex:=0; FTabs.OnChange:=@TabChanged;
   FList:=TMediaListView.Create(Self);FList.Name:='MediaFiles'; FList.Parent:=Self; FList.Align:=alClient; FList.BorderSpacing.Around:=0;FList.Color:=V16Background;FList.BorderStyle:=bsNone;FList.Font.Name:='Microsoft YaHei UI';FList.Font.Height:=-12;
   FList.ShowColumnHeaders:=False;FList.OwnerDraw:=True;FList.OnDrawItem:=@DrawRow;
   FRowImages:=TImageList.Create(Self);FRowImages.Width:=1;FRowImages.Height:=34;FList.SmallImages:=FRowImages;
@@ -147,11 +147,11 @@ begin
   FList.OnDblClick:=@ListDoubleClick; FList.OnSelectItem:=@SelectionChanged;
   FList.OnMouseDown:=@ListMouseDown;FList.OnMouseUp:=@ListMouseUp;FList.OnMouseMove:=@ListMouseMove;FList.OnContextPopup:=@ListContext;FList.OnKeyDown:=@ListKeyDown;
   FMenu:=TPopupMenu.Create(Self);FMenu.Name:='MediaActions';FMenu.OnPopup:=@PrepareActions;FList.PopupMenu:=FMenu;
-  FOpenMenu:=TMenuItem.Create(Self);FOpenMenu.Name:='MediaOpen';FOpenMenu.Caption:='打开';FOpenMenu.OnClick:=@PlayClicked;FMenu.Items.Add(FOpenMenu);
-  FShowFileMenu:=TMenuItem.Create(Self);FShowFileMenu.Name:='MediaShowFile';FShowFileMenu.Caption:='打开文件目录';FShowFileMenu.OnClick:=@ShowFileClicked;FMenu.Items.Add(FShowFileMenu);
-  FDeleteMenu:=TMenuItem.Create(Self);FDeleteMenu.Name:='MediaDelete';FDeleteMenu.Caption:='删除';FDeleteMenu.OnClick:=@DeleteSelected;FMenu.Items.Add(FDeleteMenu);
-  FPropertiesMenu:=TMenuItem.Create(Self);FPropertiesMenu.Name:='MediaProperties';FPropertiesMenu.Caption:='属性';FPropertiesMenu.OnClick:=@PropertiesClicked;FMenu.Items.Add(FPropertiesMenu);
-  Column('文件名',285);Column('保存时间',118);Column('大小',78);Column('画面',85);Column('操作',64);FList.OnResize:=@EnsureColumns;
+  FOpenMenu:=TMenuItem.Create(Self);FOpenMenu.Name:='MediaOpen';FOpenMenu.Caption:=Tr('打开');FOpenMenu.OnClick:=@PlayClicked;FMenu.Items.Add(FOpenMenu);
+  FShowFileMenu:=TMenuItem.Create(Self);FShowFileMenu.Name:='MediaShowFile';FShowFileMenu.Caption:=Tr('打开文件目录');FShowFileMenu.OnClick:=@ShowFileClicked;FMenu.Items.Add(FShowFileMenu);
+  FDeleteMenu:=TMenuItem.Create(Self);FDeleteMenu.Name:='MediaDelete';FDeleteMenu.Caption:=Tr('删除');FDeleteMenu.OnClick:=@DeleteSelected;FMenu.Items.Add(FDeleteMenu);
+  FPropertiesMenu:=TMenuItem.Create(Self);FPropertiesMenu.Name:='MediaProperties';FPropertiesMenu.Caption:=Tr('属性');FPropertiesMenu.OnClick:=@PropertiesClicked;FMenu.Items.Add(FPropertiesMenu);
+  Column(Tr('文件名'),285);Column(Tr('保存时间'),118);Column(Tr('大小'),78);Column(Tr('画面'),85);Column(Tr('操作'),64);FList.OnResize:=@EnsureColumns;
   TMediaListView(FList).OnViewportReady:=@EnsureColumns;
   TMediaListView(FList).OnActionHit:=@HitDelete;
   FEmpty:=TLabel.Create(Self); FEmpty.Parent:=FList;
@@ -181,7 +181,7 @@ begin
     FList.Columns.BeginUpdate;
     try
       if FList.Columns.Count<>N then begin
-        FList.Columns.Clear;Column('文件名');Column('保存时间');if Recording then Column('时长');Column('大小');Column('画面');Column('操作');
+        FList.Columns.Clear;Column(Tr('文件名'));Column(Tr('保存时间'));if Recording then Column(Tr('时长'));Column(Tr('大小'));Column(Tr('画面'));Column(Tr('操作'));
       end;
       W:=FList.ClientWidth;if FList.HandleAllocated and Windows.GetClientRect(FList.Handle,R)then W:=R.Right-R.Left;
       FColumnsClientWidth:=W;FColumnsPPI:=PixelsPerInch;
@@ -230,7 +230,7 @@ begin
     else if I-1<Item.SubItems.Count then CellText:=Item.SubItems[I-1]else CellText:='';
     if I=FList.ColumnCount-1 then begin
       TextR:=DeleteBounds(Item);C.Brush.Color:=$FAF6F4;C.Pen.Color:=$E8DEDA;if Item.Index=FDeleteHover then C.Brush.Color:=$EAE6FF;
-      C.RoundRect(TextR,Scale96ToForm(5),Scale96ToForm(5));C.Font.Color:=$4541CA;V16TextOut(C,'删除',TextR,DT_CENTER or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);C.Font.Color:=V16Text;
+      C.RoundRect(TextR,Scale96ToForm(5),Scale96ToForm(5));C.Font.Color:=$4541CA;V16TextOut(C,Tr('删除'),TextR,DT_CENTER or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);C.Font.Color:=V16Text;
     end else V16TextOut(C,CellText,TextR,DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_END_ELLIPSIS or DT_NOPREFIX);Inc(X,W);
   end;C.Pen.Color:=$F5F0ED;C.Line(0,R.Bottom-1,FList.Width,R.Bottom-1);
 end;
@@ -285,9 +285,9 @@ begin
     end;
     if (FList.Selected=nil)and(FList.Items.Count>0) then FList.Items[0].Selected:=True;
   if FTabs.TabIndex=0 then
-  begin FEmpty.Caption:='暂无截屏文件'; FPlay.Caption:='打开图片'; FSubtitle.Caption:=Format('%d 张截图  ·  %s',[FList.Items.Count,Config.ScreenshotDir]); end
-  else begin FEmpty.Caption:='暂无录像文件'; FPlay.Caption:='播放录像'; FSubtitle.Caption:=Format('%d 个录像  ·  %s',[FList.Items.Count,Folder]); end;
-  FCountCaption:=IntToStr(FList.Items.Count)+' 个文件';if Assigned(FOnCountChanged)then FOnCountChanged(Self);
+  begin FEmpty.Caption:=Tr('暂无截屏文件'); FPlay.Caption:=Tr('打开图片'); FSubtitle.Caption:=Format(Tr('%d 张截图  ·  %s'),[FList.Items.Count,Config.ScreenshotDir]); end
+  else begin FEmpty.Caption:=Tr('暂无录像文件'); FPlay.Caption:=Tr('播放录像'); FSubtitle.Caption:=Format(Tr('%d 个录像  ·  %s'),[FList.Items.Count,Folder]); end;
+  FCountCaption:=IntToStr(FList.Items.Count)+Tr(' 个文件');if Assigned(FOnCountChanged)then FOnCountChanged(Self);
   FEmpty.Visible:=FList.Items.Count=0; FPlay.Enabled:=SelectedFile<>''; FShowFile.Enabled:=FPlay.Enabled;
   finally FList.OnSelectItem:=@SelectionChanged;FList.Items.EndUpdate;LayoutColumns(nil);end;
   if FMeta=nil then begin
@@ -392,8 +392,8 @@ function TRecordingListForm.ConfirmDelete(const Path:string):Boolean;
 begin
  // LCL's open-array parser accepts vtAnsiString captions, not the
  // vtUnicodeString emitted for untyped UTF-8 literals by current FPC.
- Result:=QuestionDlg('删除文件','确认删除“'+ExtractFileName(Path)+'”？'+LineEnding+'文件将移入回收站。',mtConfirmation,
-   [mrYes,AnsiString('删除'),mrCancel,AnsiString('取消'),AnsiString('IsCancel'),AnsiString('IsDefault')],0)=mrYes;
+ Result:=QuestionDlg(Tr('删除文件'),Tr('确认删除“')+ExtractFileName(Path)+'”？'+LineEnding+Tr('文件将移入回收站。'),mtConfirmation,
+   [mrYes,AnsiString(Tr('删除')),mrCancel,AnsiString(Tr('取消')),AnsiString('IsCancel'),AnsiString('IsDefault')],0)=mrYes;
 end;
 function TRecordingListForm.RecycleFile(const Path:string;out Error:string):Boolean;
 begin Result:=RecycleMediaFile(Handle,Path,Error);end;
@@ -418,7 +418,7 @@ begin
   // The row cannot retain a pointer to an entry that Remove will release.
   Entry:=TRecordingEntry(Item.Data);Item.Data:=nil;
   try FLibrary.Remove(Path);
-  except on E:Exception do begin Item.Data:=Entry;ShowActionError('文件已移入回收站，但列表记录更新失败：'+E.Message);Exit;end;end;
+  except on E:Exception do begin Item.Data:=Entry;ShowActionError(Tr('文件已移入回收站，但列表记录更新失败：')+E.Message);Exit;end;end;
   Reload(FFolder,FExcluded,Neighbor);
  except on E:Exception do ShowActionError(E.Message);end;
  finally FDeleting:=False;end;

@@ -4,7 +4,7 @@ unit WinMediaFoundation;
 
 interface
 
-uses Windows, SysUtils, ActiveX;
+uses AppLanguage, Windows, SysUtils, ActiveX;
 
 type
   IMFAttributes = interface;
@@ -170,7 +170,7 @@ var
   CreateReader:function(URL:PWideChar; Attributes:IMFAttributes;out Reader:IMFSourceReader):HRESULT;stdcall;
 
 procedure MFCheck(HR:HRESULT;const Operation:string);
-begin if HR<0 then raise Exception.CreateFmt('%s失败（0x%s）',[Operation,IntToHex(DWORD(HR),8)]);end;
+begin if HR<0 then raise Exception.CreateFmt(Tr('%s失败（0x%s）'),[Operation,IntToHex(DWORD(HR),8)]);end;
 
 function MediaFoundationAvailable:Boolean;
 begin
@@ -190,9 +190,9 @@ end;
 procedure MFThreadStartup;
 var HR:HRESULT;
 begin
-  if not MediaFoundationAvailable then raise Exception.Create('系统未安装 Media Foundation；Windows N 版请先在可选功能中安装 Media Feature Pack。');
-  MFCheck(CoInitializeEx(nil,COINIT_MULTITHREADED),'初始化录屏 COM');
-  HR:=Startup($00020070,0);if HR<0 then begin CoUninitialize;MFCheck(HR,'初始化 Windows 媒体平台');end;
+  if not MediaFoundationAvailable then raise Exception.Create(Tr('系统未安装 Media Foundation；Windows N 版请先在可选功能中安装 Media Feature Pack。'));
+  MFCheck(CoInitializeEx(nil,COINIT_MULTITHREADED),Tr('初始化录屏 COM'));
+  HR:=Startup($00020070,0);if HR<0 then begin CoUninitialize;MFCheck(HR,Tr('初始化 Windows 媒体平台'));end;
 end;
 procedure MFThreadShutdown;
 begin if Assigned(Shutdown)then Shutdown();CoUninitialize;end;
@@ -203,44 +203,44 @@ constructor TMFVideoWriter.Create(const Path:string;Width,Height,FPS,Bitrate:Int
 var OutputType,InputType:IMFMediaType;A:IMFAttributes;
   procedure VideoType(T:IMFMediaType;const Subtype:TGUID);
   begin
-    MFCheck(T.SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Video),'设置视频类型');
-    MFCheck(T.SetGUID(MF_MT_SUBTYPE,Subtype),'设置视频格式');
-    MFCheck(T.SetUINT32(MF_MT_INTERLACE_MODE,2),'设置逐行扫描');
-    MFCheck(T.SetUINT64(MF_MT_FRAME_SIZE,MFPack(Width,Height)),'设置视频尺寸');
-    MFCheck(T.SetUINT64(MF_MT_FRAME_RATE,MFPack(FPS,1)),'设置视频帧率');
-    MFCheck(T.SetUINT64(MF_MT_PIXEL_ASPECT_RATIO,MFPack(1,1)),'设置像素比例');
+    MFCheck(T.SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Video),Tr('设置视频类型'));
+    MFCheck(T.SetGUID(MF_MT_SUBTYPE,Subtype),Tr('设置视频格式'));
+    MFCheck(T.SetUINT32(MF_MT_INTERLACE_MODE,2),Tr('设置逐行扫描'));
+    MFCheck(T.SetUINT64(MF_MT_FRAME_SIZE,MFPack(Width,Height)),Tr('设置视频尺寸'));
+    MFCheck(T.SetUINT64(MF_MT_FRAME_RATE,MFPack(FPS,1)),Tr('设置视频帧率'));
+    MFCheck(T.SetUINT64(MF_MT_PIXEL_ASPECT_RATIO,MFPack(1,1)),Tr('设置像素比例'));
   end;
 begin
   inherited Create;FWidth:=Width;FHeight:=Height;
-  MFCheck(MFCreateAttributes(A,1),'创建编码参数');
+  MFCheck(MFCreateAttributes(A,1),Tr('创建编码参数'));
   // The inbox software H.264 encoder is available independently of GPU vendor
   // drivers. Keep the portable tool deterministic across normal Win11 machines.
-  MFCheck(A.SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,0),'设置系统 H.264 编码');
-  MFCheck(CreateWriter(PWideChar(UTF8Decode(Path)),nil,A,FWriter),'创建 MP4 文件');
-  MFCheck(MFCreateMediaType(OutputType),'创建 H.264 类型');VideoType(OutputType,MFVideoFormat_H264);
-  MFCheck(OutputType.SetUINT32(MF_MT_AVG_BITRATE,Bitrate),'设置视频码率');
-  MFCheck(FWriter.AddStream(OutputType,FStream),'添加 H.264 视频轨');
-  MFCheck(MFCreateMediaType(InputType),'创建 RGB 类型');VideoType(InputType,MFVideoFormat_RGB32);
+  MFCheck(A.SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,0),Tr('设置系统 H.264 编码'));
+  MFCheck(CreateWriter(PWideChar(UTF8Decode(Path)),nil,A,FWriter),Tr('创建 MP4 文件'));
+  MFCheck(MFCreateMediaType(OutputType),Tr('创建 H.264 类型'));VideoType(OutputType,MFVideoFormat_H264);
+  MFCheck(OutputType.SetUINT32(MF_MT_AVG_BITRATE,Bitrate),Tr('设置视频码率'));
+  MFCheck(FWriter.AddStream(OutputType,FStream),Tr('添加 H.264 视频轨'));
+  MFCheck(MFCreateMediaType(InputType),Tr('创建 RGB 类型'));VideoType(InputType,MFVideoFormat_RGB32);
   // RGB32 is bottom-up by default; our GDI DIB is explicitly top-down.
-  MFCheck(InputType.SetUINT32(MF_MT_DEFAULT_STRIDE,DWORD(Width*4)),'设置 RGB 行距');
-  MFCheck(FWriter.SetInputMediaType(FStream,InputType,nil),'设置系统颜色转换');
-  MFCheck(FWriter.BeginWriting,'开始 MP4 录制');
+  MFCheck(InputType.SetUINT32(MF_MT_DEFAULT_STRIDE,DWORD(Width*4)),Tr('设置 RGB 行距'));
+  MFCheck(FWriter.SetInputMediaType(FStream,InputType,nil),Tr('设置系统颜色转换'));
+  MFCheck(FWriter.BeginWriting,Tr('开始 MP4 录制'));
 end;
 destructor TMFVideoWriter.Destroy;
 begin FWriter:=nil;inherited;end;
 procedure TMFVideoWriter.WriteRGB32(Data:Pointer;Bytes:DWORD;Timestamp,Duration:Int64);
 var Buffer:IMFMediaBuffer;Sample:IMFSample;P:Pointer;
 begin
-  if FFinished then raise Exception.Create('录像文件已结束');
-  if Bytes<>DWORD(FWidth*FHeight*4)then raise Exception.Create('录像帧尺寸错误');
-  MFCheck(MFCreateMemoryBuffer(Bytes,Buffer),'分配视频帧');MFCheck(Buffer.Lock(P,nil,nil),'写入视频帧');
+  if FFinished then raise Exception.Create(Tr('录像文件已结束'));
+  if Bytes<>DWORD(FWidth*FHeight*4)then raise Exception.Create(Tr('录像帧尺寸错误'));
+  MFCheck(MFCreateMemoryBuffer(Bytes,Buffer),Tr('分配视频帧'));MFCheck(Buffer.Lock(P,nil,nil),Tr('写入视频帧'));
   try Move(Data^,P^,Bytes);finally Buffer.Unlock;end;
-  MFCheck(Buffer.SetCurrentLength(Bytes),'设置帧长度');MFCheck(MFCreateSample(Sample),'创建视频帧');
-  MFCheck(Sample.AddBuffer(Buffer),'添加视频帧');MFCheck(Sample.SetSampleTime(Timestamp),'设置视频时间戳');MFCheck(Sample.SetSampleDuration(Duration),'设置帧时长');
-  MFCheck(FWriter.WriteSample(FStream,Sample),'编码视频帧');
+  MFCheck(Buffer.SetCurrentLength(Bytes),Tr('设置帧长度'));MFCheck(MFCreateSample(Sample),Tr('创建视频帧'));
+  MFCheck(Sample.AddBuffer(Buffer),Tr('添加视频帧'));MFCheck(Sample.SetSampleTime(Timestamp),Tr('设置视频时间戳'));MFCheck(Sample.SetSampleDuration(Duration),Tr('设置帧时长'));
+  MFCheck(FWriter.WriteSample(FStream,Sample),Tr('编码视频帧'));
 end;
 procedure TMFVideoWriter.Finish;
-begin if not FFinished then begin MFCheck(FWriter.FinalizeFile,'保存 MP4 录像');FFinished:=True;end;FWriter:=nil;end;
+begin if not FFinished then begin MFCheck(FWriter.FinalizeFile,Tr('保存 MP4 录像'));FFinished:=True;end;FWriter:=nil;end;
 function MFReadVideoMetadata(const Path:string;out DurationMS:QWord;out Width,Height:Integer):Boolean;
 var Reader:IMFSourceReader;T:IMFMediaType;Size:QWord;V:TPropVariant;
 begin

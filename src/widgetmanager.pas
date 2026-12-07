@@ -4,7 +4,7 @@ Unit WidgetManager;
 
 Interface
 
-Uses Classes,SysUtils,Math,Types,Windows,Forms,Graphics,ExtCtrls,Contnrs,Menus,MultiMon,WidgetModel,WidgetRenderer,
+Uses AppLanguage, Classes,SysUtils,Math,Types,Windows,Forms,Graphics,ExtCtrls,Contnrs,Menus,MultiMon,WidgetModel,WidgetRenderer,
 DesktopHost,CompositionRenderer,AlphaWidgetRaster;
 
 Type
@@ -189,7 +189,7 @@ Type
     Begin
       if FManager.FHostOverride<>0 then FHost:=FManager.FHostOverride else FHost:=FindWidgetHost(not Model.ClickThrough or FAdjusting);
       If Not EmbedWindow(FWindow,FHost,Model.X,Model.Y,FWidth,FHeight,Model.Opacity,not Model.ClickThrough or FAdjusting)Then
-        raise Exception.Create('桌面层暂不可用，请等待 Explorer 恢复');
+        raise Exception.Create(Tr('桌面层暂不可用，请等待 Explorer 恢复'));
       E := GetWindowLongPtr(FWindow,GWL_EXSTYLE);
       If Model.ClickThrough And Not FAdjusting Then E := E Or WS_EX_TRANSPARENT
       Else E := E And Not WS_EX_TRANSPARENT;
@@ -283,9 +283,9 @@ Type
           MI.OnClick := @MenuClick;
           FMenu.Items.Add(MI);
         End;
-      DisplaysMenu:=TMenuItem.Create(FMenu);DisplaysMenu.Caption:='移动到显示器';FMenu.Items.Add(DisplaysMenu);
+      DisplaysMenu:=TMenuItem.Create(FMenu);DisplaysMenu.Caption:=Tr('移动到显示器');FMenu.Items.Add(DisplaysMenu);
       for I:=0 to Screen.MonitorCount-1 do begin
-        MI:=TMenuItem.Create(FMenu);MI.Caption:='屏 '+IntToStr(I+1);if Screen.Monitors[I].Primary then MI.Caption:=MI.Caption+' · 主屏';
+        MI:=TMenuItem.Create(FMenu);MI.Caption:=Tr('屏 ')+IntToStr(I+1);if Screen.Monitors[I].Primary then MI.Caption:=MI.Caption+Tr(' · 主屏');
         MI.Tag:=1000+I;MI.RadioItem:=True;MI.OnClick:=@MenuClick;DisplaysMenu.Add(MI);
       end;
       FTimer := TTimer.Create(Nil);

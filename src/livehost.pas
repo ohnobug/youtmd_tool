@@ -1,7 +1,7 @@
 unit LiveHost;
 {$mode objfpc}{$H+}{$codepage utf8}{$packrecords c}
 interface
-uses Windows;
+uses AppLanguage, Windows;
 function Live_Start(Config:PWideChar):LongInt; stdcall;
 procedure Live_Stop; stdcall;
 function Live_Poll:LongInt; stdcall;
@@ -308,7 +308,7 @@ function TLiveHost.Poll:Integer;
 var I:Integer;Body:string;Data,D:TJSONData;O,S:TJSONObject;A:TJSONArray;
 begin
   Result:=FState;if FState<=0 then Exit;Drain;
-  if(FPublisher<>nil)and(FPublisher.ErrorText<>'')then begin Fail('Windows 原生直播编码失败：'+FPublisher.ErrorText);Exit(FState);end;
+  if(FPublisher<>nil)and(FPublisher.ErrorText<>'')then begin Fail(Tr('Windows 原生直播编码失败：')+FPublisher.ErrorText);Exit(FState);end;
   for I:=0 to 2 do if Assigned(FProcesses[I])and not FProcesses[I].Running then begin Fail('Live component exited ('+IntToStr(I)+'): '+LogText(I));Exit(FState);end;
   if GetTickCount64<FNextProbe then Exit;FNextProbe:=GetTickCount64+500;
   if FState=1 then begin

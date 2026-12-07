@@ -1,7 +1,7 @@
 unit StartupManager;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Windows,ConfigStore;
+uses AppLanguage, Classes,SysUtils,Windows,ConfigStore;
 const
   StartupRunKey='Software\Microsoft\Windows\CurrentVersion\Run';
   // Keep this internal value stable across product renames so an existing
@@ -61,10 +61,10 @@ begin
 end;
 function StartupCommand(const ExecutablePath:string):string;
 begin
- if(ExecutablePath='')or(Pos('"',ExecutablePath)>0)or(Pos(#0,ExecutablePath)>0)or(Pos(#10,ExecutablePath)>0)or(Pos(#13,ExecutablePath)>0)then raise EConvertError.Create('启动程序路径无效');
+ if(ExecutablePath='')or(Pos('"',ExecutablePath)>0)or(Pos(#0,ExecutablePath)>0)or(Pos(#10,ExecutablePath)>0)or(Pos(#13,ExecutablePath)>0)then raise EConvertError.Create(Tr('启动程序路径无效'));
  Result:=Encoded('"'+UTF8Decode(ExecutablePath)+'" -startup');
  // Windows Run values support a command line of at most 260 characters.
- if Length(UTF8Decode(Result))>260 then raise EConvertError.Create('程序路径过长，无法设置开机启动');
+ if Length(UTF8Decode(Result))>260 then raise EConvertError.Create(Tr('程序路径过长，无法设置开机启动'));
 end;
 constructor TStartupRegistration.Create(const KeyPath:string;const ValueName:string);
 begin inherited Create;FKeyPath:=UTF8Decode(KeyPath);FValueName:=UTF8Decode(ValueName);end;
@@ -94,7 +94,7 @@ begin
   for Attempt:=1 to 4 do begin
    Bytes:=0;Kind:=0;Code:=RegQueryValueExW(Key,PWideChar(FValueName),nil,@Kind,nil,@Bytes);
    if Code=ERROR_FILE_NOT_FOUND then Exit;if Code<>ERROR_SUCCESS then RaiseLastOSError(Code);
-   if Bytes>MaxStartupValueBytes then raise EConvertError.Create('自启动注册数据过大，未作任何修改');
+   if Bytes>MaxStartupValueBytes then raise EConvertError.Create(Tr('自启动注册数据过大，未作任何修改'));
    SetLength(Result.Bytes,Bytes);Buffer:=nil;if Bytes>0 then Buffer:=@Result.Bytes[0];Actual:=Bytes;
    Code:=RegQueryValueExW(Key,PWideChar(FValueName),nil,@Kind,Buffer,@Actual);
    if Code=ERROR_FILE_NOT_FOUND then begin SetLength(Result.Bytes,0);Exit;end;
@@ -102,7 +102,7 @@ begin
    if Code<>ERROR_SUCCESS then RaiseLastOSError(Code);
    SetLength(Result.Bytes,Actual);Result.Exists:=True;Result.Kind:=Kind;Exit;
   end;
-  raise EConvertError.Create('自启动注册数据正在变化，请稍后重试');
+  raise EConvertError.Create(Tr('自启动注册数据正在变化，请稍后重试'));
  finally RegCloseKey(Key);end;
 end;
 function TStartupRegistration.ReadCommand:string;
@@ -117,7 +117,7 @@ end;
 procedure TStartupRegistration.WriteSnapshot(const Value:TStartupValueSnapshot);
 var Key:HKEY;Code:LongInt;Disposition:DWORD;Buffer:Pointer;
 begin
- if Length(Value.Bytes)>MaxStartupValueBytes then raise EConvertError.Create('自启动注册数据过大，未作任何修改');
+ if Length(Value.Bytes)>MaxStartupValueBytes then raise EConvertError.Create(Tr('自启动注册数据过大，未作任何修改'));
  if not Value.Exists then begin
   Code:=RegOpenKeyExW(HKEY_CURRENT_USER,PWideChar(FKeyPath),0,KEY_SET_VALUE,Key);
   if(Code=ERROR_FILE_NOT_FOUND)or(Code=ERROR_PATH_NOT_FOUND)then Exit;
@@ -150,7 +150,7 @@ begin
 end;
 function ApplicationAutoStartNeedsUpdate(Registration:TStartupRegistration;const ExecutablePath:string):Boolean;
 begin
- if Registration=nil then raise EConvertError.Create('缺少自启动注册对象');
+ if Registration=nil then raise EConvertError.Create(Tr('缺少自启动注册对象'));
  Result:=not SameSnapshot(Registration.ReadSnapshot,CommandSnapshot(StartupCommand(ExecutablePath)));
 end;
 function ApplicationAutoStartNeedsUpdate:Boolean;
@@ -161,7 +161,7 @@ procedure SaveApplicationAutoStart(Value:Boolean;Registration:TStartupRegistrati
 var Previous,Target:TStartupValueSnapshot;PreviousPreference,RegistryAttempt,PreferenceAttempt:Boolean;
     Failure,Recovery:string;
 begin
- if(Registration=nil)or(Writer=nil)then raise EConvertError.Create('缺少自启动保存对象');
+ if(Registration=nil)or(Writer=nil)then raise EConvertError.Create(Tr('缺少自启动保存对象'));
  if Value then Target:=CommandSnapshot(StartupCommand(ExecutablePath))else Target:=CommandSnapshot('');
  Previous:=Registration.ReadSnapshot;PreviousPreference:=Writer.ReadValue;
  RegistryAttempt:=False;PreferenceAttempt:=False;
@@ -172,10 +172,10 @@ begin
   Failure:=E.Message;Recovery:='';
   if RegistryAttempt then try
     if not SameSnapshot(Registration.ReadSnapshot,Previous)then Registration.WriteSnapshot(Previous);
-   except on RestoreError:Exception do Recovery:='注册表恢复失败：'+RestoreError.Message;end;
+   except on RestoreError:Exception do Recovery:=Tr('注册表恢复失败：')+RestoreError.Message;end;
   if PreferenceAttempt then try
     if Writer.ReadValue<>PreviousPreference then Writer.WriteValue(PreviousPreference);
-   except on RestoreError:Exception do begin if Recovery<>''then Recovery:=Recovery+'；';Recovery:=Recovery+'配置恢复失败：'+RestoreError.Message;end;end;
+   except on RestoreError:Exception do begin if Recovery<>''then Recovery:=Recovery+'；';Recovery:=Recovery+Tr('配置恢复失败：')+RestoreError.Message;end;end;
   if Recovery<>''then raise EStartupTransactionError.Create(Failure+'；'+Recovery);
   raise;
  end;end;

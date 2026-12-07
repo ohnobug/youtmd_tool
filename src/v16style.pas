@@ -1,7 +1,7 @@
 unit V16Style;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Types,Math,Windows,Graphics,Controls,StdCtrls,ExtCtrls,LMessages,LCLType,Forms,Spin,CommCtrl,ComCtrls;
+uses AppLanguage, Classes,SysUtils,Types,Math,Windows,Graphics,Controls,StdCtrls,ExtCtrls,LMessages,LCLType,Forms,Spin,CommCtrl,ComCtrls;
 const
   V16Background=TColor($FBF8F6);V16Sidebar=TColor($F8F3F0);
   V16Border=TColor($EFE8E3);V16InputBorder=TColor($E9E1DB);
@@ -137,10 +137,12 @@ begin
   else Result:=DefWindowProcW(Wnd,Msg,WP,LP);
 end;
 procedure V16TextOut(C:TCanvas;const S:string;var R:TRect;Flags:Cardinal);
-var State:Integer;DC:HDC;
+var State:Integer;DC:HDC;Text:string;
 begin
+  Text:=S;Flags:=Flags or DT_NOPREFIX;
+  if RightToLeftLanguage and IsRTLText(Text)then begin Flags:=Flags or DT_RTLREADING;if(Flags and(DT_CENTER or DT_RIGHT))=0 then Flags:=Flags or DT_RIGHT;end;
   DC:=C.Handle;State:=SaveDC(DC);
-  try SelectObject(DC,C.Font.Handle);SetTextColor(DC,ColorToRGB(C.Font.Color));SetBkMode(DC,TRANSPARENT);DrawTextW(DC,PWideChar(UTF8Decode(S)),-1,R,Flags);
+  try SelectObject(DC,C.Font.Handle);SetTextColor(DC,ColorToRGB(C.Font.Color));SetBkMode(DC,TRANSPARENT);DrawTextW(DC,PWideChar(UTF8Decode(Text)),-1,R,Flags);
   finally RestoreDC(DC,State);end;
 end;
 function StyledProc(Wnd:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
@@ -268,7 +270,7 @@ var C,D:TCanvas;B:TBitmap;R,Box:TRect;Size,X,Y:Integer;Back,Edge,Fill,Tick:TColo
 begin
  C:=TCanvas.Create;B:=TBitmap.Create;
  try
-  C.Handle:=DC;Back:=ParentInk(Self);C.Brush.Color:=Back;C.FillRect(ClientRect);Size:=ScaleFor(Self,13);X:=0;if Caption=''then X:=(Width-Size)div 2;Y:=(Height-Size)div 2;Box:=Types.Rect(X,Y,X+Size,Y+Size);
+  C.Handle:=DC;Back:=ParentInk(Self);C.Brush.Color:=Back;C.FillRect(ClientRect);Size:=ScaleFor(Self,13);X:=0;if Caption=''then X:=(Width-Size)div 2 else if RightToLeftLanguage then X:=Width-Size;Y:=(Height-Size)div 2;Box:=Types.Rect(X,Y,X+Size,Y+Size);
   if FSwitchStyle then begin
     Box:=Types.Rect((Width-ScaleFor(Self,34))div 2,(Height-ScaleFor(Self,20))div 2,(Width+ScaleFor(Self,34))div 2,(Height+ScaleFor(Self,20))div 2);
     Fill:=$D6CDC4;if Checked then Fill:=V16Blue;if not Enabled then Fill:=$E5DED8;
@@ -284,7 +286,7 @@ begin
   B.SetSize(52,52);D:=B.Canvas;D.Brush.Color:=Back;D.FillRect(0,0,52,52);D.Pen.Width:=4;D.Pen.Color:=Edge;D.Brush.Color:=Fill;D.RoundRect(2,2,50,50,8,8);
   if State=cbGrayed then begin D.Pen.Color:=Tick;D.Pen.Width:=7;D.Line(13,26,39,26);end else if Checked then begin D.Pen.Color:=Tick;D.Pen.Width:=7;D.Polyline([Types.Point(12,26),Types.Point(22,35),Types.Point(40,16)]);end;
   SetStretchBltMode(DC,HALFTONE);C.StretchDraw(Box,B);C.Font.Assign(Font);C.Font.Height:=Font.Height;C.Font.Color:=V16Text;if not Enabled then C.Font.Color:=$A59A8D;
-  if Caption<>''then begin R:=ClientRect;R.Left:=X+Size+ScaleFor(Self,6);V16TextOut(C,Caption,R,DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);end;
+  if Caption<>''then begin R:=ClientRect;if RightToLeftLanguage then R.Right:=X-ScaleFor(Self,6)else R.Left:=X+Size+ScaleFor(Self,6);V16TextOut(C,Caption,R,DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);end;
   if Focused and((SendMessageW(Handle,WM_QUERYUISTATE,0,0)and UISF_HIDEFOCUS)=0)then begin C.Brush.Style:=bsClear;C.Pen.Color:=V16Blue;C.Pen.Width:=1;C.RoundRect(Box.Left-2,Box.Top-2,Box.Right+2,Box.Bottom+2,6,6);end;
  finally C.Handle:=0;C.Free;B.Free;end;
 end;
@@ -337,7 +339,9 @@ begin
         C.MoveTo(GX-Half,GY+Half);C.LineTo(GX+Half+1,GY-Half-1);
       end;
     end else begin
-      C.Font.Assign(Font);C.Font.Height:=Font.Height;C.Font.Color:=Ink;Flags:=DT_CENTER;if FTextAlign=taLeftJustify then begin Flags:=DT_LEFT;Inc(R.Left,ScaleFor(Self,8));end else if FTextAlign=taRightJustify then begin Flags:=DT_RIGHT;Dec(R.Right,ScaleFor(Self,8));end;V16TextOut(C,Caption,R,Flags or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);
+      C.Font.Assign(Font);C.Font.Height:=Font.Height;C.Font.Color:=Ink;Flags:=DT_CENTER;if FTextAlign=taLeftJustify then begin Flags:=DT_LEFT;Inc(R.Left,ScaleFor(Self,8));end else if FTextAlign=taRightJustify then begin Flags:=DT_RIGHT;Dec(R.Right,ScaleFor(Self,8));end;
+      if CurrentLanguage<>alSimplifiedChinese then while(C.TextWidth(Caption)>R.Right-R.Left-ScaleFor(Self,8))and(C.Font.Height< -ScaleFor(Self,9))do C.Font.Height:=C.Font.Height+1;
+      V16TextOut(C,Caption,R,Flags or DT_VCENTER or DT_SINGLELINE or DT_END_ELLIPSIS or DT_NOPREFIX);
     end;
     if FSwatch then begin C.Brush.Color:=Color;C.Pen.Color:=$C2B7AA;C.Rectangle(4,4,Width-4,Height-4);end;
   finally C.Handle:=0;C.Free;end;
@@ -381,7 +385,7 @@ begin inherited;FControlDPI:=96;AutoSize:=False;Style:=csDropDownList;Color:=clW
 procedure TV16Combo.DrawClosed(DC:HDC);
 var C:TCanvas;R:TRect;X,Y,S:Integer;
 begin
-  C:=TCanvas.Create;try C.Handle:=DC;R:=ClientRect;C.Brush.Color:=ParentInk(Self);C.FillRect(R);C.Pen.Color:=V16InputBorder;if Focused then C.Pen.Color:=V16Blue;C.Brush.Color:=clWhite;S:=ScaleFor(Self,5);C.RoundRect(0,0,Width-1,Height-1,S*2,S*2);C.Font.Assign(Font);C.Font.Height:=Font.Height;C.Font.Color:=$544134;R.Left:=ScaleFor(Self,7);R.Right:=Width-ScaleFor(Self,22);V16TextOut(C,Text,R,DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_END_ELLIPSIS or DT_NOPREFIX);X:=Width-ScaleFor(Self,12);Y:=Height div 2;C.Pen.Color:=$977D64;C.Line(X-3,Y-2,X,Y+1);C.Line(X,Y+1,X+3,Y-2);
+  C:=TCanvas.Create;try C.Handle:=DC;R:=ClientRect;C.Brush.Color:=ParentInk(Self);C.FillRect(R);C.Pen.Color:=V16InputBorder;if Focused then C.Pen.Color:=V16Blue;C.Brush.Color:=clWhite;S:=ScaleFor(Self,5);C.RoundRect(0,0,Width-1,Height-1,S*2,S*2);C.Font.Assign(Font);C.Font.Height:=Font.Height;C.Font.Color:=$544134;R.Left:=ScaleFor(Self,7);R.Right:=Width-ScaleFor(Self,22);X:=Width-ScaleFor(Self,12);if RightToLeftLanguage then begin R.Left:=ScaleFor(Self,22);R.Right:=Width-ScaleFor(Self,7);X:=ScaleFor(Self,12);end;V16TextOut(C,Text,R,DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_END_ELLIPSIS or DT_NOPREFIX);Y:=Height div 2;C.Pen.Color:=$977D64;C.Line(X-3,Y-2,X,Y+1);C.Line(X,Y+1,X+3,Y-2);
   finally C.Handle:=0;C.Free;end;
 end;
 procedure TV16Combo.WndProc(var M:TLMessage);
@@ -403,7 +407,7 @@ procedure TV16Card.FieldEnter(Sender:TObject);begin FSelected:=True;Invalidate;e
 procedure TV16Card.FieldExit(Sender:TObject);begin FSelected:=False;Invalidate;end;
 function V16Card(Owner:TComponent;Parent:TWinControl;const Bounds:TRect;const Title:string):TV16Card;
 var L:TLabel;
-begin Result:=TV16Card.Create(Owner);Result.Parent:=Parent;Result.SetBounds(Bounds.Left,Bounds.Top,Bounds.Right-Bounds.Left,Bounds.Bottom-Bounds.Top);if Title<>''then begin L:=TLabel.Create(Owner);L.Parent:=Result;L.Caption:=Title;L.SetBounds(13,11,Bounds.Right-Bounds.Left-24,20);L.Font.Style:=[fsBold];L.Font.Color:=V16Text;end;end;
+begin Result:=TV16Card.Create(Owner);Result.Parent:=Parent;Result.SetBounds(Bounds.Left,Bounds.Top,Bounds.Right-Bounds.Left,Bounds.Bottom-Bounds.Top);if Title<>''then begin L:=TLabel.Create(Owner);L.Parent:=Result;L.Caption:=Tr(Title);L.SetBounds(13,11,Bounds.Right-Bounds.Left-24,20);L.Font.Style:=[fsBold];L.Font.Color:=V16Text;end;end;
 procedure V16Rule(Owner:TComponent;Parent:TWinControl;Y,Width:Integer);
 var Line:TShape;
 begin Line:=TShape.Create(Owner);Line.Parent:=Parent;Line.SetBounds(12,Y,Width-24,1);Line.Brush.Color:=$F5F2F0;Line.Pen.Style:=psClear;end;
@@ -431,8 +435,8 @@ begin
 end;
 function TV16NumberEdit.GetValue:Integer;
 begin
-  if not TryStrToInt(Trim(Text),Result)then raise EConvertError.Create('请输入整数');
-  if(Result<FMinimum)or(Result>FMaximum)then raise EConvertError.CreateFmt('数值范围为 %d 到 %d',[FMinimum,FMaximum]);
+  if not TryStrToInt(Trim(Text),Result)then raise EConvertError.Create(Tr('请输入整数'));
+  if(Result<FMinimum)or(Result>FMaximum)then raise EConvertError.CreateFmt(Tr('数值范围为 %d 到 %d'),[FMinimum,FMaximum]);
 end;
 function V16Number(Owner:TComponent;Parent:TWinControl;Value,MinValue,MaxValue,X,Y,W:Integer):TV16NumberEdit;
 var Frame:TV16Card;
@@ -456,7 +460,7 @@ procedure TV16Segments.Paint;
 var I,X,W,Pad:Integer;R:TRect;
 begin
   Canvas.Font.Assign(Font);Canvas.Font.Height:=Font.Height;Canvas.Brush.Color:=V16Background;Canvas.FillRect(ClientRect);X:=0;SetLength(FRects,FItems.Count);Pad:=ScaleFor(Self,8);
-  for I:=0 to FItems.Count-1 do begin W:=Canvas.TextWidth(FItems[I])+Pad*2+2;if FFilled and(FItems.Count=4)then case I of 0,1:W:=ScaleFor(Self,46);2:W:=ScaleFor(Self,72);3:W:=ScaleFor(Self,85);end else if(FItems.Count=7)then case I of 0:W:=ScaleFor(Self,51);1:W:=ScaleFor(Self,40);2,3,5,6:W:=ScaleFor(Self,62);4:W:=ScaleFor(Self,73);end;R:=Types.Rect(X,0,X+W,Height-1);FRects[I]:=R;Canvas.Pen.Color:=V16InputBorder;Canvas.Brush.Color:=clWhite;Canvas.Font.Color:=$756153;
+  for I:=0 to FItems.Count-1 do begin W:=Canvas.TextWidth(FItems[I])+Pad*2+2;if CurrentLanguage in[alSimplifiedChinese,alTraditionalChinese]then begin if FFilled and(FItems.Count=4)then case I of 0,1:W:=ScaleFor(Self,46);2:W:=ScaleFor(Self,72);3:W:=ScaleFor(Self,85);end else if(FItems.Count=7)then case I of 0:W:=ScaleFor(Self,51);1:W:=ScaleFor(Self,40);2,3,5,6:W:=ScaleFor(Self,62);4:W:=ScaleFor(Self,73);end;end;R:=Types.Rect(X,0,X+W,Height-1);if RightToLeftLanguage then R:=Types.Rect(Width-X-W,0,Width-X,Height-1);FRects[I]:=R;Canvas.Pen.Color:=V16InputBorder;Canvas.Brush.Color:=clWhite;Canvas.Font.Color:=$756153;
     if I=FIndex then begin Canvas.Pen.Color:=$F6C3A9;Canvas.Brush.Color:=$FFEDE4;Canvas.Font.Color:=V16SelectedInk;if FFilled then begin Canvas.Pen.Color:=V16Blue;Canvas.Brush.Color:=V16Blue;Canvas.Font.Color:=clWhite;end;end;
     Canvas.RoundRect(R.Left,R.Top,R.Right,R.Bottom,8,8);V16TextOut(Canvas,FItems[I],R,DT_CENTER or DT_VCENTER or DT_SINGLELINE);if FFilled then Inc(X,W+ScaleFor(Self,4))else Inc(X,W+ScaleFor(Self,5));
   end;

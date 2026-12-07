@@ -4,7 +4,7 @@ program OffWorkCountdown;
 {$R app.res}
 
 uses
-  Interfaces, Forms, Windows, SysUtils, MainForm;
+  Interfaces, Forms, Windows, SysUtils, MainForm,AppLanguage,I18nUI;
 
 var Instance, RequestEvent: THandle; PreviewMode: Boolean;
 begin
@@ -26,9 +26,12 @@ begin
     if Instance <> 0 then CloseHandle(Instance);
     Halt(0);
   end;
-  Application.Title := '妮挺萌哒';
   Application.Scaled := True;
   Application.Initialize;
+  InitializeApplicationLanguage;
+  Application.Title := ProductName;
+
+  InitializeDialogLanguage;
   Application.ShowMainForm := False;
   Application.MainFormOnTaskBar := True;
   Application.CreateForm(TCountdownForm, CountdownForm);

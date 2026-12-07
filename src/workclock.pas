@@ -4,7 +4,7 @@ unit WorkClock;
 
 interface
 
-uses SysUtils, DateUtils, Math;
+uses AppLanguage, SysUtils, DateUtils, Math;
 
 type
   TWorkState = (ssBefore, ssWorking, ssFinished, ssBreak, ssRest);
@@ -47,16 +47,16 @@ begin
   Span := (S.EndMinute - S.StartMinute + 1440) mod 1440;
   if (S.StartMinute < 0) or (S.StartMinute > 1439) or
      (S.EndMinute < 0) or (S.EndMinute > 1439) or (Span = 0) then
-    ErrorText := '开始、结束时间必须不同，且处于 00:00 至 23:59。'
+    ErrorText := Tr('开始、结束时间必须不同，且处于 00:00 至 23:59。')
   else if (S.MorningMinutes < 0) or (S.AfternoonMinutes < 0) or
     (S.MorningMinutes + S.AfternoonMinutes = 0) then
-    ErrorText := '上午和下午的工作时长合计必须大于 0。'
+    ErrorText := Tr('上午和下午的工作时长合计必须大于 0。')
   else if S.MorningMinutes + S.AfternoonMinutes > Span then
-    ErrorText := '上午和下午的工作时长合计，不能超过开始到结束的时间跨度。'
+    ErrorText := Tr('上午和下午的工作时长合计，不能超过开始到结束的时间跨度。')
   else if S.WorkDaysMask = 0 then
-    ErrorText := '请至少选择一个工作日。'
+    ErrorText := Tr('请至少选择一个工作日。')
   else if (S.DailyPayCents < 0) or (S.DailyPayCents > 100000000) then
-    ErrorText := '日薪范围为 0 至 1,000,000 元。';
+    ErrorText := Tr('日薪范围为 0 至 1,000,000 元。');
   Result := ErrorText = '';
 end;
 
@@ -124,7 +124,7 @@ var
 begin
   if (StartMinute < 0) or (StartMinute > 1439) or
      (EndMinute < 0) or (EndMinute > 1439) or (StartMinute = EndMinute) then
-    raise EArgumentException.Create('上下班时间必须不同，且处于 00:00 至 23:59。');
+    raise EArgumentException.Create(Tr('上下班时间必须不同，且处于 00:00 至 23:59。'));
   DayStart := Trunc(AtTime);
   Result.PaidMilliseconds := 0;
   Result.TotalPaidMilliseconds := 0;

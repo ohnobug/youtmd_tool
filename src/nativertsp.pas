@@ -1,7 +1,7 @@
 unit NativeRTSP;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Windows,WinSock;
+uses AppLanguage, Classes,SysUtils,Windows,WinSock;
 type
   TNALUnits=array of RawByteString;
   TNativeRTSP=class
@@ -37,7 +37,7 @@ begin
   while I<=Length(Data)do begin N:=Prefix(I);if N>0 then begin if Start>0 then Add(Start,I-1);Start:=I+N;Inc(I,N);end else Inc(I);end;
   if Start>0 then begin Add(Start,Length(Data));Exit;end;
   // Accept length-prefixed H.264 too, if an encoder exposes AVC samples.
-  I:=1;while I+3<=Length(Data)do begin L:=(Ord(Data[I])shl 24)or(Ord(Data[I+1])shl 16)or(Ord(Data[I+2])shl 8)or Ord(Data[I+3]);Inc(I,4);if(L<1)or(I+L-1>Length(Data))then raise Exception.Create('无效的 H.264 NAL 长度');N:=Length(Result);SetLength(Result,N+1);Result[N]:=Copy(Data,I,L);Inc(I,L);end;
+  I:=1;while I+3<=Length(Data)do begin L:=(Ord(Data[I])shl 24)or(Ord(Data[I+1])shl 16)or(Ord(Data[I+2])shl 8)or Ord(Data[I+3]);Inc(I,4);if(L<1)or(I+L-1>Length(Data))then raise Exception.Create(Tr('无效的 H.264 NAL 长度'));N:=Length(Result);SetLength(Result,N+1);Result[N]:=Copy(Data,I,L);Inc(I,L);end;
 end;
 function Digest(const S:string):string;begin Result:=MD5Print(MD5String(S));end;
 function QuotedParam(const S,Name:string):string;
@@ -52,9 +52,9 @@ begin if FSocket<>INVALID_SOCKET then begin shutdown(FSocket,2);closesocket(FSoc
 procedure TNativeRTSP.Interrupt;begin if FSocket<>INVALID_SOCKET then shutdown(FSocket,2);end;
 procedure TNativeRTSP.Send(const Data:RawByteString);
 var N,P:Integer;
-begin P:=1;while P<=Length(Data)do begin N:=WinSock.send(FSocket,Data[P],Length(Data)-P+1,0);if N<=0 then raise Exception.Create('本机直播发布连接已断开');Inc(P,N);end;end;
+begin P:=1;while P<=Length(Data)do begin N:=WinSock.send(FSocket,Data[P],Length(Data)-P+1,0);if N<=0 then raise Exception.Create(Tr('本机直播发布连接已断开'));Inc(P,N);end;end;
 function TNativeRTSP.ReceiveByte:AnsiChar;
-begin if recv(FSocket,Result,1,0)<>1 then raise Exception.Create('本机直播服务没有响应');end;
+begin if recv(FSocket,Result,1,0)<>1 then raise Exception.Create(Tr('本机直播服务没有响应'));end;
 function TNativeRTSP.Authorization(const Method,Target:string):string;
 var HA1,HA2,Response,NC,CNonce:string;
 begin
@@ -74,27 +74,27 @@ begin
     repeat
       C:=ReceiveByte;
       if(Header='')and(C='$')then begin ReceiveByte;N:=Ord(ReceiveByte)shl 8;Inc(N,Ord(ReceiveByte));for I:=1 to N do ReceiveByte;Continue;end;
-      Header:=Header+C;if Length(Header)>32768 then raise Exception.Create('直播服务响应过大');
+      Header:=Header+C;if Length(Header)>32768 then raise Exception.Create(Tr('直播服务响应过大'));
     until Copy(Header,Length(Header)-3,4)=#13#10#13#10;
     P:=Pos(' ',Header);Code:=StrToIntDef(Copy(Header,P+1,3),0);Lines:=TStringList.Create;
     try
       Lines.NameValueSeparator:=':';Lines.Text:=StringReplace(Header,#13,'',[rfReplaceAll]);
       Session:=Trim(Lines.Values['Session']);P:=Pos(';',Session);if P>0 then Session:=Copy(Session,1,P-1);if Session<>''then FSession:=Session;
-      N:=StrToIntDef(Trim(Lines.Values['Content-Length']),0);if(N<0)or(N>1024*1024)then raise Exception.Create('直播服务响应长度无效');for I:=1 to N do ReceiveByte;
+      N:=StrToIntDef(Trim(Lines.Values['Content-Length']),0);if(N<0)or(N>1024*1024)then raise Exception.Create(Tr('直播服务响应长度无效'));for I:=1 to N do ReceiveByte;
       if Code=401 then begin Challenge:=Trim(Lines.Values['WWW-Authenticate']);if Pos('Digest',Challenge)=1 then begin FRealm:=QuotedParam(Challenge,'realm');FNonce:=QuotedParam(Challenge,'nonce');FQop:=QuotedParam(Challenge,'qop');Continue;end;end;
     finally Lines.Free;end;
-    if Code<>200 then raise Exception.CreateFmt('本机直播服务拒绝 %s（%d）',[Method,Code]);Exit(Header);
+    if Code<>200 then raise Exception.CreateFmt(Tr('本机直播服务拒绝 %s（%d）'),[Method,Code]);Exit(Header);
   end;
-  raise Exception.Create('本机直播发布身份验证失败');
+  raise Exception.Create(Tr('本机直播发布身份验证失败'));
 end;
 procedure TNativeRTSP.Connect(const SPS,PPS:RawByteString);
 var A:TSockAddrIn;Timeout,One:Integer;SDP,Profile:string;
 begin
-  if(Length(SPS)<4)or(PPS='')then raise Exception.Create('Windows 编码器没有提供 H.264 参数');
-  FSocket:=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);if FSocket=INVALID_SOCKET then raise Exception.Create('无法创建本机发布连接');
+  if(Length(SPS)<4)or(PPS='')then raise Exception.Create(Tr('Windows 编码器没有提供 H.264 参数'));
+  FSocket:=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);if FSocket=INVALID_SOCKET then raise Exception.Create(Tr('无法创建本机发布连接'));
   Timeout:=3000;setsockopt(FSocket,SOL_SOCKET,SO_RCVTIMEO,@Timeout,SizeOf(Timeout));setsockopt(FSocket,SOL_SOCKET,SO_SNDTIMEO,@Timeout,SizeOf(Timeout));One:=1;setsockopt(FSocket,IPPROTO_TCP,TCP_NODELAY,@One,SizeOf(One));
   FillChar(A,SizeOf(A),0);A.sin_family:=AF_INET;A.sin_port:=htons(FPort);A.sin_addr.S_addr:=htonl(INADDR_LOOPBACK);
-  if WinSock.connect(FSocket,A,SizeOf(A))<>0 then raise Exception.Create('无法连接本机直播服务');
+  if WinSock.connect(FSocket,A,SizeOf(A))<>0 then raise Exception.Create(Tr('无法连接本机直播服务'));
   Profile:=LowerCase(IntToHex(Ord(SPS[2]),2)+IntToHex(Ord(SPS[3]),2)+IntToHex(Ord(SPS[4]),2));
   SDP:='v=0'#13#10+'o=- 0 0 IN IP4 127.0.0.1'#13#10+'s=OffWorkCountdown Desktop'#13#10+'c=IN IP4 127.0.0.1'#13#10+'t=0 0'#13#10+'a=control:*'#13#10+'m=video 0 RTP/AVP 96'#13#10+'a=rtpmap:96 H264/90000'#13#10+'a=fmtp:96 packetization-mode=1;profile-level-id='+Profile+';sprop-parameter-sets='+EncodeStringBase64(SPS)+','+EncodeStringBase64(PPS)+#13#10+'a=control:trackID=0'#13#10;
   Request('ANNOUNCE',FURL,'Content-Type: application/sdp'#13#10,SDP);

@@ -4,7 +4,7 @@ Unit V16Pages;
 
 Interface
 
-Uses Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,StdCtrls,ExtCtrls,Spin,Dialogs,Clipbrd,
+Uses AppLanguage, Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,StdCtrls,ExtCtrls,Spin,Dialogs,Clipbrd,
 WidgetModel,WidgetRenderer,WidgetManager,CursorThemes,NativeShare,DesktopServices,WorkClock,V16Style,V16ScrollBox,ShareQREncoder,fpjson;
 
 Type
@@ -150,7 +150,7 @@ Type
 
 Implementation
 
-Uses ShellAPI,ToolsConfig,V16Storage,V16DesktopPreview,ShareQRDialog;
+Uses ShellAPI,ToolsConfig,V16Storage,V16DesktopPreview,ShareQRDialog,I18nUI;
 Procedure ScaleNew(C:TControl);
 
 Var F: TCustomForm;
@@ -171,7 +171,7 @@ Begin
   If P=Nil Then P := Self;
   Result := TLabel.Create(Self);
   Result.Parent := P;
-  Result.Caption := S;
+  Result.Caption := Tr(S);
   Result.SetBounds(X,Y,180,20);
   Result.Font.Color := V16Text;
 End;
@@ -185,7 +185,7 @@ Begin
   If P=Nil Then P := Self;
   Result := TV16Button.Create(Self);
   Result.Parent := P;
-  Result.Caption := S;
+  Result.Caption := Tr(S);
   Result.SetBounds(X,Y,W,31);
   Result.OnClick := Handler;
 End;
@@ -199,7 +199,7 @@ Begin
   If P=Nil Then P := Self;
   Result := TV16CheckBox.Create(Self);
   Result.Parent := P;
-  Result.Caption := S;
+  Result.Caption := Tr(S);
   Result.SetBounds(X,Y,160,24);
 End;
 Function TNativePage.Combo(Const Items:String;X,Y,W:Integer;P:TWinControl): TComboBox;
@@ -211,7 +211,7 @@ Begin
   Result.SetBounds(X,Y,W,28);
   Result.Items.Delimiter := '|';
   Result.Items.StrictDelimiter := True;
-  Result.Items.DelimitedText := Items;
+  Result.Items.DelimitedText := Tr(Items);
   Result.ItemIndex := 0;
 End;
 constructor TSharePage.Create(AOwner:TComponent);
@@ -219,27 +219,27 @@ var C:TShareConfig;Scroll:TV16ScrollBox;Card,Permission:TV16Card;
 begin
   inherited;C:=Services.Share.Config;
   Scroll:=TV16ScrollBox.Create(Self);Scroll.Name:='ShareContent';Scroll.Parent:=Self;Scroll.SetBounds(0,0,572,409);Scroll.BorderStyle:=bsNone;Scroll.Color:=V16Background;Scroll.HorzScrollBar.Visible:=False;Scroll.BottomPadding:=6;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,0,555,166),'共享设置');Card.Name:='ShareSettingsCard';
-  L('共享目录',13,35,Card);FRoot:=E(C.Root,13,58,327,Card);FRoot.Name:='ShareFolder';FBrowse:=B('选择目录',348,58,76,@Browse,Card);
-  with L('服务端口',432,35,Card)do begin AutoSize:=False;Width:=110;end;
+  Card:=V16Card(Self,Scroll,Types.Rect(0,0,555,166),Tr('共享设置'));Card.Name:='ShareSettingsCard';
+  L(Tr('共享目录'),13,35,Card);FRoot:=E(C.Root,13,58,327,Card);FRoot.Name:='ShareFolder';FBrowse:=B(Tr('选择目录'),348,58,76,@Browse,Card);
+  with L(Tr('服务端口'),432,35,Card)do begin AutoSize:=False;Width:=110;end;
   FPort:=N(C.Port,1024,65535,432,58,110,Card);FPort.Name:='SharePort';
   Permission:=V16Card(Self,Card,Types.Rect(13,105,271,151));Permission.Name:='ShareUploadPanel';Permission.Color:=V16Background;Permission.Cursor:=crHandPoint;Permission.OnClick:=@UploadLabelClick;
-  with L('允许上传',12,13,Permission)do begin Name:='ShareUploadLabel';Cursor:=crHandPoint;OnClick:=@UploadLabelClick;end;
+  with L(Tr('允许上传'),12,13,Permission)do begin Name:='ShareUploadLabel';Cursor:=crHandPoint;OnClick:=@UploadLabelClick;end;
   FUpload:=CB('',206,10,Permission);FUpload.Name:='ShareUploadAllowed';FUpload.Width:=38;FUpload.Height:=26;TV16CheckBox(FUpload).SwitchStyle:=True;FUpload.Checked:=C.Upload;FUpload.OnChange:=@UploadChanged;
   Permission:=V16Card(Self,Card,Types.Rect(283,105,542,151));Permission.Name:='ShareChatPanel';Permission.Color:=V16Background;Permission.Cursor:=crHandPoint;Permission.OnClick:=@ChatLabelClick;
-  with L('开启聊天',12,13,Permission)do begin Name:='ShareChatLabel';Cursor:=crHandPoint;OnClick:=@ChatLabelClick;end;
+  with L(Tr('开启聊天'),12,13,Permission)do begin Name:='ShareChatLabel';Cursor:=crHandPoint;OnClick:=@ChatLabelClick;end;
   FChatEnabled:=CB('',207,10,Permission);FChatEnabled.Name:='ShareChatEnabled';FChatEnabled.Width:=38;FChatEnabled.Height:=26;TV16CheckBox(FChatEnabled).SwitchStyle:=True;FChatEnabled.Checked:=Services.Share.ChatEnabled;FChatEnabled.OnChange:=@ChatEnabledChanged;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,174,555,403),'服务状态');Card.Name:='ShareServiceStatus';
+  Card:=V16Card(Self,Scroll,Types.Rect(0,174,555,403),Tr('服务状态'));Card.Name:='ShareServiceStatus';
   FStatusBadge:=V16Card(Self,Card,Types.Rect(445,8,542,34));FStatusBadge.Name:='ShareStatusBadge';FStatusBadge.Color:=V16Background;FStatusBadge.Radius:=12;
-  FStatus:=L('● 未运行',0,3,FStatusBadge);FStatus.Name:='ShareStatusText';FStatus.AutoSize:=False;FStatus.SetBounds(0,3,97,20);FStatus.Font.Height:=-11;FStatus.Alignment:=taCenter;
-  L('监听地址',13,47,Card);FAddress:=Combo('',13,72,354,Card);FAddress.Name:='ShareListenAddress';FAddress.Style:=csDropDownList;ShareAddresses(FAddress.Items);FAddress.Text:=C.Address;
-  L('访问地址',13,112,Card);FURL:=E('',13,137,354,Card);FURL.Name:='ShareAccessURL';FURL.OnChange:=@AddressEdited;FURL.OnKeyDown:=@AddressKeyDown;
-  FCopyURL:=B('复制',295,180,72,@CopyURL,Card);FCopyURL.Name:='ShareCopyAddress';
+  FStatus:=L(Tr('● 未运行'),0,3,FStatusBadge);FStatus.Name:='ShareStatusText';FStatus.AutoSize:=False;FStatus.SetBounds(0,3,97,20);FStatus.Font.Height:=-11;FStatus.Alignment:=taCenter;
+  L(Tr('监听地址'),13,47,Card);FAddress:=Combo('',13,72,354,Card);FAddress.Name:='ShareListenAddress';FAddress.Style:=csDropDownList;ShareAddresses(FAddress.Items);FAddress.Text:=C.Address;
+  L(Tr('访问地址'),13,112,Card);FURL:=E('',13,137,354,Card);FURL.Name:='ShareAccessURL';FURL.OnChange:=@AddressEdited;FURL.OnKeyDown:=@AddressKeyDown;
+  FCopyURL:=B(Tr('复制'),295,180,72,@CopyURL,Card);FCopyURL.Name:='ShareCopyAddress';
   FAddressError:=L('',13,180,Card);FAddressError.Name:='ShareAddressError';FAddressError.Caption:='';FAddressError.AutoSize:=False;FAddressError.Width:=200;FAddressError.Height:=36;FAddressError.WordWrap:=True;FAddressError.Font.Height:=-11;FAddressError.Font.Color:=$4545C8;FAddressError.Visible:=False;
   FQRCode:=TPaintBox.Create(Self);FQRCode.Parent:=Card;FQRCode.Name:='ShareQRCode';FQRCode.SetBounds(388,40,154,154);FQRCode.Cursor:=crHandPoint;FQRCode.ShowHint:=True;FQRCode.OnPaint:=@PaintQRCode;FQRCode.OnClick:=@QRCodeClick;
-  FQRHint:=L('手机扫码访问',388,196,Card);FQRHint.Name:='ShareQRHint';FQRHint.AutoSize:=False;FQRHint.Width:=154;FQRHint.Height:=18;FQRHint.Alignment:=taCenter;FQRHint.Font.Height:=-11;FQRHint.Font.Color:=V16Muted;FQRHint.Cursor:=crHandPoint;FQRHint.OnClick:=@QRCodeClick;
+  FQRHint:=L(Tr('手机扫码访问'),388,196,Card);FQRHint.Name:='ShareQRHint';FQRHint.AutoSize:=False;FQRHint.Width:=154;FQRHint.Height:=18;FQRHint.Alignment:=taCenter;FQRHint.Font.Height:=-11;FQRHint.Font.Color:=V16Muted;FQRHint.Cursor:=crHandPoint;FQRHint.OnClick:=@QRCodeClick;
   FAddress.OnChange:=@BindingEdited;FPort.OnChange:=@BindingEdited;
-  FStart:=B('开启服务',472,0,72,@Toggle);TV16Button(FStart).Primary:=True;
+  FStart:=B(Tr('开启服务'),472,0,72,@Toggle);TV16Button(FStart).Primary:=True;
   UpdateState;
 end;
 procedure TSharePage.UpdateState;
@@ -254,8 +254,8 @@ begin
    FURL.Text:=AddressValue;
   end;
  finally FUpdatingUpload:=False;end;
- FStart.Caption:='开启服务';FStatus.Caption:='● 未运行';FStatus.Font.Color:=V16Muted;FStatusBadge.Color:=V16Background;FCopyURL.Enabled:=True;FQRCode.Enabled:=True;
- if Active then begin FStart.Caption:='停止服务';FStatus.Caption:='● 共享中';FStatus.Font.Color:=$5E8625;FStatusBadge.Color:=$F1F7EC;end;
+ FStart.Caption:=Tr('开启服务');FStatus.Caption:=Tr('● 未运行');FStatus.Font.Color:=V16Muted;FStatusBadge.Color:=V16Background;FCopyURL.Enabled:=True;FQRCode.Enabled:=True;
+ if Active then begin FStart.Caption:=Tr('停止服务');FStatus.Caption:=Tr('● 共享中');FStatus.Font.Color:=$5E8625;FStatusBadge.Color:=$F1F7EC;end;
  FStatusBadge.Invalidate;
  FURL.ReadOnly:=False;
  RefreshQRCode;
@@ -267,8 +267,8 @@ begin
  // binding is a draft and must never publish, restart or persist a listener.
  AddressValue:=Services.Share.URL;
  if AddressValue<>FQRURL then begin FQRData:=EncodeShareQRCode(AddressValue);FQRURL:=AddressValue;FQRCode.Invalidate;end;
- FQRCode.Hint:='点击放大二维码'+LineEnding+FQRURL;
- if FAddressDirty or FBindingDirty then FQRHint.Caption:='二维码为已应用地址'else FQRHint.Caption:='手机扫码访问';
+ FQRCode.Hint:=Tr('点击放大二维码')+LineEnding+FQRURL;
+ if FAddressDirty or FBindingDirty then FQRHint.Caption:=Tr('二维码为已应用地址')else FQRHint.Caption:=Tr('手机扫码访问');
 end;
 procedure TSharePage.PaintQRCode(Sender:TObject);
 var X,Y,Step,CodeLeft,CodeTop:Integer;C:TCanvas;
@@ -329,7 +329,7 @@ Procedure TSharePage.Browse(Sender:TObject);
 Var P: string;
 Begin
   P := FRoot.Text;
-  If SelectDirectory('共享文件夹','',P)Then FRoot.Text := P;
+  If SelectDirectory(Tr('共享文件夹'),'',P)Then FRoot.Text := P;
 End;
 Procedure TSharePage.Save;
 
@@ -353,8 +353,8 @@ Begin
         C:=Services.Share.Config;C.Enabled:=False;C.Upload:=FUpload.Checked;
         Services.Share.Stop;
         Services.Share.Configure(C);
-        FStart.Caption := '开启服务';
-        FStatus.Caption := '● 未运行';
+        FStart.Caption := Tr('开启服务');
+        FStatus.Caption := Tr('● 未运行');
       End
     Else
       Begin
@@ -363,8 +363,8 @@ Begin
         C.Upload := FUpload.Checked;
         C.Enabled := True;
         Services.Share.Start(C);
-        FStart.Caption := '停止服务';
-        FStatus.Caption := '● 共享中';
+        FStart.Caption := Tr('停止服务');
+        FStatus.Caption := Tr('● 共享中');
       End;
     UpdateState;
   Except
@@ -380,28 +380,28 @@ constructor TCursorPage.Create(AOwner:TComponent);
 var I:Integer;Scroll:TScrollBox;Card:TV16Card;RoleName:TLabel;
 begin
   inherited;
-  FTheme:=Combo('全部|萌宠|甜美自然|像素与个性',0,0,170);FTheme.Visible:=False;
+  FTheme:=Combo(Tr('全部|萌宠|甜美自然|像素与个性'),0,0,170);FTheme.Visible:=False;
   FFilterTabs:=TV16Segments.Create(Self);FFilterTabs.Parent:=Self;FFilterTabs.SetBounds(0,0,359,31);FFilterTabs.Items.Assign(FTheme.Items);FFilterTabs.Filled:=True;FFilterTabs.OnChange:=@Filter;
   FGrid:=TV16ScrollBox.Create(Self);FGrid.Parent:=Self;FGrid.SetBounds(0,39,359,363);FGrid.BorderStyle:=bsNone;FGrid.Color:=V16Background;FGrid.HorzScrollBar.Visible:=False;
   FSidebar:=TV16ScrollBox.Create(Self);Scroll:=FSidebar;Scroll.Parent:=Self;Scroll.SetBounds(367,39,205,363);Scroll.BorderStyle:=bsNone;Scroll.Color:=V16Background;Scroll.HorzScrollBar.Visible:=False;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,0,173,141),'');FPreviewCard:=Card;with L('实时体验',9,9,Card)do Font.Style:=[fsBold];
-  FBackground:=B('换背景',126,9,40,@Background,Card);with FBackground do begin Height:=20;Font.Height:=-10;end;
+  Card:=V16Card(Self,Scroll,Types.Rect(0,0,173,141),'');FPreviewCard:=Card;with L(Tr('实时体验'),9,9,Card)do Font.Style:=[fsBold];
+  FBackground:=B(Tr('换背景'),126,9,40,@Background,Card);with FBackground do begin Height:=20;Font.Height:=-10;end;
   FPreview:=TPaintBox.Create(Self);FPreview.Parent:=Card;FPreview.SetBounds(9,32,155,100);FPreview.OnPaint:=@PaintPreview;
   FDark:=CB('',0,0,Card);FDark.Visible:=False;
-  FRole:=Combo('正常选择|帮助选择|后台运行|忙碌等待|精确选择|文本选择|手写|不可用|垂直调整|水平调整|对角调整Ⅰ|对角调整Ⅱ|移动|候选选择|链接选择|位置选择|人员选择',0,0,120,Scroll);FRole.Visible:=False;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,149,173,517),'');FStatesCard:=Card;with L('光标状态 · 17种',9,9,Card)do Font.Style:=[fsBold];
+  FRole:=Combo(Tr('正常选择|帮助选择|后台运行|忙碌等待|精确选择|文本选择|手写|不可用|垂直调整|水平调整|对角调整Ⅰ|对角调整Ⅱ|移动|候选选择|链接选择|位置选择|人员选择'),0,0,120,Scroll);FRole.Visible:=False;
+  Card:=V16Card(Self,Scroll,Types.Rect(0,149,173,517),'');FStatesCard:=Card;with L(Tr('光标状态 · 17种'),9,9,Card)do Font.Style:=[fsBold];
   FRoleGrid:=TPanel.Create(Self);FRoleGrid.Parent:=Card;FRoleGrid.SetBounds(9,32,155,327);FRoleGrid.BevelOuter:=bvNone;FRoleGrid.Color:=clWhite;
   for I:=0 to 16 do begin
     FRoleCards[I]:=TV16Card.Create(Self);FRoleCards[I].Parent:=FRoleGrid;FRoleCards[I].SetBounds((I mod 3)*53,(I div 3)*55,50,52);FRoleCards[I].Tag:=I;FRoleCards[I].OnClick:=@RoleClick;
     FRoleImages[I]:=TImage.Create(Self);with FRoleImages[I]do begin Parent:=FRoleCards[I];SetBounds(9,3,32,32);Stretch:=True;Proportional:=True;Tag:=I;OnClick:=@RoleClick;Picture.LoadFromFile(Services.Cursors.ImagePath(Services.Cursors.Selected,I));end;
     RoleName:=L(FRole.Items[I],0,36,FRoleCards[I]);RoleName.Font.Height:=-9;RoleName.AutoSize:=False;RoleName.Width:=50;RoleName.Alignment:=taCenter;RoleName.Tag:=I;RoleName.OnClick:=@RoleClick;
   end;
-  Card:=V16Card(Self,Scroll,Types.Rect(0,525,173,770),'');FSettingsCard:=Card;with L('鼠标设置',9,9,Card)do Font.Style:=[fsBold];
-  L('启用自定义',9,39,Card);FEnabled:=CB('',149,36,Card);FEnabled.Width:=16;FEnabled.Checked:=Services.Cursors.Enabled;
-  L('大小 %',9,72,Card);FScale:=N(Services.Cursors.Scale,75,150,91,66,73,Card);FScale.OnChange:=@Selection;
-  FAnimated:=CB('等待动画',9,108,Card);FAnimated.Checked:=Services.Cursors.Animated;FAnimated.OnChange:=@Selection;
-  B('恢复默认',9,145,72,@Restore,Card);
-  L('热点 X / Y',9,185,Card);FX:=N(2,0,39,9,208,69,Card);FY:=N(2,0,39,88,208,76,Card);FX.OnChange:=@Selection;FY.OnChange:=@Selection;
+  Card:=V16Card(Self,Scroll,Types.Rect(0,525,173,770),'');FSettingsCard:=Card;with L(Tr('鼠标设置'),9,9,Card)do Font.Style:=[fsBold];
+  L(Tr('启用自定义'),9,39,Card);FEnabled:=CB('',149,36,Card);FEnabled.Width:=16;FEnabled.Checked:=Services.Cursors.Enabled;
+  L(Tr('大小 %'),9,72,Card);FScale:=N(Services.Cursors.Scale,75,150,91,66,73,Card);FScale.OnChange:=@Selection;
+  FAnimated:=CB(Tr('等待动画'),9,108,Card);FAnimated.Checked:=Services.Cursors.Animated;FAnimated.OnChange:=@Selection;
+  B(Tr('恢复默认'),9,145,72,@Restore,Card);
+  L(Tr('热点 X / Y'),9,185,Card);FX:=N(2,0,39,9,208,69,Card);FY:=N(2,0,39,88,208,76,Card);FX.OnChange:=@Selection;FY.OnChange:=@Selection;
   Snapshot;Filter(nil);OnResize:=@QueueSidebarLayout;FSidebar.OnResize:=@QueueSidebarLayout;QueueSidebarLayout(nil);
 end;
 procedure TCursorPage.QueueSidebarLayout(Sender:TObject);
@@ -437,6 +437,7 @@ begin
   Number(FScale,W-D(82),D(66),D(73));
   CellLeft:=(W-D(28))div 2;Number(FX,D(9),D(208),CellLeft);Number(FY,D(19)+CellLeft,D(208),W-D(28)-CellLeft);
  finally FLayoutUpdating:=False;end;
+ LocalizeUI(Self);
 end;
 procedure TCursorPage.PrepareForDisplay;
 begin LayoutSidebar(1);end;
@@ -500,6 +501,7 @@ Begin
       Inc(J);
     End;
   Selection(FRole);
+  LocalizeUI(FGrid);
 End;
 Procedure TCursorPage.ThemeClick(Sender:TObject);
 
@@ -569,7 +571,7 @@ begin
     FPreviewImage.LoadFromFile(Path);FPreviewImagePath:=Path;Inc(FPreviewImageLoads);
   end;
   R:=Types.Rect((FPreview.Width-D(55))div 2,D(10),(FPreview.Width+D(55))div 2,D(65));C.StretchDraw(R,FPreviewImage);
-  C.Font.Assign(Font);C.Font.Height:=-D(10);C.Font.Color:=$806C55;if FDark.Checked then C.Font.Color:=clWhite;R:=Types.Rect(0,D(75),FPreview.Width,D(95));V16TextOut(C,FRole.Items[FRole.ItemIndex]+' · 移入体验',R,DT_CENTER or DT_VCENTER or DT_SINGLELINE);
+  C.Font.Assign(Font);C.Font.Height:=-D(10);C.Font.Color:=$806C55;if FDark.Checked then C.Font.Color:=clWhite;R:=Types.Rect(0,D(75),FPreview.Width,D(95));V16TextOut(C,FRole.Items[FRole.ItemIndex]+Tr(' · 移入体验'),R,DT_CENTER or DT_VCENTER or DT_SINGLELINE);
 end;
 Procedure TCursorPage.Restore(Sender:TObject);
 Begin
@@ -595,48 +597,48 @@ var I:Integer;S:string;P:TV16Card;
   begin with L(Title,8,Y+7,P)do Font.Height:=-12;if Y>34 then V16Rule(Self,P,Y-1,185);end;
 begin
   inherited;FLoading:=True;FAdjusted:=TStringList.Create;LoadWorking;
-  FFilter:=Combo('已启用|全部|圆盘时钟|普通时钟|下班倒计时|计时工具|多国时钟',0,0,558);FFilter.Visible:=False;FFilter.ItemIndex:=2;
+  FFilter:=Combo(Tr('已启用|全部|圆盘时钟|普通时钟|下班倒计时|计时工具|多国时钟'),0,0,558);FFilter.Visible:=False;FFilter.ItemIndex:=2;
   FFilterTabs:=TV16Segments.Create(Self);FFilterTabs.Parent:=Self;FFilterTabs.SetBounds(0,0,572,27);FFilterTabs.Font.Height:=-11;FFilterTabs.Items.Assign(FFilter.Items);FFilterTabs.ItemIndex:=2;FFilterTabs.OnChange:=@Filter;
   FEnabledCount:=L('',0,39);FEnabledCount.Font.Height:=-11;
-  FAdjust:=B('调整桌面位置',236,34,112,@Adjust);FAdjust.Height:=25;FAdjust.Font.Height:=-11;
+  FAdjust:=B(Tr('调整桌面位置'),236,34,112,@Adjust);FAdjust.Height:=25;FAdjust.Font.Height:=-11;
   FGrid:=TV16ScrollBox.Create(Self);FGrid.Parent:=Self;FGrid.SetBounds(0,64,365,338);FGrid.BorderStyle:=bsNone;FGrid.Color:=V16Background;FGrid.HorzScrollBar.Visible:=False;
   FConfig:=TV16ScrollBox.Create(Self);FConfig.Parent:=Self;FConfig.SetBounds(370,34,202,368);FConfig.BorderStyle:=bsNone;FConfig.Color:=V16Background;FConfig.HorzScrollBar.Visible:=False;
   FInstances:=Combo('',0,0,160,FConfig);FInstances.Visible:=False;FInstances.OnChange:=@InstanceChanged;
   FPreviewCard:=C('',198);FPreview:=TPaintBox.Create(Self);FPreview.Parent:=FPreviewCard;FPreview.SetBounds(8,32,169,158);FPreview.OnPaint:=@PreviewPaint;
-  FTimerButton:=B('开始',8,160,82,@TimerAction,FPreviewCard);FTimerReset:=B('复位',96,160,81,@TimerAction,FPreviewCard);FTimerReset.Tag:=1;
-  FAppearance:=C('桌面与外观',407);
-  Row(FAppearance,'启用嵌入',32);FEnabled:=CB('',162,36,FAppearance);FEnabled.Width:=16;FEnabled.OnChange:=@Changed;
-  Row(FAppearance,'位置锁定',64);FLocked:=CB('',162,68,FAppearance);FLocked.Width:=16;FLocked.OnChange:=@Changed;
-  Row(FAppearance,'鼠标穿透',96);FThrough:=CB('',162,100,FAppearance);FThrough.Width:=16;FThrough.OnChange:=@Changed;
-  S:='主显示器';for I:=1 to Screen.MonitorCount-1 do S:=S+'|显示器 '+IntToStr(I+1);
-  Row(FAppearance,'显示器',128);FMonitor:=Combo(S,91,134,86,FAppearance);FMonitor.OnChange:=@Changed;
-  Row(FAppearance,'位置',169);FPosition:=Combo('自由拖动|左上角|右上角|左下角|右下角',91,175,86,FAppearance);FPosition.OnChange:=@Changed;
-  Row(FAppearance,'主题',210);FTheme:=Combo('样式默认|浅色|深色',91,216,86,FAppearance);FTheme.OnChange:=@Changed;
-  Row(FAppearance,'强调色',251);FAccentButton:=B('',91,257,86,@ChooseColor,FAppearance);FAccentButton.Height:=25;TV16Button(FAccentButton).Swatch:=True;
-  Row(FAppearance,'透明度',289);FOpacity:=N(100,20,100,0,0,50,FAppearance);FOpacity.Parent.Visible:=False;FOpacitySlider:=TV16Slider.Create(Self);FOpacitySlider.Parent:=FAppearance;FOpacitySlider.SetBounds(89,295,88,18);FOpacitySlider.Min:=20;FOpacitySlider.Max:=100;FOpacitySlider.OnChange:=@SliderChanged;
-  Row(FAppearance,'缩放',324);FScale:=N(100,60,200,0,0,50,FAppearance);FScale.Parent.Visible:=False;FScaleSlider:=TV16Slider.Create(Self);FScaleSlider.Parent:=FAppearance;FScaleSlider.SetBounds(89,330,88,18);FScaleSlider.Min:=60;FScaleSlider.Max:=200;FScaleSlider.OnChange:=@SliderChanged;
-  Row(FAppearance,'字体',359);FFont:=Combo('Segoe UI|Microsoft YaHei UI|Consolas|Arial',91,365,86,FAppearance);FFont.OnChange:=@Changed;
-  FAddButton:=B('添加同款时钟',0,0,98,@Duplicate,FConfig);FRemoveButton:=B('删除实例',105,0,80,@Remove,FConfig);
+  FTimerButton:=B(Tr('开始'),8,160,82,@TimerAction,FPreviewCard);FTimerReset:=B(Tr('复位'),96,160,81,@TimerAction,FPreviewCard);FTimerReset.Tag:=1;
+  FAppearance:=C(Tr('桌面与外观'),407);
+  Row(FAppearance,Tr('启用嵌入'),32);FEnabled:=CB('',162,36,FAppearance);FEnabled.Width:=16;FEnabled.OnChange:=@Changed;
+  Row(FAppearance,Tr('位置锁定'),64);FLocked:=CB('',162,68,FAppearance);FLocked.Width:=16;FLocked.OnChange:=@Changed;
+  Row(FAppearance,Tr('鼠标穿透'),96);FThrough:=CB('',162,100,FAppearance);FThrough.Width:=16;FThrough.OnChange:=@Changed;
+  S:=Tr('主显示器');for I:=1 to Screen.MonitorCount-1 do S:=S+Tr('|显示器 ')+IntToStr(I+1);
+  Row(FAppearance,Tr('显示器'),128);FMonitor:=Combo(S,91,134,86,FAppearance);FMonitor.OnChange:=@Changed;
+  Row(FAppearance,Tr('位置'),169);FPosition:=Combo(Tr('自由拖动|左上角|右上角|左下角|右下角'),91,175,86,FAppearance);FPosition.OnChange:=@Changed;
+  Row(FAppearance,Tr('主题'),210);FTheme:=Combo(Tr('样式默认|浅色|深色'),91,216,86,FAppearance);FTheme.OnChange:=@Changed;
+  Row(FAppearance,Tr('强调色'),251);FAccentButton:=B('',91,257,86,@ChooseColor,FAppearance);FAccentButton.Height:=25;TV16Button(FAccentButton).Swatch:=True;
+  Row(FAppearance,Tr('透明度'),289);FOpacity:=N(100,20,100,0,0,50,FAppearance);FOpacity.Parent.Visible:=False;FOpacitySlider:=TV16Slider.Create(Self);FOpacitySlider.Parent:=FAppearance;FOpacitySlider.SetBounds(89,295,88,18);FOpacitySlider.Min:=20;FOpacitySlider.Max:=100;FOpacitySlider.OnChange:=@SliderChanged;
+  Row(FAppearance,Tr('缩放'),324);FScale:=N(100,60,200,0,0,50,FAppearance);FScale.Parent.Visible:=False;FScaleSlider:=TV16Slider.Create(Self);FScaleSlider.Parent:=FAppearance;FScaleSlider.SetBounds(89,330,88,18);FScaleSlider.Min:=60;FScaleSlider.Max:=200;FScaleSlider.OnChange:=@SliderChanged;
+  Row(FAppearance,Tr('字体'),359);FFont:=Combo('Segoe UI|Microsoft YaHei UI|Consolas|Arial',91,365,86,FAppearance);FFont.OnChange:=@Changed;
+  FAddButton:=B(Tr('添加同款时钟'),0,0,98,@Duplicate,FConfig);FRemoveButton:=B(Tr('删除实例'),105,0,80,@Remove,FConfig);
   S:='';for I:=0 to High(ZoneNames)do begin if I>0 then S:=S+'|';S:=S+ZoneNames[I];end;
-  FZoneCard:=C('时区',80);Row(FZoneCard,'城市',32);FZone:=Combo(S,91,38,86,FZoneCard);FZone.OnChange:=@Changed;
-  FDialCard:=C('表盘设置',172);Row(FDialCard,'显示刻度',32);FTicks:=CB('',162,36,FDialCard);FTicks.Width:=16;FTicks.OnChange:=@Changed;
-  Row(FDialCard,'显示秒针',64);FSeconds:=CB('',162,68,FDialCard);FSeconds.Width:=16;FSeconds.OnChange:=@Changed;
-  Row(FDialCard,'指针颜色',96);FHandButton:=B('',91,102,86,@ChooseColor,FDialCard);FHandButton.Tag:=1;FHandButton.Height:=25;TV16Button(FHandButton).Swatch:=True;
-  B('恢复默认指针色',8,133,111,@ChooseColor,FDialCard).Tag:=2;
-  FTimeCard:=C('时间格式',112);Row(FTimeCard,'时间制',32);FFormat:=Combo('24 小时制|12 小时制',91,38,86,FTimeCard);FFormat.OnChange:=@Changed;Row(FTimeCard,'显示秒数',73);FNormalSeconds:=CB('',162,77,FTimeCard);FNormalSeconds.Width:=16;FNormalSeconds.OnChange:=@Changed;
+  FZoneCard:=C(Tr('时区'),80);Row(FZoneCard,Tr('城市'),32);FZone:=Combo(S,91,38,86,FZoneCard);FZone.OnChange:=@Changed;
+  FDialCard:=C(Tr('表盘设置'),172);Row(FDialCard,Tr('显示刻度'),32);FTicks:=CB('',162,36,FDialCard);FTicks.Width:=16;FTicks.OnChange:=@Changed;
+  Row(FDialCard,Tr('显示秒针'),64);FSeconds:=CB('',162,68,FDialCard);FSeconds.Width:=16;FSeconds.OnChange:=@Changed;
+  Row(FDialCard,Tr('指针颜色'),96);FHandButton:=B('',91,102,86,@ChooseColor,FDialCard);FHandButton.Tag:=1;FHandButton.Height:=25;TV16Button(FHandButton).Swatch:=True;
+  B(Tr('恢复默认指针色'),8,133,111,@ChooseColor,FDialCard).Tag:=2;
+  FTimeCard:=C(Tr('时间格式'),112);Row(FTimeCard,Tr('时间制'),32);FFormat:=Combo(Tr('24 小时制|12 小时制'),91,38,86,FTimeCard);FFormat.OnChange:=@Changed;Row(FTimeCard,Tr('显示秒数'),73);FNormalSeconds:=CB('',162,77,FTimeCard);FNormalSeconds.Width:=16;FNormalSeconds.OnChange:=@Changed;
   F24:=CB('',0,0,FTimeCard);F24.Visible:=False;
-  FTimerPanel:=C('计时设置',80);L('分钟',8,39,FTimerPanel);FDuration:=N(25,1,10080,91,34,86,FTimerPanel);
-  FWorld:=C('城市设置',204);FCityCount:=N(2,2,4,0,0,50,FWorld);FCityCount.Parent.Visible:=False;
-  for I:=0 to 3 do begin L('城市 '+IntToStr(I+1),8,39+I*41,FWorld);FCities[I]:=Combo(S,91,34+I*41,86,FWorld);FCities[I].OnChange:=@Changed;end;
-  FWork:=C('工作与收入',594);L('开始时间',8,39,FWork);FStart:=E('09:00',91,32,86,FWork);L('结束时间',8,80,FWork);FEnd:=E('18:00',91,73,86,FWork);
+  FTimerPanel:=C(Tr('计时设置'),80);L(Tr('分钟'),8,39,FTimerPanel);FDuration:=N(25,1,10080,91,34,86,FTimerPanel);
+  FWorld:=C(Tr('城市设置'),204);FCityCount:=N(2,2,4,0,0,50,FWorld);FCityCount.Parent.Visible:=False;
+  for I:=0 to 3 do begin L(Tr('城市 ')+IntToStr(I+1),8,39+I*41,FWorld);FCities[I]:=Combo(S,91,34+I*41,86,FWorld);FCities[I].OnChange:=@Changed;end;
+  FWork:=C(Tr('工作与收入'),594);L(Tr('开始时间'),8,39,FWork);FStart:=E('09:00',91,32,86,FWork);L(Tr('结束时间'),8,80,FWork);FEnd:=E('18:00',91,73,86,FWork);
   FStart.Name:='ClockWorkStart';FEnd.Name:='ClockWorkEnd';
-  L('午休开始',8,121,FWork);FLunchAt:=E('12:00',91,114,86,FWork);L('休息分钟',8,162,FWork);FLunch:=N(60,0,1439,91,155,86,FWork);
-  L('每日工资',8,203,FWork);FPay:=E('0.00',91,196,86,FWork);
+  L(Tr('午休开始'),8,121,FWork);FLunchAt:=E('12:00',91,114,86,FWork);L(Tr('休息分钟'),8,162,FWork);FLunch:=N(60,0,1439,91,155,86,FWork);
+  L(Tr('每日工资'),8,203,FWork);FPay:=E('0.00',91,196,86,FWork);
   FLunchAt.Name:='ClockWorkLunchAt';FLunch.Name:='ClockWorkLunch';FPay.Name:='ClockWorkPay';
-  FDays:=TCheckGroup.Create(Self);FDays.Parent:=FWork;FDays.SetBounds(8,235,169,100);FDays.Caption:='工作日';FDays.Columns:=3;FDays.Items.Delimiter:='|';FDays.Items.StrictDelimiter:=True;FDays.Items.DelimitedText:='周一|周二|周三|周四|周五|周六|周日';
-  L('开始标签',8,350,FWork);FStartLabel:=E('',91,343,86,FWork);L('结束标签',8,391,FWork);FEndLabel:=E('',91,384,86,FWork);
-  L('收入标签',8,432,FWork);FIncome:=E('',91,425,86,FWork);L('金额前缀',8,473,FWork);FCurrency:=E('',91,466,86,FWork);L('标题',8,514,FWork);FTitle:=E('',91,507,86,FWork);
-  FName:=E('',8,548,169,FWork);FName.TextHint:='实例名称';
+  FDays:=TCheckGroup.Create(Self);FDays.Parent:=FWork;FDays.SetBounds(8,235,169,100);FDays.Caption:=Tr('工作日');FDays.Columns:=3;FDays.Items.Delimiter:='|';FDays.Items.StrictDelimiter:=True;FDays.Items.DelimitedText:=Tr('周一|周二|周三|周四|周五|周六|周日');
+  L(Tr('开始标签'),8,350,FWork);FStartLabel:=E('',91,343,86,FWork);L(Tr('结束标签'),8,391,FWork);FEndLabel:=E('',91,384,86,FWork);
+  L(Tr('收入标签'),8,432,FWork);FIncome:=E('',91,425,86,FWork);L(Tr('金额前缀'),8,473,FWork);FCurrency:=E('',91,466,86,FWork);L(Tr('标题'),8,514,FWork);FTitle:=E('',91,507,86,FWork);
+  FName:=E('',8,548,169,FWork);FName.TextHint:=Tr('实例名称');
   if FWorking.Count=0 then FWorking.Add(24);
   FSelected:=BaseModel(24);if FSelected=nil then FSelected:=FWorking.Add(24);
   // The initial preview is a draft baseline, not a user-created instance.
@@ -687,7 +689,12 @@ var Y,H,I,WorkY:Integer;RoundFace,ShowBreak,ShowPay:Boolean;Heading:TLabel;
 begin
   if FSelected=nil then Exit;RoundFace:=FSelected.TemplateIndex>=24;
   H:=92;if RoundFace then H:=158;FPreview.Height:=D(H);FPreviewCard.Height:=D(H+40);
-  for I:=0 to FPreviewCard.ControlCount-1 do if FPreviewCard.Controls[I]is TLabel then begin Heading:=TLabel(FPreviewCard.Controls[I]);Heading.Caption:=FWorking.Template(FSelected.TemplateIndex).Name+' · 实时预览';Heading.AutoSize:=False;Heading.Width:=D(169);end;
+  for I:=0 to FPreviewCard.ControlCount-1 do if FPreviewCard.Controls[I]is TLabel then begin
+    Heading:=TLabel(FPreviewCard.Controls[I]);Heading.Caption:=Tr(FWorking.Template(FSelected.TemplateIndex).Name);
+    Heading.Hint:=Heading.Caption+Tr(' · 实时预览');Heading.ShowHint:=True;
+    if CurrentLanguage in[alSimplifiedChinese,alTraditionalChinese]then Heading.Caption:=Heading.Hint;
+    Heading.AutoSize:=False;Heading.Width:=D(169);
+  end;
   FTimerButton.Visible:=FSelected.TemplateIndex in[14..19];FTimerReset.Visible:=FTimerButton.Visible;
   if FTimerButton.Visible then begin FTimerButton.Top:=D(H+40);FTimerReset.Top:=D(H+40);FPreviewCard.Height:=D(H+79);end;
   Y:=0;Place(FPreviewCard,True);Place(FAppearance,True);FAddButton.Top:=Y;FRemoveButton.Top:=Y;Inc(Y,D(39));
@@ -697,13 +704,14 @@ begin
   Place(FWorld,FSelected.TemplateIndex in[20..23]);
   if FSelected.TemplateIndex in[8..13]then begin
     ShowBreak:=FSelected.TemplateIndex in[9,11,12];ShowPay:=FSelected.TemplateIndex in[11,12];WorkY:=32;
-    WorkRow(FStart,'开始时间',True);WorkRow(FEnd,'结束时间',True);WorkRow(FLunchAt,'午休开始',ShowBreak);WorkRow(FLunch,'休息分钟',ShowBreak);WorkRow(FPay,'每日工资',ShowPay);
+    WorkRow(FStart,Tr('开始时间'),True);WorkRow(FEnd,Tr('结束时间'),True);WorkRow(FLunchAt,Tr('午休开始'),ShowBreak);WorkRow(FLunch,Tr('休息分钟'),ShowBreak);WorkRow(FPay,Tr('每日工资'),ShowPay);
     FDays.Top:=D(WorkY);Inc(WorkY,115);
-    WorkRow(FStartLabel,'开始标签',True);WorkRow(FEndLabel,'结束标签',True);WorkRow(FIncome,'收入标签',True);WorkRow(FCurrency,'金额前缀',True);WorkRow(FTitle,'标题',True);
+    WorkRow(FStartLabel,Tr('开始标签'),True);WorkRow(FEndLabel,Tr('结束标签'),True);WorkRow(FIncome,Tr('收入标签'),True);WorkRow(FCurrency,Tr('金额前缀'),True);WorkRow(FTitle,Tr('标题'),True);
     WorkRow(FName,'',True);FWork.Height:=D(WorkY+5);
   end;
   Place(FWork,FSelected.TemplateIndex in[8..13]);
   FConfig.VertScrollBar.Range:=Y;
+  LocalizeUI(Self);
 end;
 procedure TClockPage.SliderChanged(Sender:TObject);
 begin if FLoading then Exit;FOpacity.Value:=FOpacitySlider.Position;FScale.Value:=FScaleSlider.Position;Changed(Sender);end;
@@ -743,11 +751,12 @@ begin
   if FGridRefreshQueued then begin Application.RemoveAsyncCalls(Self);FGridRefreshQueued:=False;end;
   FGrid.DisableAlign;try while FGrid.ControlCount>0 do FGrid.Controls[0].Free;J:=0;RowY:=0;RowH:=0;CountEnabled:=0;
     for I:=0 to FWorking.Count-1 do if FWorking.Item(I).Enabled then Inc(CountEnabled);
-    FEnabledCount.Caption:='已启用 '+IntToStr(CountEnabled)+' 个';
+    FEnabledCount.Caption:=Tr('已启用 ')+IntToStr(CountEnabled)+Tr(' 个');
     FAdjust.Enabled:=CountEnabled>0;
     for I:=0 to 35 do AddTile(I,I,BaseModel(I));
     for I:=0 to FWorking.Count-1 do begin M:=FWorking.Item(I);if M<>BaseModel(M.TemplateIndex)then AddTile(1000+I,M.TemplateIndex,M);end;
   finally FGrid.EnableAlign;end;
+  LocalizeUI(FGrid);
 end;
 Procedure TClockPage.QueueGridRefresh;
 begin
@@ -893,7 +902,7 @@ Var H,M: Integer;
 Begin
   P := Pos(':',S);
   If (P=0)Or Not TryStrToInt(Copy(S,1,P-1),H)Or Not TryStrToInt(Copy(S,P+1,MaxInt),M)Or(H<0)Or(H>23)Or(M<0)Or(
-     M>59)Then raise Exception.Create('时间格式应为 09:00');
+     M>59)Then raise Exception.Create(Tr('时间格式应为 09:00'));
   Result := H*60+M;
 End;
 Procedure TClockPage.ReadControls(Target:TClockInstance);
@@ -921,7 +930,7 @@ Begin
       For I:=0 To 6 Do
         If FDays.Checked[I]Then S.WorkDaysMask := S.WorkDaysMask Or(1 shl I);
       if M.TemplateIndex in[11,12]then begin
-        If Not TryStrToFloat(FPay.Text,Pay)or IsNan(Pay)or IsInfinite(Pay)or(Pay<0)or(Pay>1000000)Then raise Exception.Create('请输入有效的每日工资');S.DailyPayCents:=Round(Pay*100);
+        If Not TryStrToFloat(FPay.Text,Pay)or IsNan(Pay)or IsInfinite(Pay)or(Pay<0)or(Pay>1000000)Then raise Exception.Create(Tr('请输入有效的每日工资'));S.DailyPayCents:=Round(Pay*100);
       end;
       if M.TemplateIndex in[8,10,13]then begin if not ValidateSchedule(CountdownSchedule(S),Err)then raise Exception.Create(Err);end
       else If Not ValidateSchedule(S,Err)Then raise Exception.Create(Err);
@@ -1021,7 +1030,7 @@ Begin
     M.X := M.X+30;
     M.Y := M.Y+30;
     M.Enabled := True;
-    M.Name := FSelected.Name+' 副本';
+    M.Name := FSelected.Name+Tr(' 副本');
   Finally
     O.Free;
 End;
@@ -1070,7 +1079,7 @@ begin
  if FSelected=nil then Exit;ReadControls;M:=LiveInstance(FSelected.ID);if M<>nil then begin FSelected.Running:=M.Running;FSelected.StartedAt:=M.StartedAt;FSelected.AccumulatedMS:=M.AccumulatedMS;end;
  if TControl(Sender).Tag=1 then FSelected.ResetTimer else FSelected.ToggleTimer;
  M:=LiveInstance(FSelected.ID);if M<>nil then begin M.Running:=FSelected.Running;M.StartedAt:=FSelected.StartedAt;M.AccumulatedMS:=FSelected.AccumulatedMS;Services.Clocks.Save;end;
- if FSelected.Running then FTimerButton.Caption:='暂停'else FTimerButton.Caption:='开始';FPreview.Invalidate;
+ if FSelected.Running then FTimerButton.Caption:=Tr('暂停')else FTimerButton.Caption:=Tr('开始');FPreview.Invalidate;
 end;
 Procedure TClockPage.Adjust(Sender:TObject);
 var SelectedID:string;I:Integer;
@@ -1091,7 +1100,7 @@ Procedure TClockPage.Tick(Sender:TObject);
 var I:Integer;M,Live:TClockInstance;
 Begin
   for I:=0 to FWorking.Count-1 do begin M:=FWorking.Item(I);Live:=LiveInstance(M.ID);if Live<>nil then begin M.Running:=Live.Running;M.StartedAt:=Live.StartedAt;M.AccumulatedMS:=Live.AccumulatedMS;end;end;
-  if FSelected<>nil then begin if FSelected.Running then FTimerButton.Caption:='暂停' else FTimerButton.Caption:='开始';end;
+  if FSelected<>nil then begin if FSelected.Running then FTimerButton.Caption:=Tr('暂停') else FTimerButton.Caption:=Tr('开始');end;
   If IsVisible Then
     Begin
       FPreview.Invalidate;

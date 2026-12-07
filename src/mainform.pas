@@ -4,7 +4,7 @@ unit MainForm;
 
 interface
 
-uses
+uses AppLanguage,
   Classes, SysUtils, Math, DateUtils, Windows, Types, Forms, Controls,
   Graphics, ExtCtrls, StdCtrls, Buttons, Menus, Dialogs, ComCtrls, LCLType, LCLIntf, LMessages,
   WorkClock, AppConfig, DesktopHost, CompositionRenderer, CardRenderer, SettingsDialog, PopupPlacement, DesktopTools, ToolsConfig;
@@ -92,7 +92,7 @@ constructor TCountdownForm.Create(AOwner: TComponent);
 var PanelTitle: TLabel; CloseButton: TSpeedButton;
 begin
   inherited CreateNew(AOwner);
-  Caption := '妮挺萌哒';
+  Caption := ProductName;
   BorderStyle := bsNone;
   ShowInTaskBar := stNever;
   Position := poDesigned;
@@ -123,10 +123,10 @@ begin
   KeepOnScreen(FConfig.X, FConfig.Y, CardWidth, CardHeight);
   SetBounds(FConfig.X, FConfig.Y, CardWidth, CardHeight);
   FMenu := TPopupMenu.Create(Self);
-  AddMenu('设置…', @OpenSettings);
+  AddMenu(Tr('设置…'), @OpenSettings);
   AddMenu('-', nil);
   FAdjustPanel := TForm.CreateNew(Self);
-  FAdjustPanel.Caption := '调整位置';
+  FAdjustPanel.Caption := Tr('调整位置');
   FAdjustPanel.BorderStyle := bsNone;
   FAdjustPanel.ShowInTaskbar := stNever;
   FAdjustPanel.FormStyle := fsStayOnTop;
@@ -146,7 +146,7 @@ begin
   FAdjustPanel.OnMouseDown := @MouseDownAdjustPanel;
   PanelTitle := TLabel.Create(Self);
   PanelTitle.Parent := FAdjustPanel;
-  PanelTitle.Caption := '调整位置';
+  PanelTitle.Caption := Tr('调整位置');
   PanelTitle.SetBounds(16, 12, 200, 20);
   PanelTitle.Font.Color := CText;
   PanelTitle.Font.Style := [fsBold];
@@ -157,21 +157,21 @@ begin
   CloseButton.Caption := '×';
   CloseButton.Flat := True;
   CloseButton.Font.Color := CMuted;
-  CloseButton.Hint := '收起面板';
+  CloseButton.Hint := Tr('收起面板');
   CloseButton.ShowHint := True;
   CloseButton.OnClick := @HideAdjustPanel;
   FSave := TButton.Create(Self);
   FSave.Parent := FAdjustPanel;
-  FSave.Caption := '保存';
+  FSave.Caption := Tr('保存');
   FSave.Default := True;
   FSave.OnClick := @SavePosition;
   FSettings := TButton.Create(Self);
   FSettings.Parent := FAdjustPanel;
-  FSettings.Caption := '设置';
+  FSettings.Caption := Tr('设置');
   FSettings.OnClick := @OpenSettings;
   FCancel := TButton.Create(Self);
   FCancel.Parent := FAdjustPanel;
-  FCancel.Caption := '取消';
+  FCancel.Caption := Tr('取消');
   FCancel.Cancel := True;
   FCancel.OnClick := @CancelEdit;
   FOpacityLabel := TLabel.Create(Self);
@@ -195,16 +195,16 @@ begin
   FTray.Icon.SetSize(GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON));
   FTray.Icon.LoadFromResourceName(HInstance,'MAINICON');
   FTray.PopupMenu := FMenu;
-  FTray.Hint := '单击打开截图与录像 · 右键设置';
+  FTray.Hint := Tr('单击打开截图与录像 · 右键设置');
   FTray.Visible := not (FindCmdLineSwitch('preview') or FindCmdLineSwitch('-preview'));
   FTools:=TDesktopTools.Create(Self,@TrayMessage);
   FTools.OnSettingsChanged:=@SettingsApplied; FTools.OnAdjustPosition:=@BeginEdit;
   FTray.OnClick:=@TrayClicked;FTray.OnDblClick:=nil;
-  AddMenu('截屏',@FTools.Capture); FShotMenu:=FMenu.Items[FMenu.Items.Count-1];
-  AddMenu('录屏',@FTools.RecordVideo); FRecordMenu:=FMenu.Items[FMenu.Items.Count-1];
-  AddMenu('桌面直播',@FTools.LiveVideo); FLiveMenu:=FMenu.Items[FMenu.Items.Count-1];
+  AddMenu(Tr('截屏'),@FTools.Capture); FShotMenu:=FMenu.Items[FMenu.Items.Count-1];
+  AddMenu(Tr('录屏'),@FTools.RecordVideo); FRecordMenu:=FMenu.Items[FMenu.Items.Count-1];
+  AddMenu(Tr('桌面直播'),@FTools.LiveVideo); FLiveMenu:=FMenu.Items[FMenu.Items.Count-1];
   AddMenu('-',nil);
-  AddMenu('退出', @QuitApp);
+  AddMenu(Tr('退出'), @QuitApp);
   FMenu.OnPopup:=@UpdateMenuCaptions; UpdateMenuCaptions(nil);
   FBoot := True;
   FTimer := TTimer.Create(Self);
@@ -242,9 +242,9 @@ procedure TCountdownForm.UpdateMenuCaptions(Sender:TObject);
 var Tools:TDesktopToolsConfig;
 begin
   Tools:=LoadToolsConfig;
-  FShotMenu.Caption:=HotkeyMenuCaption('截屏',Tools.ScreenshotKey);
-  FRecordMenu.Caption:=HotkeyMenuCaption('录屏',Tools.RecordKey);
-  FLiveMenu.Caption:=HotkeyMenuCaption('桌面直播',Tools.LiveKey);
+  FShotMenu.Caption:=HotkeyMenuCaption(Tr('截屏'),Tools.ScreenshotKey);
+  FRecordMenu.Caption:=HotkeyMenuCaption(Tr('录屏'),Tools.RecordKey);
+  FLiveMenu.Caption:=HotkeyMenuCaption(Tr('桌面直播'),Tools.LiveKey);
 end;
 
 procedure TCountdownForm.ApplyRegion;
@@ -275,7 +275,7 @@ procedure TCountdownForm.OpacityChanged(Sender: TObject);
 begin
   if not FEditing then Exit;
   FEditOpacity := FOpacitySlider.Position;
-  FOpacityLabel.Caption := Format('不透明度 %d%%', [FEditOpacity]);
+  FOpacityLabel.Caption := Format(Tr('不透明度 %d%%'), [FEditOpacity]);
   SetWidgetOpacity(Handle, FEditOpacity);
 end;
 
@@ -351,7 +351,7 @@ begin
   FSave.SetBounds(192, 114, 80, 30);
   FOpacityLabel.SetBounds(16, 42, 240, 22);
   FOpacitySlider.SetBounds(16, 68, 256, 30);
-  FOpacityLabel.Caption := Format('不透明度 %d%%', [FEditOpacity]);
+  FOpacityLabel.Caption := Format(Tr('不透明度 %d%%'), [FEditOpacity]);
   if FEditing then Cursor := crSizeAll else Cursor := crDefault;
   if not FEditing then FAdjustPanel.Hide;
   Invalidate;
@@ -390,12 +390,12 @@ begin
   FClockTime := Now;
   FInfo := CalculateSchedule(FClockTime, ConfigSchedule(FConfig));
   if (OldState = ssWorking) and (FInfo.State = ssFinished) then
-    TrayMessage('今天辛苦了，下班时间到！');
+    TrayMessage(Tr('今天辛苦了，下班时间到！'));
   if GetTickCount64 >= FNextTrayUpdate then
   begin
     FNextTrayUpdate := GetTickCount64 + 1000;
-    FTray.Hint := UTF8String('妮挺萌哒 ') + CountdownText(FInfo.RemainingSeconds) +
-      UTF8String(' · 单击打开 / 右键菜单');
+    FTray.Hint := UTF8String(ProductName+' ') + CountdownText(FInfo.RemainingSeconds) +
+      UTF8String(Tr(' · 单击打开 / 右键菜单'));
   end;
   Invalidate;
   if not FEditing and (FComposition <> nil) then
@@ -405,7 +405,7 @@ begin
       on E: Exception do
       begin
         BeginEdit(nil);
-        TrayMessage('桌面画面更新失败，已恢复为可见的调整模式。' + E.Message);
+        TrayMessage(Tr('桌面画面更新失败，已恢复为可见的调整模式。') + E.Message);
       end;
     end;
 end;
@@ -438,7 +438,7 @@ begin
     FConfig.StartMinute := 540; FConfig.EndMinute := 1080;
     FConfig.MorningMinutes := 180; FConfig.AfternoonMinutes := 300;
     FConfig.DailyPayCents := 30000; FConfig.WorkDaysMask := 127;
-    FConfig.StartLabel := '上班'; FConfig.EndLabel := '下班'; FConfig.IncomeLabel := '收入';
+    FConfig.StartLabel := Tr('上班'); FConfig.EndLabel := Tr('下班'); FConfig.IncomeLabel := Tr('收入');
     FConfig.CurrencyText := ''; FConfig.TitleText := ''; FConfig.HeadingText := ''; FConfig.BadgeText := '';
     FClockTime := EncodeDate(2026, 12, 2) + EncodeTime(15, 35, 42, 253);
     FInfo := CalculateSchedule(FClockTime, ConfigSchedule(FConfig));
@@ -531,8 +531,8 @@ begin
   begin
     FConfig := OldConfig;
     BeginEdit(nil);
-    MessageDlg('暂时无法嵌入桌面', '没有找到可用的 Windows 壁纸层。' + LineEnding +
-      '请确认资源管理器正在运行，稍后再点“保存并嵌入桌面”。' +
+    MessageDlg(Tr('暂时无法嵌入桌面'), Tr('没有找到可用的 Windows 壁纸层。') + LineEnding +
+      Tr('请确认资源管理器正在运行，稍后再点“保存并嵌入桌面”。') +
       LineEnding + FRenderError, mtWarning, [mbOK], 0);
     Exit;
   end;
@@ -543,7 +543,7 @@ begin
     begin
       FConfig := OldConfig;
       BeginEdit(nil);
-      MessageDlg('保存失败', E.Message, mtError, [mbOK], 0);
+      MessageDlg(Tr('保存失败'), E.Message, mtError, [mbOK], 0);
     end;
   end;
 end;
@@ -552,7 +552,7 @@ procedure TCountdownForm.CancelEdit(Sender: TObject);
 begin
   if FEditing and FConfig.Docked then
   begin
-    if not AttachToDesktop then TrayMessage('桌面层暂不可用，请稍后再次保存。');
+    if not AttachToDesktop then TrayMessage(Tr('桌面层暂不可用，请稍后再次保存。'));
   end;
 end;
 
@@ -565,7 +565,7 @@ begin FConfig:=LoadConfig; UpdateMenuCaptions(nil); end;
 
 procedure TCountdownForm.TrayMessage(const AText: string);
 begin
-  FTray.BalloonTitle := '妮挺萌哒';
+  FTray.BalloonTitle := ProductName;
   FTray.BalloonHint := AText;
   FTray.BalloonFlags := bfInfo;
   FTray.ShowBalloonHint;

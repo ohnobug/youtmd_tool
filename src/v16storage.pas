@@ -1,7 +1,7 @@
 unit V16Storage;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Windows,fpjson,AppConfig,ConfigStore;
+uses AppLanguage, Classes,SysUtils,Windows,fpjson,AppConfig,ConfigStore;
 function StatePath(const Name:string):string;
 function LoadState(const Name:string):TJSONObject;
 procedure SaveState(const Name:string; O:TJSONObject);
@@ -31,7 +31,7 @@ begin SaveConfigValue(Name,O);end;
 function RandomSecret:string;
 var G:TGUID;
 begin
-  if CreateGUID(G)<>0 then raise Exception.Create('无法生成访问令牌');
+  if CreateGUID(G)<>0 then raise Exception.Create(Tr('无法生成访问令牌'));
   Result:=LowerCase(GUIDToString(G)); Result:=StringReplace(Result,'-','',[rfReplaceAll]);
   Result:=Copy(Result,2,32);
 end;

@@ -1,7 +1,7 @@
 unit ScreenSelector;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes, SysUtils, Math, Types, Windows, Forms, Controls, Graphics,
+uses AppLanguage, Classes, SysUtils, Math, Types, Windows, Forms, Controls, Graphics,
   StdCtrls, ExtCtrls, LCLType, LCLIntf, Clipbrd, FPImage, IntfGraphics, PopupPlacement, DesktopHost,WindowCaptureTarget;
 type
   TCaptureAction = (caNone, caCopy, caSave, caOcr, caPin, caRegion, caEdit);
@@ -185,7 +185,7 @@ begin
     B.SetBounds(8+I*84,6,78,32); B.Tag := I; B.OnClick := @ChooseAction;
   end;
   FStartLive := TButton.Create(Self); FStartLive.Parent := Self;
-  FStartLive.Caption := '开始推流'; FStartLive.Tag := 5;
+  FStartLive.Caption := Tr('开始推流'); FStartLive.Tag := 5;
   FStartLive.OnClick := @ChooseAction; FStartLive.Visible := False;
   FPointer:=Types.Point(0,0);
   FInspectorTimer:=TTimer.Create(Self); FInspectorTimer.Enabled:=False;
@@ -307,11 +307,11 @@ begin
   GetCursorPos(P); HintRect:=WorkAreaAt(P);
   OffsetRect(HintRect,-FBounds.Left,-FBounds.Top);
   case FMode of
-    smScreenshot:S:='拖动框选 · 松开后编辑 · 双击复制 · '+EditorShortcutCaption(eaPin)+' 贴到屏幕 · '+EditorShortcutCaption(eaCancel)+' 取消';
-    smRecording:S:='拖动框选录屏区域，松开后调整区域框 · '+EditorShortcutCaption(eaCancel)+' 取消';
-    smLive:S:='拖动框选直播区域，松开后调整区域框 · '+EditorShortcutCaption(eaCancel)+' 取消';
+    smScreenshot:S:=Tr('拖动框选 · 松开后编辑 · 双击复制 · ')+EditorShortcutCaption(eaPin)+Tr(' 贴到屏幕 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
+    smRecording:S:=Tr('拖动框选录屏区域，松开后调整区域框 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
+    smLive:S:=Tr('拖动框选直播区域，松开后调整区域框 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
   end;
-  if (FMode=smLive) and FSelected and not FStartLive.Visible then S:='请框选至少 100 × 44 的区域，再点击选框内的“开始推流”';
+  if (FMode=smLive) and FSelected and not FStartLive.Visible then S:=Tr('请框选至少 100 × 44 的区域，再点击选框内的“开始推流”');
   Canvas.Brush.Color:=$00251B11; Canvas.Font.Color:=clWhite;
   Canvas.TextOut(HintRect.Left+20,HintRect.Top+18,S);
   if FInspect then PaintInspector;
@@ -358,7 +358,7 @@ begin
   Canvas.FillRect(R.Left+12,R.Top+207,R.Left+25,R.Top+220); Canvas.Brush.Color:=$00251B11;
   Canvas.TextOut(R.Left+32,R.Top+203,PixelColorText(C,FHex));
   Canvas.Font.Size:=8; Canvas.Font.Color:=$00B9ACA0;
-  KeyHint:=EditorShortcutCaption(eaColorCopy)+' 复制 · '+EditorShortcutCaption(eaColorFormat)+' 切换';
+  KeyHint:=EditorShortcutCaption(eaColorCopy)+Tr(' 复制 · ')+EditorShortcutCaption(eaColorFormat)+Tr(' 切换');
   Source:=Types.Rect(R.Left+12,R.Top+228,R.Right-8,R.Bottom-3);Style:=Canvas.TextStyle;Style.SingleLine:=True;Style.EndEllipsis:=True;Style.Clipping:=True;
   Canvas.TextRect(Source,Source.Left,Source.Top,KeyHint,Style);Canvas.Font.Size:=10;
 end;

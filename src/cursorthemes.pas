@@ -4,7 +4,7 @@ Unit CursorThemes;
 
 Interface
 
-Uses Classes,SysUtils,Math,Windows,fpjson,jsonparser,FPImage,FPReadPNG,FPWritePNG,V16Storage,ToolsConfig;
+Uses AppLanguage, Classes,SysUtils,Math,Windows,fpjson,jsonparser,FPImage,FPReadPNG,FPWritePNG,V16Storage,ToolsConfig;
 
 Const CursorRoleCount = 17;
   CursorAnimationFrames = 12;
@@ -378,7 +378,7 @@ Begin
       End;
     C[I] := HCURSOR(LoadImageW(0,PWideChar(UTF8Decode(Path)),IMAGE_CURSOR,Round(40*FScale/100),Round(40*FScale
             /100),LR_LOADFROMFILE));
-    If C[I]=0 Then raise Exception.CreateFmt('无法加载光标状态 %d',[I]);
+    If C[I]=0 Then raise Exception.CreateFmt(Tr('无法加载光标状态 %d'),[I]);
 End;
 MarkDirty(True);
   // Set this before replacement begins: a partial failure must also restore
@@ -389,7 +389,7 @@ For I:=0 To 16 Do
     If Not ReplaceCursor(C[I],SystemCursorIDs[I])Then
       Begin
         Restore(False);
-        raise Exception.CreateFmt('系统不支持替换光标状态 %d',[I]);
+        raise Exception.CreateFmt(Tr('系统不支持替换光标状态 %d'),[I]);
       End;
     C[I] := 0;
   End;

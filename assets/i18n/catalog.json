@@ -207,6 +207,22 @@
     "ja": "チャット・ファイル共有",
     "ar": "الدردشة والملفات"
   },
+  "LED 数码": {
+    "zh-TW": "LED 數碼",
+    "en": "LED digits",
+    "ru": "LED",
+    "es": "LED",
+    "ja": "LEDデジタル",
+    "ar": "LED"
+  },
+  "PNG 图片|*.png": {
+    "zh-TW": "PNG 圖片|*.png",
+    "en": "PNG images|*.png",
+    "ru": "Изображения PNG|*.png",
+    "es": "Imágenes PNG|*.png",
+    "ja": "PNG画像|*.png",
+    "ar": "صور PNG|*.png"
+  },
   "RTMP AMF 字符串过长": {
     "zh-TW": "RTMP AMF 字串過長",
     "en": "RTMP AMF string is too long",
@@ -543,6 +559,14 @@
     "ja": "3",
     "ar": "ثلاثة"
   },
+  "三城时钟": {
+    "zh-TW": "三城時鐘",
+    "en": "Three cities",
+    "ru": "Три города",
+    "es": "Tres ciudades",
+    "ja": "トリシティクロック",
+    "ar": "ثلاث مدن"
+  },
   "上下班时间必须不同，且处于 00:00 至 23:59。": {
     "zh-TW": "上下班時間必須不同，且處於 00:00 至 23:59。",
     "en": "Commuting times must be different and fall between 00:00 and 23:59.",
@@ -598,6 +622,14 @@
     "es": "Después del trabajo",
     "ja": "仕事の後",
     "ar": "بعد العمل"
+  },
+  "下班倒计时": {
+    "zh-TW": "下班倒數計時",
+    "en": "Countdown to get off work",
+    "ru": "Обратный отсчет до работы",
+    "es": "Cuenta atrás para trabajar",
+    "ja": "出勤までのカウントダウン",
+    "ar": "العد التنازلي للعمل"
   },
   "下移": {
     "zh-TW": "下移",
@@ -655,6 +687,14 @@
     "ja": "フォーカスタイム",
     "ar": "وقت التركيز"
   },
+  "世界时钟列表": {
+    "zh-TW": "世界時鐘列表",
+    "en": "World clock list",
+    "ru": "Мировое время",
+    "es": "Hora mundial",
+    "ja": "世界時計一覧",
+    "ar": "التوقيت العالمي"
+  },
   "东京": {
     "zh-TW": "東京",
     "en": "Tokyo",
@@ -662,6 +702,22 @@
     "es": "Tokio",
     "ja": "東京",
     "ar": "طوكيو"
+  },
+  "中文数字圆盘": {
+    "zh-TW": "中文數位圓盤",
+    "en": "Chinese numeral dial",
+    "ru": "Китайские цифры",
+    "es": "Números chinos",
+    "ja": "漢数字ディスク",
+    "ar": "أرقام صينية"
+  },
+  "中止": {
+    "zh-TW": "中止",
+    "en": "Abort",
+    "ru": "Прервать",
+    "es": "Anular",
+    "ja": "中止",
+    "ar": "إيقاف"
   },
   "主显示器": {
     "zh-TW": "主顯示器",
@@ -761,8 +817,8 @@
   },
   "今日收入": {
     "zh-TW": "今日收入",
-    "en": "Today’s income",
-    "ru": "Сегодняшний доход",
+    "en": "Today's earnings",
+    "ru": "Доход за сегодня",
     "es": "Ingresos de hoy",
     "ja": "今日の収入",
     "ar": "دخل اليوم"
@@ -773,7 +829,7 @@
     "ru": "Пингвин",
     "es": "Pingüino",
     "ja": "ペンギン",
-    "ar": "البطريق"
+    "ar": "بطريق"
   },
   "休息分钟": {
     "zh-TW": "休息分鐘",
@@ -810,8 +866,8 @@
   "位置锁定": {
     "zh-TW": "位置鎖定",
     "en": "Position lock",
-    "ru": "Блокировка положения",
-    "es": "Bloqueo de posición",
+    "ru": "Закрепить",
+    "es": "Fijar posición",
     "ja": "位置ロック",
     "ar": "قفل الموضع"
   },
@@ -887,6 +943,14 @@
     "ja": "保存ディレクトリ",
     "ar": "حفظ الدليل"
   },
+  "信息": {
+    "zh-TW": "資訊",
+    "en": "Information",
+    "ru": "Информация",
+    "es": "Información",
+    "ja": "情報",
+    "ar": "معلومات"
+  },
   "倒数计时器": {
     "zh-TW": "倒數計時器",
     "en": "Countdown timer",
@@ -902,6 +966,14 @@
     "es": "Cuenta regresiva",
     "ja": "カウントダウン",
     "ar": "العد التنازلي"
+  },
+  "倒计时器": {
+    "zh-TW": "倒數計時器",
+    "en": "Countdown timer",
+    "ru": "Таймер",
+    "es": "Temporizador",
+    "ja": "カウントダウンタイマー",
+    "ar": "مؤقت"
   },
   "停止": {
     "zh-TW": "停止",
@@ -965,7 +1037,7 @@
     "ru": "Пиксельный меч",
     "es": "Espada de píxeles",
     "ja": "ピクセルソード",
-    "ar": "بكسل السيف"
+    "ar": "سيف بكسل"
   },
   "像素放大镜（按住）": {
     "zh-TW": "像素放大鏡（按住）",
@@ -981,7 +1053,7 @@
     "ru": "Пиксельное сердце",
     "es": "Corazón de píxel",
     "ja": "ピクセルハート",
-    "ar": "بكسل القلب"
+    "ar": "قلب بكسل"
   },
   "允许上传": {
     "zh-TW": "允許上傳",
@@ -993,19 +1065,19 @@
   },
   "光标状态 · 17种": {
     "zh-TW": "遊標狀態 · 17種",
-    "en": "Cursor status · 17 types",
-    "ru": "Статус курсора · 17 типов",
+    "en": "17 cursor roles",
+    "ru": "17 состояний",
     "es": "Estado del cursor · 17 tipos",
     "ja": "カーソルステータス・17種類",
     "ar": "حالة المؤشر · 17 نوعًا"
   },
   "兔兔甜心": {
     "zh-TW": "兔兔甜心",
-    "en": "Bunny Sweetheart",
-    "ru": "Зайка, милая",
-    "es": "Conejito cariño",
+    "en": "Bunny",
+    "ru": "Кролик",
+    "es": "Conejito",
     "ja": "バニースイートハート",
-    "ar": "حبيب الارنب"
+    "ar": "أرنب"
   },
   "全局快捷键": {
     "zh-TW": "全域快捷鍵",
@@ -1033,11 +1105,11 @@
   },
   "全部|萌宠|甜美自然|像素与个性": {
     "zh-TW": "全部|萌寵|甜美自然|像素與個性",
-    "en": "All|Cute Pets|Sweet and Natural|Pixels and Personality",
-    "ru": "Все|Милые домашние животные|Сладкие и натуральные|Пиксели и индивидуальность",
-    "es": "Todo|Mascotas lindas|Dulces y naturales|Píxeles y personalidad",
-    "ja": "すべて|かわいいペット|スイートでナチュラル|ピクセルと個性",
-    "ar": "الكل|الحيوانات الأليفة اللطيفة|حلوة وطبيعية|البكسل والشخصية"
+    "en": "All|Pets|Nature|Pixel & fun",
+    "ru": "Все|Питомцы|Природа|Пиксели",
+    "es": "Todos|Mascotas|Naturaleza|Píxel",
+    "ja": "すべて|ペット|ナチュラル|ピクセル",
+    "ar": "الكل|حيوانات|طبيعة|بكسل"
   },
   "八": {
     "zh-TW": "八",
@@ -1521,11 +1593,35 @@
   },
   "原生便携版": {
     "zh-TW": "原生便攜版",
-    "en": "Native portable version",
+    "en": "Portable",
     "ru": "Собственная портативная версия",
     "es": "Versión portátil nativa",
     "ja": "ネイティブポータブルバージョン",
     "ar": "النسخة المحمولة الأصلية"
+  },
+  "双城指针": {
+    "zh-TW": "雙城指針",
+    "en": "Two-city analog",
+    "ru": "Два циферблата",
+    "es": "Ciudades analógicas",
+    "ja": "ツインシティ ポインター",
+    "ar": "عقارب مدينتين"
+  },
+  "双城时钟": {
+    "zh-TW": "雙城時鐘",
+    "en": "Two cities",
+    "ru": "Два города",
+    "es": "Dos ciudades",
+    "ja": "ツインシティクロック",
+    "ar": "مدينتان"
+  },
+  "双色几何圆盘": {
+    "zh-TW": "雙色幾何圓盤",
+    "en": "Two-tone dial",
+    "ru": "Двухцветный",
+    "es": "Geometría bicolor",
+    "ja": "2色の幾何学的なディスク",
+    "ar": "هندسة بلونين"
   },
   "取消": {
     "zh-TW": "取消",
@@ -1583,6 +1679,14 @@
     "ja": "名前",
     "ar": "الاسم"
   },
+  "否": {
+    "zh-TW": "否",
+    "en": "No",
+    "ru": "Нет",
+    "es": "No",
+    "ja": "いいえ",
+    "ar": "لا"
+  },
   "启动程序路径无效": {
     "zh-TW": "啟動程式路徑無效",
     "en": "Invalid launcher path",
@@ -1609,11 +1713,11 @@
   },
   "启用嵌入": {
     "zh-TW": "啟用嵌入",
-    "en": "Enable embedding",
-    "ru": "Включить встраивание",
-    "es": "Habilitar incrustación",
+    "en": "Show on desktop",
+    "ru": "На рабочем столе",
+    "es": "Mostrar en escritorio",
     "ja": "埋め込みを有効にする",
-    "ar": "تمكين التضمين"
+    "ar": "عرض على المكتب"
   },
   "启用自定义": {
     "zh-TW": "啟用自訂",
@@ -1678,6 +1782,22 @@
     "es": "El tamaño de la imagen no es válido o es demasiado grande.",
     "ja": "画像サイズが無効か大きすぎます。",
     "ar": "حجم الصورة غير صالح أو كبير جدًا."
+  },
+  "圆环时钟": {
+    "zh-TW": "圓環時鐘",
+    "en": "Ring clock",
+    "ru": "Кольцевые",
+    "es": "Reloj circular",
+    "ja": "リングクロック",
+    "ar": "ساعة دائرية"
+  },
+  "圆盘时钟": {
+    "zh-TW": "圓盤時鐘",
+    "en": "Disc clock",
+    "ru": "Дисковые часы",
+    "es": "Reloj de disco",
+    "ja": "ディスククロック",
+    "ar": "الساعة القرصية"
   },
   "圣保罗": {
     "zh-TW": "聖保羅",
@@ -1831,6 +1951,38 @@
     "ja": "ライブブロードキャストアドレスをコピーする",
     "ar": "انسخ عنوان البث المباشر"
   },
+  "复古米色圆盘": {
+    "zh-TW": "復古米色圓盤",
+    "en": "Retro beige dial",
+    "ru": "Винтажный",
+    "es": "Esfera vintage",
+    "ja": "ヴィンテージベージュディスク",
+    "ar": "قرص كلاسيكي"
+  },
+  "复古翻页": {
+    "zh-TW": "復古翻頁",
+    "en": "Retro flip",
+    "ru": "Перекидные",
+    "es": "Reloj abatible",
+    "ja": "レトロなページめくり",
+    "ar": "ساعة قلاب"
+  },
+  "多国时钟": {
+    "zh-TW": "多國時鐘",
+    "en": "Multi-national clock",
+    "ru": "Многонациональные часы",
+    "es": "Reloj multinacional",
+    "ja": "多国籍時計",
+    "ar": "الساعة المتعددة الجنسيات"
+  },
+  "夜光运动圆盘": {
+    "zh-TW": "夜光運動圓盤",
+    "en": "Luminous sports dial",
+    "ru": "Спортивный",
+    "es": "Esfera deportiva",
+    "ja": "蓄光スポーツディスク",
+    "ar": "قرص رياضي"
+  },
   "大小": {
     "zh-TW": "大小",
     "en": "Size",
@@ -1849,11 +2001,11 @@
   },
   "奶油小鸭": {
     "zh-TW": "奶油小鴨",
-    "en": "Cream duck",
-    "ru": "Кремовая утка",
-    "es": "Pato crema",
+    "en": "Duckling",
+    "ru": "Утёнок",
+    "es": "Patito",
     "ja": "クリームダック",
-    "ar": "بط كريم"
+    "ar": "بطة"
   },
   "字": {
     "zh-TW": "字",
@@ -1873,11 +2025,11 @@
   },
   "安装 / 修复组件": {
     "zh-TW": "安裝 / 修復組件",
-    "en": "Install/repair components",
-    "ru": "Установка/ремонт компонентов",
-    "es": "Instalar/reparar componentes",
-    "ja": "コンポーネントのインストール/修復",
-    "ar": "تركيب/إصلاح المكونات"
+    "en": "Install / repair",
+    "ru": "Установить",
+    "es": "Instalar / reparar",
+    "ja": "インストール",
+    "ar": "تثبيت / إصلاح"
   },
   "完成": {
     "zh-TW": "完成",
@@ -1905,11 +2057,11 @@
   },
   "实时体验": {
     "zh-TW": "即時體驗",
-    "en": "Real-time experience",
-    "ru": "Опыт в реальном времени",
+    "en": "Live preview",
+    "ru": "Просмотр",
     "es": "Experiencia en tiempo real",
     "ja": "リアルタイム体験",
-    "ar": "تجربة في الوقت الحقيقي"
+    "ar": "معاينة"
   },
   "宽 × 高": {
     "zh-TW": "寬 × 高",
@@ -1921,19 +2073,19 @@
   },
   "小恐龙": {
     "zh-TW": "小恐龍",
-    "en": "Little dinosaur",
-    "ru": "Маленький динозавр",
-    "es": "Pequeño dinosaurio",
+    "en": "Dinosaur",
+    "ru": "Динозавр",
+    "es": "Dinosaurio",
     "ja": "小さな恐竜",
-    "ar": "ديناصور صغير"
+    "ar": "ديناصور"
   },
   "小熊": {
     "zh-TW": "小熊",
-    "en": "Little Bear",
+    "en": "Bear",
     "ru": "Маленький Медведь",
     "es": "Osito",
     "ja": "リトルベア",
-    "ar": "الدب الصغير"
+    "ar": "دب"
   },
   "尺寸": {
     "zh-TW": "尺寸",
@@ -1982,6 +2134,22 @@
     "es": "Días laborables %d días/semana",
     "ja": "営業日 %d 日/週",
     "ar": "أيام العمل %d يوم/أسبوع"
+  },
+  "工作日历": {
+    "zh-TW": "工作日曆",
+    "en": "Work calendar",
+    "ru": "Рабочий календарь",
+    "es": "Calendario laboral",
+    "ja": "勤務カレンダー",
+    "ar": "تقويم العمل"
+  },
+  "工作进度条": {
+    "zh-TW": "工作進度條",
+    "en": "Work progress",
+    "ru": "Прогресс дня",
+    "es": "Progreso laboral",
+    "ja": "作業進捗バー",
+    "ar": "تقدم العمل"
   },
   "工具条不透明度": {
     "zh-TW": "工具条不透明度",
@@ -2033,11 +2201,11 @@
   },
   "已启用|全部|圆盘时钟|普通时钟|下班倒计时|计时工具|多国时钟": {
     "zh-TW": "已启用|全部|圆盘时钟|普通时钟|下班倒计时|计时工具|多国时钟",
-    "en": "Enabled|All|Disc clock|Ordinary clock|Countdown to get off work|Timekeeping tools|Multinational clocks",
-    "ru": "Включено|Все|Дисковые часы|Обычные часы|Обратный отсчет до работы|Инструменты хронометража|Многонациональные часы",
-    "es": "Habilitado|Todos|Reloj de disco|Reloj ordinario|Cuenta regresiva para trabajar|Herramientas de cronometraje|Relojes multinacionales",
-    "ja": "有効|すべて|ディスククロック|通常の時計|動作までのカウントダウン|計時ツール|多国籍時計",
-    "ar": "ممكّن|الكل|ساعة القرص|الساعة العادية|العد التنازلي للعمل|أدوات ضبط الوقت|الساعات المتعددة الجنسيات"
+    "en": "Enabled|All|Dial|Digital|Work|Timers|World",
+    "ru": "Включено|Все|Циферблат|Цифровые|Работа|Таймеры|Мир",
+    "es": "Activos|Todos|Esfera|Digital|Trabajo|Temporiz.|Mundo",
+    "ja": "有効|すべて|アナログ|デジタル|仕事|タイマー|世界時計",
+    "ar": "مفعّل|الكل|عقارب|رقمية|العمل|مؤقتات|العالم"
   },
   "已就绪": {
     "zh-TW": "已就緒",
@@ -2078,6 +2246,14 @@
     "es": "Velocidad de fotogramas",
     "ja": "フレームレート",
     "ar": "معدل الإطارات"
+  },
+  "帮助": {
+    "zh-TW": "說明",
+    "en": "Help",
+    "ru": "Справка",
+    "es": "Ayuda",
+    "ja": "ヘルプ",
+    "ar": "مساعدة"
   },
   "帮助与关于": {
     "zh-TW": "說明與關於",
@@ -2241,9 +2417,9 @@
   },
   "开机启动": {
     "zh-TW": "開機啟動",
-    "en": "Power on and start",
-    "ru": "Включение и запуск.",
-    "es": "Encendido y arranque",
+    "en": "Start with Windows",
+    "ru": "Запуск с Windows",
+    "es": "Iniciar con Windows",
     "ja": "電源を入れて起動する",
     "ar": "قم بالتشغيل والبدء"
   },
@@ -2471,6 +2647,14 @@
     "ja": "F1、F2、F3 または Ctrl+Alt+A の形式でショートカット キーを入力してください。 F12 はシステム予約キーです。",
     "ar": "يرجى ملء مفاتيح الاختصار على شكل F1 أو F2 أو F3 أو Ctrl+Alt+A؛ F12 هو مفتاح محجوز للنظام."
   },
+  "忽略": {
+    "zh-TW": "忽略",
+    "en": "Ignore",
+    "ru": "Пропустить",
+    "es": "Omitir",
+    "ja": "無視",
+    "ar": "تجاهل"
+  },
   "恢复窗口": {
     "zh-TW": "恢復窗口",
     "en": "Recovery window",
@@ -2671,6 +2855,14 @@
     "ja": "リンクを開く",
     "ar": "فتح الرابط"
   },
+  "扫码打开 · 妮挺萌哒": {
+    "zh-TW": "掃碼開啟 · 妮挺萌哒",
+    "en": "Scan to open · 妮挺萌哒",
+    "ru": "Открыть по QR-коду · 妮挺萌哒",
+    "es": "Escanear para abrir · 妮挺萌哒",
+    "ja": "読み取って開く · 妮挺萌哒",
+    "ar": "المسح للفتح · 妮挺萌哒"
+  },
   "找不到直播控制组件，请完整解压 Windows ZIP。": {
     "zh-TW": "找不到直播控制元件，請完整解壓縮 Windows ZIP。",
     "en": "The live broadcast control component cannot be found, please completely unzip the Windows ZIP.",
@@ -2703,6 +2895,14 @@
     "ja": "枠をドラッグしてライブ配信エリアを選択し、放してエリア枠を調整・ ",
     "ar": "اسحب الإطار لتحديد منطقة البث المباشر، وقم بتحرير إطار المنطقة وضبطه · "
   },
+  "指针秒表": {
+    "zh-TW": "指針秒錶",
+    "en": "Analog stopwatch",
+    "ru": "Стрелочный секундомер",
+    "es": "Cronómetro analógico",
+    "ja": "アナログストップウォッチ",
+    "ar": "إيقاف بالعقارب"
+  },
   "指针颜色": {
     "zh-TW": "指針顏色",
     "en": "Pointer color",
@@ -2713,11 +2913,11 @@
   },
   "换背景": {
     "zh-TW": "換背景",
-    "en": "Change background",
-    "ru": "Изменить фон",
-    "es": "Cambiar fondo",
-    "ja": "背景を変更する",
-    "ar": "تغيير الخلفية"
+    "en": "Theme",
+    "ru": "Фон",
+    "es": "Fondo",
+    "ja": "背景",
+    "ar": "الخلفية"
   },
   "提交 Issue ↗": {
     "zh-TW": "提交 Issue ↗",
@@ -2799,6 +2999,14 @@
     "ja": "収入",
     "ar": "الدخل"
   },
+  "收入与倒计时": {
+    "zh-TW": "收入與倒數計時",
+    "en": "Earnings & countdown",
+    "ru": "Доход и отсчёт",
+    "es": "Ingresos y cuenta",
+    "ja": "収入とカウントダウン",
+    "ar": "الدخل والعد"
+  },
   "收入标签": {
     "zh-TW": "收入標籤",
     "en": "Revenue tag",
@@ -2854,6 +3062,22 @@
     "es": "El rango de valores es de %d a %d",
     "ja": "値の範囲は %d ～ %d です",
     "ar": "يتراوح نطاق القيمة من %d إلى %d"
+  },
+  "数字倒计时": {
+    "zh-TW": "數位倒數",
+    "en": "Digital countdown",
+    "ru": "Обратный отсчёт",
+    "es": "Cuenta regresiva",
+    "ja": "デジタルカウントダウン",
+    "ar": "عد تنازلي"
+  },
+  "数字秒表": {
+    "zh-TW": "數位秒錶",
+    "en": "Digital stopwatch",
+    "ru": "Секундомер",
+    "es": "Cronómetro",
+    "ja": "デジタルストップウォッチ",
+    "ar": "ساعة إيقاف"
   },
   "文件": {
     "zh-TW": "文件",
@@ -3135,6 +3359,14 @@
     "ja": "日",
     "ar": "يوم"
   },
+  "日期时钟": {
+    "zh-TW": "日期時鐘",
+    "en": "Date clock",
+    "ru": "Дата и время",
+    "es": "Fecha y hora",
+    "ja": "日付時計",
+    "ar": "التاريخ والوقت"
+  },
   "日薪范围为 0 至 1,000,000 元。": {
     "zh-TW": "日薪範圍為 0 至 1,000,000 元。",
     "en": "Daily salary range is NT$0 to NT$1,000,000.",
@@ -3201,11 +3433,19 @@
   },
   "星星魔法": {
     "zh-TW": "星星魔法",
-    "en": "Star Magic",
+    "en": "Magic stars",
     "ru": "Звездная магия",
     "es": "Magia estelar",
     "ja": "スターマジック",
-    "ar": "ستار ماجيك"
+    "ar": "نجوم"
+  },
+  "是": {
+    "zh-TW": "是",
+    "en": "Yes",
+    "ru": "Да",
+    "es": "Sí",
+    "ja": "はい",
+    "ar": "نعم"
   },
   "显示/隐藏": {
     "zh-TW": "顯示/隱藏",
@@ -3278,6 +3518,14 @@
     "es": "Idioma de visualización",
     "ja": "表示言語",
     "ar": "لغة العرض"
+  },
+  "普通时钟": {
+    "zh-TW": "普通時鐘",
+    "en": "Ordinary clock",
+    "ru": "Обычные часы",
+    "es": "Reloj ordinario",
+    "ja": "通常の時計",
+    "ar": "الساعة العادية"
   },
   "暂停": {
     "zh-TW": "暫停",
@@ -3583,13 +3831,37 @@
     "ja": "ローカル生放送サービスが応答しない",
     "ar": "خدمة البث المباشر المحلية لا تستجيب"
   },
+  "极简数字": {
+    "zh-TW": "極簡數字",
+    "en": "Minimal digits",
+    "ru": "Цифровые",
+    "es": "Digital minimalista",
+    "ja": "ミニマルな数字",
+    "ar": "رقمية بسيطة"
+  },
+  "极简深色圆盘": {
+    "zh-TW": "極簡深色圓盤",
+    "en": "Minimal dark dial",
+    "ru": "Тёмный циферблат",
+    "es": "Esfera oscura",
+    "ja": "ミニマリストダークディスク",
+    "ar": "قرص داكن"
+  },
+  "极细字体": {
+    "zh-TW": "極細字體",
+    "en": "Thin type",
+    "ru": "Тонкий шрифт",
+    "es": "Tipografía fina",
+    "ja": "非常に細いフォント",
+    "ar": "خط رفيع"
+  },
   "柴犬日常": {
     "zh-TW": "柴犬日常",
-    "en": "Shiba Inu daily life",
-    "ru": "Повседневная жизнь сиба-ину",
-    "es": "La vida cotidiana de Shiba Inu",
+    "en": "Shiba Inu",
+    "ru": "Сиба-ину",
+    "es": "Shiba inu",
     "ja": "柴犬の日常",
-    "ar": "حياة شيبا إينو اليومية"
+    "ar": "شيبا"
   },
   "标注颜色": {
     "zh-TW": "標示顏色",
@@ -3626,10 +3898,10 @@
   "桌面与外观": {
     "zh-TW": "桌面與外觀",
     "en": "Desktop and appearance",
-    "ru": "Рабочий стол и внешний вид",
-    "es": "Escritorio y apariencia",
+    "ru": "Вид и положение",
+    "es": "Aspecto y posición",
     "ja": "デスクトップと外観",
-    "ar": "سطح المكتب والمظهر"
+    "ar": "المظهر والموضع"
   },
   "桌面层暂不可用，请稍后再次保存。": {
     "zh-TW": "桌面層暫不可用，請稍後再儲存。",
@@ -3769,11 +4041,11 @@
   },
   "正常选择|帮助选择|后台运行|忙碌等待|精确选择|文本选择|手写|不可用|垂直调整|水平调整|对角调整Ⅰ|对角调整Ⅱ|移动|候选选择|链接选择|位置选择|人员选择": {
     "zh-TW": "正常選擇|幫助選擇|後台運行|忙碌等待|精確選擇|文字選擇|手寫|不可用|垂直調整|水平調整|對角調整Ⅰ|對角調整Ⅱ|移動|候選選擇|連結選擇|位置選擇|人員選擇",
-    "en": "Normal selection | Help selection | Background running | Busy waiting | Precise selection | Text selection | Handwriting | Unavailable | Vertical adjustment | Horizontal adjustment | Diagonal adjustment I | Diagonal adjustment II | Move | Candidate selection | Link selection | Position selection | Person selection",
-    "ru": "Обычный выбор | Помощь в выборе | Фон работает | Занят ожиданием | Точный выбор | Выбор текста | Почерк | Недоступно | Вертикальная регулировка | Горизонтальная регулировка | Регулировка по диагонали I | Диагональная регулировка II | Переместить | Отбор кандидатов | Выбор ссылки | Выбор позиции | Выбор человека",
+    "en": "Normal|Help|Working|Busy|Precision|Text|Pen|Unavailable|Vertical|Horizontal|Diagonal 1|Diagonal 2|Move|Alternate|Link|Location|Person",
+    "ru": "Обычный|Справка|Фон|Занят|Точный|Текст|Перо|Недоступен|Вертикаль|Горизонталь|Диагональ 1|Диагональ 2|Перенос|Выбор|Ссылка|Место|Человек",
     "es": "Selección normal | Selección de ayuda | Fondo corriendo | Ocupado esperando | Selección precisa | Selección de texto | Escritura a mano | No disponible | Ajuste vertical | Ajuste horizontal | Ajuste diagonal I | Ajuste diagonal II | Mover | Selección de candidatos | Selección de enlaces | Selección de puesto | Selección de persona",
     "ja": "通常選択 |ヘルプの選択 |バックグラウンドで実行中 |忙しい待ち時間 |正確な選択 |テキストの選択 |手書き |利用不可 |垂直調整 |水平調整 |対角調整 I |対角線調整Ⅱ |移動 |候補者の選定 |リンクの選択 |ポジションの選択 |人物選定",
-    "ar": "الاختيار العادي | مساعدة في الاختيار | تشغيل الخلفية | انتظار مشغول | اختيار دقيق | اختيار النص | الكتابة اليدوية | غير متاح | التعديل الرأسي | التعديل الأفقي | تعديل قطري أنا | تعديل قطري II | تحرك | اختيار المرشح | اختيار الرابط | اختيار المنصب | اختيار الشخص"
+    "ar": "عادي|مساعدة|خلفية|انتظار|دقيق|نص|قلم|غير متاح|رأسي|أفقي|قطري ١|قطري ٢|تحريك|بديل|رابط|موقع|شخص"
   },
   "此位置不支持安全回收，文件未删除。": {
     "zh-TW": "此位置不支援安全回收，檔案未刪除。",
@@ -3791,6 +4063,14 @@
     "ja": "日給",
     "ar": "الأجور اليومية"
   },
+  "毫秒秒表": {
+    "zh-TW": "毫秒秒錶",
+    "en": "Millisecond stopwatch",
+    "ru": "Миллисекунды",
+    "es": "Milisegundos",
+    "ja": "ミリ秒ストップウォッチ",
+    "ar": "ميلي ثانية"
+  },
   "水平翻转": {
     "zh-TW": "水平翻轉",
     "en": "Horizontal flip",
@@ -3806,6 +4086,14 @@
     "es": "Gotas de agua",
     "ja": "水滴",
     "ar": "قطرات الماء"
+  },
+  "沙漏计时": {
+    "zh-TW": "沙漏計時",
+    "en": "Hourglass timer",
+    "ru": "Песочные часы",
+    "es": "Reloj de arena",
+    "ja": "砂時計のタイミング",
+    "ar": "ساعة رملية"
   },
   "没有可识别的图像。": {
     "zh-TW": "沒有可辨識的影像。",
@@ -3921,11 +4209,11 @@
   },
   "熊猫国宝": {
     "zh-TW": "熊貓國寶",
-    "en": "Panda National Treasure",
-    "ru": "Национальное достояние панды",
-    "es": "Tesoro Nacional Panda",
+    "en": "Panda",
+    "ru": "Панда",
+    "es": "Panda",
     "ja": "パンダ国宝",
-    "ar": "الباندا الكنز الوطني"
+    "ar": "باندا"
   },
   "爱坤": {
     "zh-TW": "愛坤",
@@ -3941,15 +4229,39 @@
     "ru": "Лиса",
     "es": "zorro",
     "ja": "キツネ",
-    "ar": "فوكس"
+    "ar": "ثعلب"
   },
   "猫爪萌喵": {
     "zh-TW": "貓爪萌喵",
-    "en": "Cat Claw Cute Meow",
-    "ru": "Кошачий коготь Милое мяу",
-    "es": "Uña de gato Lindo maullido",
+    "en": "Cat paw",
+    "ru": "Кошачья лапка",
+    "es": "Gatito",
     "ja": "キャットクロー かわいいニャー",
-    "ar": "مواء لطيف مخلب القط"
+    "ar": "مخلب قط"
+  },
+  "环形倒计时": {
+    "zh-TW": "環形倒數計時",
+    "en": "Ring countdown",
+    "ru": "Кольцевой отсчёт",
+    "es": "Cuenta circular",
+    "ja": "リングカウントダウン",
+    "ar": "عد دائري"
+  },
+  "现代白色圆盘": {
+    "zh-TW": "現代白色圓盤",
+    "en": "Modern white dial",
+    "ru": "Белый циферблат",
+    "es": "Esfera blanca",
+    "ja": "モダンホワイトディスク",
+    "ar": "قرص أبيض"
+  },
+  "瑞士铁路圆盘": {
+    "zh-TW": "瑞士鐵路圓盤",
+    "en": "Swiss railway dial",
+    "ru": "Швейцарский",
+    "es": "Ferrocarril suizo",
+    "ja": "スイス鉄道ディスク",
+    "ar": "السكك السويسرية"
   },
   "画笔": {
     "zh-TW": "畫筆",
@@ -4006,6 +4318,14 @@
     "es": "Idioma de la interfaz",
     "ja": "表示言語",
     "ar": "لغة الواجهة"
+  },
+  "番茄钟": {
+    "zh-TW": "番茄鐘",
+    "en": "Pomodoro timer",
+    "ru": "Помодоро",
+    "es": "Pomodoro",
+    "ja": "ポモドーロ",
+    "ar": "بومودورو"
   },
   "白色": {
     "zh-TW": "白色",
@@ -4190,6 +4510,22 @@
     "es": "Rectángulo",
     "ja": "長方形",
     "ar": "مستطيل"
+  },
+  "确定": {
+    "zh-TW": "確定",
+    "en": "OK",
+    "ru": "ОК",
+    "es": "Aceptar",
+    "ja": "OK",
+    "ar": "موافق"
+  },
+  "确认": {
+    "zh-TW": "確認",
+    "en": "Confirm",
+    "ru": "Подтверждение",
+    "es": "Confirmar",
+    "ja": "確認",
+    "ar": "تأكيد"
   },
   "确认删除“": {
     "zh-TW": "確認刪除“",
@@ -4415,6 +4751,14 @@
     "ja": "コンポーネント管理",
     "ar": "إدارة المكونات"
   },
+  "经典指针": {
+    "zh-TW": "經典指針",
+    "en": "Classic hands",
+    "ru": "Классические стрелки",
+    "es": "Analógico clásico",
+    "ja": "クラシック ポインター",
+    "ar": "عقارب كلاسيكية"
+  },
   "经典箭头": {
     "zh-TW": "經典箭頭",
     "en": "Classic Arrow",
@@ -4607,6 +4951,14 @@
     "ja": "ネットワークの初期化に失敗しました",
     "ar": "فشلت تهيئة الشبكة"
   },
+  "罗马数字圆盘": {
+    "zh-TW": "羅馬數位圓盤",
+    "en": "Roman numeral dial",
+    "ru": "Римские цифры",
+    "es": "Números romanos",
+    "ja": "ローマ数字ディスク",
+    "ar": "أرقام رومانية"
+  },
   "置顶": {
     "zh-TW": "置頂",
     "en": "Pin to top",
@@ -4727,6 +5079,14 @@
     "ja": "ブルー",
     "ar": "الأزرق"
   },
+  "蓝色仪表圆盘": {
+    "zh-TW": "藍色儀表圓盤",
+    "en": "Blue instrument dial",
+    "ru": "Синий циферблат",
+    "es": "Esfera azul",
+    "ja": "青色のインストディスク",
+    "ar": "قرص أزرق"
+  },
   "蘑菇": {
     "zh-TW": "蘑菇",
     "en": "Mushroom",
@@ -4741,7 +5101,7 @@
     "ru": "Персик",
     "es": "Melocotón",
     "ja": "ピーチ",
-    "ar": "الخوخ"
+    "ar": "خوخ"
   },
   "表盘设置": {
     "zh-TW": "錶盤設定",
@@ -4783,6 +5143,14 @@
     "ja": "閲覧アドレスがコピーされました",
     "ar": "تم نسخ عنوان المشاهدة"
   },
+  "警告": {
+    "zh-TW": "警告",
+    "en": "Warning",
+    "ru": "Предупреждение",
+    "es": "Advertencia",
+    "ja": "警告",
+    "ar": "تحذير"
+  },
   "计时": {
     "zh-TW": "計時",
     "en": "Timing",
@@ -4790,6 +5158,14 @@
     "es": "Sincronización",
     "ja": "タイミング",
     "ar": "التوقيت"
+  },
+  "计时工具": {
+    "zh-TW": "計時工具",
+    "en": "Timing tools",
+    "ru": "Инструменты синхронизации",
+    "es": "Herramientas de sincronización",
+    "ja": "タイミングツール",
+    "ar": "أدوات التوقيت"
   },
   "计时范围为 1 秒至 7 天": {
     "zh-TW": "計時範圍為 1 秒至 7 天",
@@ -5079,6 +5455,14 @@
     "ja": "QRコードの識別",
     "ar": "تحديد رمز الاستجابة السريعة"
   },
+  "识别二维码 · 妮挺萌哒": {
+    "zh-TW": "辨識QR碼 · 妮挺萌哒",
+    "en": "Recognize QR codes · 妮挺萌哒",
+    "ru": "Распознать QR-код · 妮挺萌哒",
+    "es": "Leer códigos QR · 妮挺萌哒",
+    "ja": "QRコードを読み取る · 妮挺萌哒",
+    "ar": "قراءة رمز QR · 妮挺萌哒"
+  },
   "识别到 %d 个二维码": {
     "zh-TW": "辨識到 %d 個二維碼",
     "en": "%d QR codes recognized",
@@ -5129,8 +5513,8 @@
   },
   "识字组件": {
     "zh-TW": "識字組件",
-    "en": "Literacy component",
-    "ru": "Компонент грамотности",
+    "en": "Text recognition",
+    "ru": "Распознавание текста",
     "es": "Componente de alfabetización",
     "ja": "識字能力の要素",
     "ar": "عنصر محو الأمية"
@@ -5369,11 +5753,11 @@
   },
   "赛博霓虹": {
     "zh-TW": "賽博霓虹",
-    "en": "Cyberneon",
+    "en": "Neon",
     "ru": "Кибернеон",
     "es": "Ciberneón",
     "ja": "サイバネオン",
-    "ar": "سايبرنيون"
+    "ar": "نيون"
   },
   "距离": {
     "zh-TW": "距離",
@@ -5479,6 +5863,14 @@
     "ja": "透明度(%)",
     "ar": "الشفافية (%)"
   },
+  "透明线框圆盘": {
+    "zh-TW": "透明線框圓盤",
+    "en": "Transparent dial",
+    "ru": "Контурный",
+    "es": "Esfera transparente",
+    "ja": "透明ワイヤーフレームディスク",
+    "ar": "قرص شفاف"
+  },
   "通用": {
     "zh-TW": "一般",
     "en": "General",
@@ -5559,6 +5951,14 @@
     "ja": "エリアの再選択",
     "ar": "إعادة تحديد المنطقة"
   },
+  "重试": {
+    "zh-TW": "重試",
+    "en": "Retry",
+    "ru": "Повторить",
+    "es": "Reintentar",
+    "ja": "再試行",
+    "ar": "إعادة المحاولة"
+  },
   "金额前缀": {
     "zh-TW": "金額前綴",
     "en": "Amount prefix",
@@ -5575,6 +5975,14 @@
     "ja": "ロック位置",
     "ar": "موضع القفل"
   },
+  "错误": {
+    "zh-TW": "錯誤",
+    "en": "Error",
+    "ru": "Ошибка",
+    "es": "Error",
+    "ja": "エラー",
+    "ar": "خطأ"
+  },
   "问题反馈": {
     "zh-TW": "問題回饋",
     "en": "Problem feedback",
@@ -5583,17 +5991,33 @@
     "ja": "問題のフィードバック",
     "ar": "ردود الفعل المشكلة"
   },
+  "阿拉伯数字圆盘": {
+    "zh-TW": "阿拉伯數位圓盤",
+    "en": "Arabic numeral dial",
+    "ru": "Арабские цифры",
+    "es": "Números arábigos",
+    "ja": "アラビア数字ディスク",
+    "ar": "أرقام عربية"
+  },
+  "霓虹时钟": {
+    "zh-TW": "霓虹時鐘",
+    "en": "Neon clock",
+    "ru": "Неон",
+    "es": "Neón",
+    "ja": "ネオン時計",
+    "ar": "نيون"
+  },
   "青蛙": {
     "zh-TW": "青蛙",
     "en": "Frog",
     "ru": "Лягушка",
     "es": "Rana",
     "ja": "カエル",
-    "ar": "الضفدع"
+    "ar": "ضفدع"
   },
   "项目与联系": {
     "zh-TW": "項目與聯繫",
-    "en": "Projects and Contacts",
+    "en": "Project & contact",
     "ru": "Проекты и контакты",
     "es": "Proyectos y Contactos",
     "ja": "プロジェクトと連絡先",
@@ -5647,13 +6071,21 @@
     "ja": "ブラック",
     "ar": "أسود"
   },
+  "黑金圆盘": {
+    "zh-TW": "黑金圓盤",
+    "en": "Black & gold dial",
+    "ru": "Чёрный с золотом",
+    "es": "Negro y oro",
+    "ja": "ブラックゴールドディスク",
+    "ar": "أسود وذهبي"
+  },
   "黑金简约": {
     "zh-TW": "黑金簡約",
-    "en": "Black gold simplicity",
-    "ru": "Простота черного золота",
-    "es": "Sencillez del oro negro",
+    "en": "Black & gold",
+    "ru": "Чёрный с золотом",
+    "es": "Negro y oro",
     "ja": "ブラックゴールドのシンプルさ",
-    "ar": "بساطة الذهب الأسود"
+    "ar": "أسود وذهبي"
   },
   "默认": {
     "zh-TW": "預設",
@@ -5690,10 +6122,10 @@
   "鼠标穿透": {
     "zh-TW": "滑鼠穿透",
     "en": "Mouse penetration",
-    "ru": "Проникновение мыши",
-    "es": "Penetración del ratón",
+    "ru": "Пропускать клики",
+    "es": "Clics a través",
     "ja": "マウスの侵入",
-    "ar": "اختراق الفأرة"
+    "ar": "تمرير النقرات"
   },
   "鼠标设置": {
     "zh-TW": "滑鼠設定",
@@ -5718,5 +6150,13 @@
     "es": ";La recuperación del recurso compartido original falló:",
     "ja": ";元の共有の回復に失敗しました:",
     "ar": ";فشل استرداد المشاركة الأصلية:"
+  },
+  "扫码打开": {
+    "zh-TW": "掃碼開啟",
+    "en": "Open by QR",
+    "ru": "Открыть по QR",
+    "es": "Abrir con QR",
+    "ja": "QRコードで開く",
+    "ar": "فتح عبر QR"
   }
 }

@@ -53,6 +53,10 @@ Shared file lists automatically check for changes from other browsers while visi
 
 Settings show the current page first, then prepare other pages in idle batches. Later switches reuse page instances, native controls and cached images. Clocks and service state remain live, and file data refreshes on demand.
 
+Minimize preserves the normal taskbar window; select it in the taskbar or use the tray icon to restore. Closing settings leaves the tool running in the tray. Restoring also repaints cached labels, images and previews.
+
+Choose **Help & about → Language** to follow Windows or select Simplified Chinese, Traditional Chinese, English, Russian, Spanish, Japanese or Arabic. Save and restart to apply. The native interface uses **YOUTMD** in foreign languages and the original name in Chinese. The preference is stored as `application.language` in the same JSON configuration; personal paths, labels and other settings are preserved. This setting applies to the native Windows UI. See [language settings](docs/I18N.md).
+
 ![Native Windows workspace](docs/screenshots/v16-recordings.png)
 ![Recording frame](docs/screenshots/recording-frame-v5.png)
 ![Desktop clocks](docs/screenshots/v16-clock.png)

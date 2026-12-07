@@ -1,7 +1,7 @@
 unit V16DesktopPreview;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Types,Math,Windows,Forms,Controls,Graphics,ExtCtrls,StdCtrls,
+uses AppLanguage, Classes,SysUtils,Types,Math,Windows,Forms,Controls,Graphics,ExtCtrls,StdCtrls,
   WidgetModel,WidgetRenderer,V16Style,AlphaWidgetRaster,ClockLayoutSession,DesktopWallpaperImage,Menus;
 type
   TClockLayoutStage=class(TForm)
@@ -49,7 +49,7 @@ function MonitorDPI(M:HMONITOR;Kind:Integer;out X,Y:UINT):HRESULT;stdcall;
 constructor TClockLayoutStage.CreateEditor(AOwner:TComponent;Collection:TClockCollection;const SelectedID:string);
 var I,Initial:Integer;DX,DY:UINT;R:TRect;P:TPoint;S:string;Item,DisplaysMenu:TMenuItem;
 begin
-  inherited CreateNew(AOwner);Name:='ClockLayoutStage';Caption:='调整时钟桌面布局';
+  inherited CreateNew(AOwner);Name:='ClockLayoutStage';Caption:=Tr('调整时钟桌面布局');
   FResizing:=-1;
   BorderStyle:=bsNone;ShowInTaskbar:=stNever;Position:=poDesigned;Scaled:=False;KeyPreview:=True;
   PopupMode:=pmExplicit;PopupParent:=nil;DoubleBuffered:=True;Color:=clBlack;
@@ -76,22 +76,22 @@ begin
   FBar:=TPanel.Create(Self);FBar.Name:='ClockLayoutToolbar';FBar.Parent:=Self;FBar.BevelOuter:=bvNone;FBar.Color:=V16Background;FBar.ParentBackground:=False;FBar.DoubleBuffered:=True;
   FMonitor:=TV16Combo.Create(Self);FMonitor.Name:='ClockLayoutMonitor';FMonitor.Parent:=FBar;
   for I:=0 to High(FDisplays)do begin
-    R:=FDisplays[I].Bounds;S:='显示器 '+IntToStr(I+1);if FDisplays[I].Primary then S:=S+' · 主屏';
+    R:=FDisplays[I].Bounds;S:=Tr('显示器 ')+IntToStr(I+1);if FDisplays[I].Primary then S:=S+Tr(' · 主屏');
     FMonitor.Items.Add(S+' · '+IntToStr(R.Right-R.Left)+' × '+IntToStr(R.Bottom-R.Top));
   end;
   FMonitor.OnChange:=@MonitorChanged;
   FScaleText:=TLabel.Create(Self);FScaleText.Name:='ClockLayoutScale';FScaleText.Caption:='';FScaleText.AutoSize:=False;FScaleText.Transparent:=False;FScaleText.Color:=V16Background;FScaleText.Parent:=FBar;FScaleText.Alignment:=taCenter;FScaleText.Layout:=tlCenter;
-  FSave:=TV16Button.Create(Self);FSave.Name:='ClockLayoutSave';FSave.Parent:=FBar;FSave.Caption:='保存';FSave.Primary:=True;FSave.OnClick:=@SaveClick;
-  FCancel:=TV16Button.Create(Self);FCancel.Name:='ClockLayoutCancel';FCancel.Parent:=FBar;FCancel.Caption:='取消';FCancel.OnClick:=@CancelClick;
+  FSave:=TV16Button.Create(Self);FSave.Name:='ClockLayoutSave';FSave.Parent:=FBar;FSave.Caption:=Tr('保存');FSave.Primary:=True;FSave.OnClick:=@SaveClick;
+  FCancel:=TV16Button.Create(Self);FCancel.Name:='ClockLayoutCancel';FCancel.Parent:=FBar;FCancel.Caption:=Tr('取消');FCancel.OnClick:=@CancelClick;
   // Neither Default nor Cancel is set: disabled/remapped Enter/Esc must remain disabled.
   FContextMenu:=TPopupMenu.Create(Self);FContextMenu.Name:='ClockLayoutContext';FContextMenu.AutoPopup:=False;
   for I:=0 to 3 do begin Item:=TMenuItem.Create(FContextMenu);Item.Tag:=I;
-    case I of 0:Item.Caption:='配置此时钟';1:Item.Caption:='锁定位置';2:Item.Caption:='鼠标穿透';3:Item.Caption:='删除';end;
+    case I of 0:Item.Caption:=Tr('配置此时钟');1:Item.Caption:=Tr('锁定位置');2:Item.Caption:=Tr('鼠标穿透');3:Item.Caption:=Tr('删除');end;
     Item.OnClick:=@ContextAction;FContextMenu.Items.Add(Item);
   end;
-  DisplaysMenu:=TMenuItem.Create(FContextMenu);DisplaysMenu.Caption:='移动到显示器';FContextMenu.Items.Add(DisplaysMenu);
+  DisplaysMenu:=TMenuItem.Create(FContextMenu);DisplaysMenu.Caption:=Tr('移动到显示器');FContextMenu.Items.Add(DisplaysMenu);
   for I:=0 to High(FDisplays)do begin
-    Item:=TMenuItem.Create(FContextMenu);Item.Caption:='屏 '+IntToStr(I+1);if FDisplays[I].Primary then Item.Caption:=Item.Caption+' · 主屏';
+    Item:=TMenuItem.Create(FContextMenu);Item.Caption:=Tr('屏 ')+IntToStr(I+1);if FDisplays[I].Primary then Item.Caption:=Item.Caption+Tr(' · 主屏');
     Item.Tag:=1000+I;Item.RadioItem:=True;Item.OnClick:=@ContextAction;DisplaysMenu.Add(Item);
   end;
   SelectMonitor(Initial,False);

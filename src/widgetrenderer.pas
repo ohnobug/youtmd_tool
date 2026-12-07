@@ -5,7 +5,7 @@ Unit WidgetRenderer;
 
 Interface
 
-Uses Classes,SysUtils,Math,Types,Windows,Graphics,DateUtils,WidgetModel,WorkClock;
+Uses AppLanguage, Classes,SysUtils,Math,Types,Windows,Graphics,DateUtils,WidgetModel,WorkClock;
 
 Type TWidgetRenderContext = (wcLibrary,wcConfiguration,wcDesktop);
 
@@ -572,8 +572,8 @@ Begin
       Times[I] := ClockText(DT,False);
       Cities[I] := FModel.Zones[I];
       For J:=0 To High(ZoneKeys) Do
-        If FModel.Zones[I]=ZoneKeys[J]Then Cities[I] := ZoneNames[J];
-      If FModel.Zones[I]='China Standard Time'Then Cities[I] := '北京';
+        If FModel.Zones[I]=ZoneKeys[J]Then Cities[I] := Tr(ZoneNames[J]);
+      If FModel.Zones[I]='China Standard Time'Then Cities[I] := Tr('北京');
       Widths[I] := Math.Max(TextWidth(Times[I],Size,700,'',-0.6),TextWidth(Cities[I],10,400));
       If FModel.TemplateIndex=23 Then Widths[I] := Math.Max(38,TextWidth(Cities[I],10,400));
     End;
@@ -786,11 +786,11 @@ Begin
       Exit;
     End;
   Value := ClockText(FDate,FModel.Seconds);
-  DateText := Format('%d月%d日周%s',[MonthOf(FDate),DayOf(FDate),Week[DayOfTheWeek(FDate)]]);
+  DateText := Format(Tr('%d月%d日周%s'),[MonthOf(FDate),DayOf(FDate),Week[DayOfTheWeek(FDate)]]);
   if FModel.TemplateIndex in[8,10,13]then Info:=CalculateSchedule(FDate,CountdownSchedule(FModel.Schedule))
   else Info := CalculateSchedule(FDate,FModel.Schedule);
   Left := CountdownText(Info.RemainingMilliseconds Div 1000);
-  If Info.State=ssRest Then Left := '休息日';
+  If Info.State=ssRest Then Left := Tr('休息日');
   Income := FModel.Currency+MoneyText(Info.IncomeCents);
   Elapsed := FModel.Elapsed;
   Remaining := FModel.Remaining;
@@ -811,7 +811,7 @@ Begin
     8:
        Begin
          LabelText := FModel.Title;
-         If (LabelText='')And(FModel.EndLabel<>'')Then LabelText := UTF8String('距离')+FModel.EndLabel;
+         If (LabelText='')And(FModel.EndLabel<>'')Then LabelText := UTF8String(Tr('距离'))+FModel.EndLabel;
          If (FContext<>wcLibrary)And FModel.Seconds And(Info.State<>ssRest)Then Left := Left+'.'+Format('%.3d',[Info.RemainingMilliseconds Mod 1000]);
          Stack(Left,LabelText,'',FInk);
        End;
@@ -824,13 +824,13 @@ Begin
          Y := Y+LineHeight(Size)+3;
          RectFill(FW*0.1,Y,FW*0.8,5,CSS($d7e1ef),8);
          If Info.Progress>0 Then RectFill(FW*0.1,Y,FW*0.8*Info.Progress,5,FAccent,8);
-         Text('今日工作进度',FW/2,Y+6,10,FInk,400);
+         Text(Tr('今日工作进度'),FW/2,Y+6,10,FInk,400);
        End;
     10: Ring(Info.Progress,Left);
     11:
         Begin
           LabelText := FModel.IncomeLabel;
-          If LabelText=UTF8String('收入')Then LabelText := UTF8String('今日收入');
+          If LabelText=UTF8String(Tr('收入'))Then LabelText := UTF8String(Tr('今日收入'));
           Stack(Income,LabelText,'',CSS($23845e));
         End;
     12:
@@ -844,9 +844,9 @@ Begin
           Count := 0;
           For I:=0 To 6 Do
             If (FModel.Schedule.WorkDaysMask And(1 shl I))<>0 Then Inc(Count);
-          Stack(Left,DateText,Format('工作日 %d 天 / 周',[Count]),FInk);
+          Stack(Left,DateText,Format(Tr('工作日 %d 天 / 周'),[Count]),FInk);
         End;
-    14: Stack(CountdownText(Elapsed Div 1000),'','秒表',FInk);
+    14: Stack(CountdownText(Elapsed Div 1000),'',Tr('秒表'),FInk);
     15: Dial(FW/2,FY+FFaceH/2,55,0,(Elapsed Div 60000)mod 60,(Elapsed Mod 60000)/1000,FModel.Seconds);
     16:
         Begin
@@ -854,8 +854,8 @@ Begin
           If FContext=wcConfiguration Then Size := 24;
           Stack(CountdownText(Elapsed Div 1000)+'.'+Format('%.3d',[Elapsed Mod 1000]),'','',FInk,Size,700,'Consolas');
         End;
-    17: Stack(CountdownText(Remaining Div 1000),'','倒计时',FInk);
-    18: Ring(Remaining/Math.Max(QWord(1),FModel.DurationMS),CountdownText(Remaining Div 1000),'专注时间');
+    17: Stack(CountdownText(Remaining Div 1000),'',Tr('倒计时'),FInk);
+    18: Ring(Remaining/Math.Max(QWord(1),FModel.DurationMS),CountdownText(Remaining Div 1000),Tr('专注时间'));
     19:
         Begin
           Size := DigitsSize;

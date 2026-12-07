@@ -29,7 +29,7 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs') -Destination $stageDir -Recurse
     $developmentTools=@('generate-v16-cursors.cjs','finalize-v16-emoji.py','finalize-v16-hotspots.py','generate-v16-ui-icons.cjs','generate-share-page.ps1','render-v16-reference.ps1','render-clock-reference.ps1','compare-v16-design.py','render-v16-guide.py')
-    $developmentTools += @('build-qr-decoder.ps1')
+    $developmentTools += @('build-qr-decoder.ps1','generate-translations.py')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tools') -Destination $stageDir -Recurse -Exclude $developmentTools
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'web') -Destination $stageDir -Recurse
     New-Item -ItemType Directory -Path (Join-Path $stageDir 'components') -Force | Out-Null

@@ -1,7 +1,7 @@
 unit QRDecoder;
 {$mode objfpc}{$H+}{$codepage utf8}{$packrecords c}{$pointermath on}
 interface
-uses Types,Graphics;
+uses AppLanguage, Types,Graphics;
 const
   MaxQRImagePixels=32*1024*1024;
   MaxQRImageDimension=16384;
@@ -59,7 +59,7 @@ begin
   try
     if API.Handle<>0 then Exit(True);
     SetLength(Folder,32768);N:=GetModuleFileNameW(0,PWideChar(Folder),Length(Folder));
-    if(N=0)or(N>=DWORD(Length(Folder)))then begin Error:='无法定位离线二维码组件。';Exit;end;
+    if(N=0)or(N>=DWORD(Length(Folder)))then begin Error:=Tr('无法定位离线二维码组件。');Exit;end;
     SetLength(Folder,N);N:=Length(Folder);while(N>0)and(Folder[N]<>'\')do Dec(N);SetLength(Folder,N);
     FillChar(A,SizeOf(A),0);
     for Attempt:=0 to 1 do begin
@@ -69,7 +69,7 @@ begin
       A.Handle:=LoadLibraryExW(PWideChar(Path),0,$00000100 or $00000800);
       if A.Handle<>0 then Break;
     end;
-    if A.Handle=0 then begin Error:='缺少离线二维码组件 QRCodeNative.dll，请重新解压完整程序。';Exit;end;
+    if A.Handle=0 then begin Error:=Tr('缺少离线二维码组件 QRCodeNative.dll，请重新解压完整程序。');Exit;end;
     Pointer(A.NewContext):=GetProcAddress(A.Handle,'quirc_new');Pointer(A.DestroyContext):=GetProcAddress(A.Handle,'quirc_destroy');
     Pointer(A.Resize):=GetProcAddress(A.Handle,'quirc_resize');Pointer(A.BeginImage):=GetProcAddress(A.Handle,'quirc_begin');
     Pointer(A.EndImage):=GetProcAddress(A.Handle,'quirc_end');Pointer(A.Count):=GetProcAddress(A.Handle,'quirc_count');
@@ -79,10 +79,10 @@ begin
       or not Assigned(A.BeginImage)or not Assigned(A.EndImage)or not Assigned(A.Count)
       or not Assigned(A.Extract)or not Assigned(A.Decode)or not Assigned(A.Flip)
       or not Assigned(ABI)or not Assigned(CodeSize)or not Assigned(DataSize)then begin
-      FreeLibrary(A.Handle);Error:='离线二维码组件不完整，请重新解压完整程序。';Exit;
+      FreeLibrary(A.Handle);Error:=Tr('离线二维码组件不完整，请重新解压完整程序。');Exit;
     end;
     if(ABI()<>1)or(CodeSize()<>SizeOf(TQuircCode))or(DataSize()<>SizeOf(TQuircData))then begin
-      FreeLibrary(A.Handle);Error:='离线二维码组件版本不匹配，请重新解压完整程序。';Exit;
+      FreeLibrary(A.Handle);Error:=Tr('离线二维码组件版本不匹配，请重新解压完整程序。');Exit;
     end;
     API:=A;Result:=True;
   finally LeaveCriticalSection(LoaderGuard);end;
@@ -90,17 +90,17 @@ end;
 function ValidDimensions(W,H:Integer;out Error:string):Boolean;
 begin
   Error:='';Result:=False;
-  if(W<=0)or(H<=0)then begin Error:='没有可识别的图像。';Exit;end;
+  if(W<=0)or(H<=0)then begin Error:=Tr('没有可识别的图像。');Exit;end;
   if(W>MaxQRImageDimension)or(H>MaxQRImageDimension)or(Int64(W)*H>MaxQRImagePixels)then begin
-    Error:='图像过大，请先裁剪到二维码附近再识别。';Exit;
+    Error:=Tr('图像过大，请先裁剪到二维码附近再识别。');Exit;
   end;Result:=True;
 end;
 function BeginRecognition(W,H:Integer;out Q:Pointer;out Gray:PByte;out Error:string):Boolean;
 begin
   Q:=nil;Gray:=nil;Result:=False;if not EnsureLibrary(Error)then Exit;
-  Q:=API.NewContext();if Q=nil then begin Error:='内存不足，无法识别二维码。';Exit;end;
-  if API.Resize(Q,W,H)<>0 then begin API.DestroyContext(Q);Q:=nil;Error:='内存不足，无法处理这张图像。';Exit;end;
-  Gray:=API.BeginImage(Q,nil,nil);if Gray=nil then begin API.DestroyContext(Q);Q:=nil;Error:='无法准备二维码图像。';Exit;end;
+  Q:=API.NewContext();if Q=nil then begin Error:=Tr('内存不足，无法识别二维码。');Exit;end;
+  if API.Resize(Q,W,H)<>0 then begin API.DestroyContext(Q);Q:=nil;Error:=Tr('内存不足，无法处理这张图像。');Exit;end;
+  Gray:=API.BeginImage(Q,nil,nil);if Gray=nil then begin API.DestroyContext(Q);Q:=nil;Error:=Tr('无法准备二维码图像。');Exit;end;
   Result:=True;
 end;
 function ConvertBytes(const Bytes:RawByteString;Codepage:Cardinal;out Text:UTF8String):Boolean;
@@ -152,7 +152,7 @@ end;
 procedure CollectResults(Q:Pointer;W,H:Integer;out Results:TQRCodeResults);
 var Count,I,J,N,Err:Integer;Code:TQuircCode;Data:TQuircData;R:TQRCodeResult;Temp:TQRCodeResult;
 begin
-  SetLength(Results,0);Count:=API.Count(Q);if Count<0 then raise Exception.Create('无效的二维码识别结果');
+  SetLength(Results,0);Count:=API.Count(Q);if Count<0 then raise Exception.Create(Tr('无效的二维码识别结果'));
   for I:=0 to Math.Min(Count,64)-1 do begin
     FillChar(Code,SizeOf(Code),0);FillChar(Data,SizeOf(Data),0);API.Extract(Q,I,Code);Err:=API.Decode(Code,Data);
     if Err<>0 then begin API.Flip(Code);Err:=API.Decode(Code,Data);end;
@@ -186,7 +186,7 @@ var Q:Pointer;Gray,Row:PByte;X,Y,Offset:Integer;
 begin
   SetLength(Results,0);Error:='';Result:=False;Q:=nil;
   if not ValidDimensions(Width,Height,Error)then Exit;
-  if(Pixels=nil)or(Abs(Int64(Stride))<Int64(Width)*4)or(Abs(Int64(Stride))*Height>MaxQRInputBytes)then begin Error:='图像像素缓冲区无效。';Exit;end;
+  if(Pixels=nil)or(Abs(Int64(Stride))<Int64(Width)*4)or(Abs(Int64(Stride))*Height>MaxQRInputBytes)then begin Error:=Tr('图像像素缓冲区无效。');Exit;end;
   try
     try
       if not BeginRecognition(Width,Height,Q,Gray,Error)then Exit;
@@ -195,14 +195,14 @@ begin
         for X:=0 to Width-1 do begin Gray[Offset+X]:=(77*Row[2]+150*Row[1]+29*Row[0])shr 8;Inc(Row,4);end;
       end;
       FinishRecognition(Q,Width,Height,Results);Result:=True;
-    except on E:Exception do begin SetLength(Results,0);Error:='二维码识别失败：'+E.Message;end;end;
+    except on E:Exception do begin SetLength(Results,0);Error:=Tr('二维码识别失败：')+E.Message;end;end;
   finally if Q<>nil then API.DestroyContext(Q);end;
 end;
 function DecodeQRCode(Image:Graphics.TBitmap;out Results:TQRCodeResults;out Error:string):Boolean;
 var Intf:TLazIntfImage;Color:TFPColor;Q:Pointer;Gray:PByte;X,Y,V:Integer;
 begin
   SetLength(Results,0);Result:=False;Error:='';Q:=nil;Intf:=nil;
-  if Image=nil then begin Error:='没有可识别的图像。';Exit;end;
+  if Image=nil then begin Error:=Tr('没有可识别的图像。');Exit;end;
   if not ValidDimensions(Image.Width,Image.Height,Error)then Exit;
   try
     try
@@ -214,7 +214,7 @@ begin
         if Intf.Masked[X,Y]then V:=255;Gray[Y*Image.Width+X]:=V;
       end;
       FinishRecognition(Q,Image.Width,Image.Height,Results);Result:=True;
-    except on E:Exception do begin SetLength(Results,0);Error:='二维码识别失败：'+E.Message;end;end;
+    except on E:Exception do begin SetLength(Results,0);Error:=Tr('二维码识别失败：')+E.Message;end;end;
   finally Intf.Free;if Q<>nil then API.DestroyContext(Q);end;
 end;
 initialization

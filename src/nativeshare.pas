@@ -1,7 +1,7 @@
 unit NativeShare;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Windows,WinSock,SyncObjs,fpjson,V16Storage,NativeChat;
+uses AppLanguage, Classes,SysUtils,Windows,WinSock,SyncObjs,fpjson,V16Storage,NativeChat;
 const ShareMaxUpload=ChatFileLimit;
 type
   TShareConfig=record Root,Address:string; Port:Integer; Upload,Enabled:Boolean; end;
@@ -221,7 +221,7 @@ var H,Tail,Line,Method,Target,Rel,Full,Body,Name,Temp,FinalRoot,RealFile,Query,M
     Entries:TSharePageEntries;EntryCount,ChatOffset:Integer;InlinePreview,AttachmentUpload:Boolean;
     ChatBody,ChatResponse,ChatNickname:UTF8String;ChatSince:Int64;ContentType:string;
     Data:RawByteString; WB:array[0..32767]of WideChar; Written:DWORD;Deadline,Permit,ChatPermit:QWord;Timeout,UploadStatus:Integer;
-  procedure Fail(Code:Integer); begin Reply(FSocket,Code,'请求无法完成','Content-Type: text/plain; charset=utf-8'#13#10,@FOwner.FStopping); end;
+  procedure Fail(Code:Integer); begin Reply(FSocket,Code,Tr('请求无法完成'),'Content-Type: text/plain; charset=utf-8'#13#10,@FOwner.FStopping); end;
 begin
   H:='';ChatPermit:=0;Deadline:=GetTickCount64+3000;Timeout:=1000;setsockopt(FSocket,SOL_SOCKET,SO_RCVTIMEO,@Timeout,SizeOf(Timeout));
   // Read only headers here. No unauthenticated request body is allocated.
@@ -329,7 +329,7 @@ begin
         if UploadStatus<>0 then begin Fail(UploadStatus);Exit;end;
         if AttachmentUpload then begin
           Reply(FSocket,201,ChatResponse,'Content-Type: application/json; charset=utf-8'#13#10,@FOwner.FStopping);
-        end else Reply(FSocket,201,'已上传','Content-Type: text/plain; charset=utf-8'#13#10,@FOwner.FStopping);
+        end else Reply(FSocket,201,Tr('已上传'),'Content-Type: text/plain; charset=utf-8'#13#10,@FOwner.FStopping);
       finally if F<>INVALID_HANDLE_VALUE then CloseHandle(F); DeleteFileW(PWideChar(UTF8Decode(Temp)));FOwner.JournalUpload(Temp,FOwner.FConfig.Root,False);end;
       Exit;
     end;
@@ -391,7 +391,7 @@ begin
     L:=FOwner.FClients.LockList;
     try
       for I:=L.Count-1 downto 0 do if TShareClient(L[I]).Finished then begin TObject(L[I]).Free; L.Delete(I); end;
-      if L.Count>=8 then begin Reply(S,503,'共享繁忙，请稍后重试','Content-Type: text/plain; charset=utf-8'#13#10,@FOwner.FStopping);closesocket(S);end else begin C:=TShareClient.Create(FOwner,S); L.Add(C); C.Start; end;
+      if L.Count>=8 then begin Reply(S,503,Tr('共享繁忙，请稍后重试'),'Content-Type: text/plain; charset=utf-8'#13#10,@FOwner.FStopping);closesocket(S);end else begin C:=TShareClient.Create(FOwner,S); L.Add(C); C.Start; end;
     finally FOwner.FClients.UnlockList; end;
   end;
 end;
@@ -399,7 +399,7 @@ constructor TNativeShare.Create;
 var O:TJSONObject;Addresses:TStringList;
 begin
   inherited; FSocket:=INVALID_SOCKET; FClients:=TThreadList.Create;FUploadGuard:=TCriticalSection.Create;FPermissionGuard:=TCriticalSection.Create;FChat:=TNativeChat.Create;
-  try RecoverUploads;except on E:Exception do FError:='无法恢复上传记录：'+E.Message;end;
+  try RecoverUploads;except on E:Exception do FError:=Tr('无法恢复上传记录：')+E.Message;end;
   O:=LoadState('share'); try
     FConfig.Root:=ReadPortablePath(O.Get('root',''));
     if O.Find('address')<>nil then FConfig.Address:=O.Get('address','0.0.0.0')
@@ -491,12 +491,12 @@ begin StartPrepared(C,True);end;
 function OpenShareSocket(const C:TShareConfig):TSocket;
 var A:TSockAddrIn;One:Integer;
 begin
-  Result:=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);if Result=INVALID_SOCKET then raise Exception.Create('无法创建监听套接字');
+  Result:=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);if Result=INVALID_SOCKET then raise Exception.Create(Tr('无法创建监听套接字'));
   try
     FillChar(A,SizeOf(A),0);A.sin_family:=AF_INET;A.sin_port:=htons(C.Port);A.sin_addr.S_addr:=inet_addr(PChar(C.Address));
-    One:=1;if setsockopt(Result,SOL_SOCKET,LongInt(not SO_REUSEADDR),@One,SizeOf(One))<>0 then raise Exception.Create('无法设置独占监听');
-    if(bind(Result,A,SizeOf(A))<>0)or(listen(Result,8)<>0)then raise Exception.Create('端口已占用或监听失败');
-    One:=1;if ioctlsocket(Result,LongInt(FIONBIO),One)<>0 then raise Exception.Create('无法配置监听套接字');
+    One:=1;if setsockopt(Result,SOL_SOCKET,LongInt(not SO_REUSEADDR),@One,SizeOf(One))<>0 then raise Exception.Create(Tr('无法设置独占监听'));
+    if(bind(Result,A,SizeOf(A))<>0)or(listen(Result,8)<>0)then raise Exception.Create(Tr('端口已占用或监听失败'));
+    One:=1;if ioctlsocket(Result,LongInt(FIONBIO),One)<>0 then raise Exception.Create(Tr('无法配置监听套接字'));
   except closesocket(Result);raise;end;
 end;
 procedure TNativeShare.StartPrepared(const C:TShareConfig;Persist:Boolean);
@@ -507,21 +507,21 @@ begin
   // Prepare every fallible operation while the existing listener and clients
   // still see their original immutable configuration. Reuse our own bound
   // socket for same-endpoint edits instead of preflighting against ourselves.
-  Candidate:=C;if Trim(Candidate.Root)=''then raise Exception.Create('请先选择共享文件夹');
+  Candidate:=C;if Trim(Candidate.Root)=''then raise Exception.Create(Tr('请先选择共享文件夹'));
   Candidate.Root:=ExpandFileName(Trim(Candidate.Root));
-  if not DirectoryExists(Candidate.Root)or not SafeSharePath(Candidate.Root,'',P)then raise Exception.Create('请选择普通文件夹，不能包含目录链接');
-  if(Candidate.Port<1024)or(Candidate.Port>65535)then raise Exception.Create('端口范围 1024–65535');
+  if not DirectoryExists(Candidate.Root)or not SafeSharePath(Candidate.Root,'',P)then raise Exception.Create(Tr('请选择普通文件夹，不能包含目录链接'));
+  if(Candidate.Port<1024)or(Candidate.Port>65535)then raise Exception.Create(Tr('端口范围 1024–65535'));
   Parts:=TStringList.Create;
   try
     Parts.StrictDelimiter:=True;Parts.Delimiter:='.';Parts.DelimitedText:=Trim(Candidate.Address);
-    if Parts.Count<>4 then raise Exception.Create('监听地址应为本机 IPv4 地址');
+    if Parts.Count<>4 then raise Exception.Create(Tr('监听地址应为本机 IPv4 地址'));
     Candidate.Address:='';
     for I:=0 to 3 do begin
-      if not TryStrToInt(Parts[I],V)or(V<0)or(V>255)then raise Exception.Create('监听地址应为本机 IPv4 地址');
+      if not TryStrToInt(Parts[I],V)or(V<0)or(V>255)then raise Exception.Create(Tr('监听地址应为本机 IPv4 地址'));
       if I>0 then Candidate.Address:=Candidate.Address+'.';Candidate.Address:=Candidate.Address+IntToStr(V);
     end;
   finally Parts.Free;end;
-  if Candidate.Address='255.255.255.255'then raise Exception.Create('监听地址应为本机 IPv4 地址');
+  if Candidate.Address='255.255.255.255'then raise Exception.Create(Tr('监听地址应为本机 IPv4 地址'));
   Candidate.Enabled:=True;NewSocket:=INVALID_SOCKET;NewThread:=nil;NewWinsock:=False;
   ReuseSocket:=Running and(FConfig.Port=Candidate.Port)and(FConfig.Address=Candidate.Address);
   Overlap:=Running and(FConfig.Port=Candidate.Port)and not ReuseSocket and((FConfig.Address='0.0.0.0')or(Candidate.Address='0.0.0.0'));
@@ -529,22 +529,22 @@ begin
     // Exclusive wildcard and specific-IP listeners cannot coexist. Validate
     // the interface on an ephemeral port first, then restore the old listener
     // if the real bind or persisted candidate fails.
-    if WSAStartup($202,W)<>0 then raise Exception.Create('网络初始化失败');
+    if WSAStartup($202,W)<>0 then raise Exception.Create(Tr('网络初始化失败'));
     try Probe:=Candidate;Probe.Port:=0;NewSocket:=OpenShareSocket(Probe);closesocket(NewSocket);NewSocket:=INVALID_SOCKET;finally WSACleanup;end;
     Previous:=FConfig;Stop;
     try StartPrepared(Candidate,Persist);
     except on E:Exception do begin
       Failure:=E.Message;
       try StartPrepared(Previous,False);
-      except on RestoreError:Exception do begin FError:=Failure+'；原共享恢复失败：'+RestoreError.Message;raise Exception.Create(FError);end;end;
-      raise Exception.Create(Failure+'（原共享已恢复）');
+      except on RestoreError:Exception do begin FError:=Failure+Tr('；原共享恢复失败：')+RestoreError.Message;raise Exception.Create(FError);end;end;
+      raise Exception.Create(Failure+Tr('（原共享已恢复）'));
     end;end;
     Exit;
   end;
   NewCSRF:=RandomSecret;
   try
     if not ReuseSocket then begin
-      if WSAStartup($202,W)<>0 then raise Exception.Create('网络初始化失败');NewWinsock:=True;
+      if WSAStartup($202,W)<>0 then raise Exception.Create(Tr('网络初始化失败'));NewWinsock:=True;
       NewSocket:=OpenShareSocket(Candidate);
     end;
     NewThread:=TShareListener.Create(Self); // Already running, waiting at its gate.
@@ -600,32 +600,32 @@ procedure TNativeShare.SetAccessURL(const Value:string);
 var Text,Authority,Host,PortText,Normalized,Part:string;P,I,N,Port:Integer;Candidate:TShareConfig;Local,Parts:TStringList;
 begin
   Text:=Trim(Value);
-  for I:=1 to Length(Text)do if(Ord(Text[I])<=32)or(Ord(Text[I])>=127)then raise EConvertError.Create('共享地址须为本机 HTTP 根地址');
-  if not SameText(Copy(Text,1,7),'http://')then raise EConvertError.Create('共享地址仅支持 http://');
+  for I:=1 to Length(Text)do if(Ord(Text[I])<=32)or(Ord(Text[I])>=127)then raise EConvertError.Create(Tr('共享地址须为本机 HTTP 根地址'));
+  if not SameText(Copy(Text,1,7),'http://')then raise EConvertError.Create(Tr('共享地址仅支持 http://'));
   Authority:=Copy(Text,8,MaxInt);P:=Pos('/',Authority);
   if P>0 then begin
-    if Copy(Authority,P,MaxInt)<>'/'then raise EConvertError.Create('共享地址只能使用根路径 /');
+    if Copy(Authority,P,MaxInt)<>'/'then raise EConvertError.Create(Tr('共享地址只能使用根路径 /'));
     SetLength(Authority,P-1);
   end;
   if(Authority='')or(Pos('@',Authority)>0)or(Pos('?',Authority)>0)or(Pos('#',Authority)>0)or(Pos('\',Authority)>0)or(Pos('%',Authority)>0)then
-    raise EConvertError.Create('共享地址须为本机 IP 和端口');
-  P:=Pos(':',Authority);if(P=0)or(Pos(':',Copy(Authority,P+1,MaxInt))>0)then raise EConvertError.Create('请输入共享端口');
+    raise EConvertError.Create(Tr('共享地址须为本机 IP 和端口'));
+  P:=Pos(':',Authority);if(P=0)or(Pos(':',Copy(Authority,P+1,MaxInt))>0)then raise EConvertError.Create(Tr('请输入共享端口'));
   Host:=Copy(Authority,1,P-1);PortText:=Copy(Authority,P+1,MaxInt);
-  for I:=1 to Length(PortText)do if not(PortText[I]in['0'..'9'])then raise EConvertError.Create('共享端口范围 1024–65535');
-  if not TryStrToInt(PortText,Port)or(Port<1024)or(Port>65535)then raise EConvertError.Create('共享端口范围 1024–65535');
+  for I:=1 to Length(PortText)do if not(PortText[I]in['0'..'9'])then raise EConvertError.Create(Tr('共享端口范围 1024–65535'));
+  if not TryStrToInt(PortText,Port)or(Port<1024)or(Port>65535)then raise EConvertError.Create(Tr('共享端口范围 1024–65535'));
   if SameText(Host,'localhost')then Host:='127.0.0.1';
   Parts:=TStringList.Create;Local:=TStringList.Create;
   try
     Parts.StrictDelimiter:=True;Parts.Delimiter:='.';Parts.QuoteChar:=#0;Parts.DelimitedText:=Host;
-    if Parts.Count<>4 then raise EConvertError.Create('只能使用本机 IPv4 地址或 localhost');
+    if Parts.Count<>4 then raise EConvertError.Create(Tr('只能使用本机 IPv4 地址或 localhost'));
     Normalized:='';
     for I:=0 to 3 do begin
-      Part:=Parts[I];if Part=''then raise EConvertError.Create('本机 IPv4 地址无效');
-      for P:=1 to Length(Part)do if not(Part[P]in['0'..'9'])then raise EConvertError.Create('本机 IPv4 地址无效');
-      if not TryStrToInt(Part,N)or(N>255)then raise EConvertError.Create('本机 IPv4 地址无效');
+      Part:=Parts[I];if Part=''then raise EConvertError.Create(Tr('本机 IPv4 地址无效'));
+      for P:=1 to Length(Part)do if not(Part[P]in['0'..'9'])then raise EConvertError.Create(Tr('本机 IPv4 地址无效'));
+      if not TryStrToInt(Part,N)or(N>255)then raise EConvertError.Create(Tr('本机 IPv4 地址无效'));
       if I>0 then Normalized:=Normalized+'.';Normalized:=Normalized+IntToStr(N);
     end;
-    ShareAddresses(Local);if Local.IndexOf(Normalized)<0 then raise EConvertError.Create('只能监听本机的 IP 地址');
+    ShareAddresses(Local);if Local.IndexOf(Normalized)<0 then raise EConvertError.Create(Tr('只能监听本机的 IP 地址'));
   finally Parts.Free;Local.Free;end;
   FPermissionGuard.Acquire;
   try

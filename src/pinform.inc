@@ -15,11 +15,11 @@ begin
   end;
   FZoom:=100; FShowTools:=True; FTool:=atMove;FEditing:=Editing;FInteractive:=ShowNow;
   BorderStyle:=bsNone; FormStyle:=fsStayOnTop; ShowInTaskbar:=stNever; Scaled:=False;DoubleBuffered:=True;
-  Caption:='截图 · 拖动图片移动'; Color:=$00251B11; Font.Name:='Microsoft YaHei UI';
-  if FEditing then Caption:='截图编辑';
+  Caption:=Tr('截图 · 拖动图片移动'); Color:=$00251B11; Font.Name:='Microsoft YaHei UI';
+  if FEditing then Caption:=Tr('截图编辑');
   Position:=poDesigned; SetBounds(Origin.X,Origin.Y,Image.Width,Image.Height);
   OnChangeBounds:=@PositionToolbar;
-  FToolbar:=TForm.CreateNew(nil); FToolbar.Caption:='截图工具';
+  FToolbar:=TForm.CreateNew(nil); FToolbar.Caption:=Tr('截图工具');
   FToolbar.BorderStyle:=bsNone; FToolbar.FormStyle:=fsStayOnTop; FToolbar.ShowInTaskbar:=stNever;
   FToolbar.Position:=poDesigned; FToolbar.Scaled:=False; FToolbar.Color:=Color;
   FToolbar.Font.Assign(Font); FToolbar.Font.PixelsPerInch:=96; FToolbar.PopupMode:=pmExplicit; FToolbar.PopupParent:=Self;
@@ -28,8 +28,8 @@ begin
   for I:=0 to 11 do
   begin
     S:=TCaptureIconButton.Create(Self); S.Parent:=FToolbar; TCaptureIconButton(S).Kind:=I;
-    S.Hint:=Hints[I]; S.ShowHint:=True;
-    if(I=0)and FEditing then S.Hint:='移动选区';
+    S.Hint:=Tr(Hints[I]); S.ShowHint:=True;
+    if(I=0)and FEditing then S.Hint:=Tr('移动选区');
     S.Font.Name:='Segoe UI Symbol'; S.Font.Size:=15; S.Font.Color:=$00E8DED2;
     S.SetBounds(8+I*32,5,30,32); S.Flat:=True;
     if I<=8 then begin S.GroupIndex:=1; S.Tag:=I; S.Down:=I=0; S.OnClick:=@SelectTool; end
@@ -39,23 +39,23 @@ begin
   end;
   C:=TV16Combo.Create(Self); C.Parent:=FToolbar; C.Style:=csDropDownList;
   C.SetBounds(397,9,51,26); C.Items.Add('2 px'); C.Items.Add('3 px'); C.Items.Add('6 px'); C.Items.Add('10 px');
-  C.ItemIndex:=1;C.Font.Height:=-11;C.OnChange:=@WidthChanged;C.Hint:='线宽';C.ShowHint:=True;
-  LabelColor:=TLabel.Create(Self);LabelColor.Parent:=FToolbar;LabelColor.Caption:='颜色';
+  C.ItemIndex:=1;C.Font.Height:=-11;C.OnChange:=@WidthChanged;C.Hint:=Tr('线宽');C.ShowHint:=True;
+  LabelColor:=TLabel.Create(Self);LabelColor.Parent:=FToolbar;LabelColor.Caption:=Tr('颜色');
   LabelColor.SetBounds(12,49,38,22);LabelColor.Font.Color:=$E8DED2;
   for I:=0 to High(FColorSwatches)do begin
     FColorSwatches[I]:=TCaptureIconButton.Create(Self);
     with FColorSwatches[I]do begin
       Name:='CaptureColor'+IntToStr(I);Parent:=FToolbar;Kind:=11;GlyphInk:=Colors[I];Tag:=I;
-      Hint:=ColorNames[I];ShowHint:=True;GroupIndex:=2;SetBounds(54+I*28,43,26,28);OnClick:=@ColorPicked;
+      Hint:=Tr(ColorNames[I]);ShowHint:=True;GroupIndex:=2;SetBounds(54+I*28,43,26,28);OnClick:=@ColorPicked;
     end;
   end;
-  B:=TV16Button.Create(Self);B.Parent:=FToolbar;B.Caption:='更多颜色…';B.Tag:=12;TV16Button(B).Dark:=True;B.Font.Height:=-11;
+  B:=TV16Button.Create(Self);B.Parent:=FToolbar;B.Caption:=Tr('更多颜色…');B.Tag:=12;TV16Button(B).Dark:=True;B.Font.Height:=-11;
   B.SetBounds(320,44,128,26);B.OnClick:=@Command;
   for I:=0 to 5 do
   begin
-    B:=TV16Button.Create(Self);B.Parent:=FToolbar;B.Caption:=Names[I];B.Tag:=Tags[I];TV16Button(B).Dark:=True;B.Font.Height:=-11;
-    if(I=0)and FEditing then begin B.Caption:='贴到屏幕';B.Tag:=8;B.Hint:='贴到屏幕';B.ShowHint:=True;TV16Button(B).Primary:=True;end;
-    if I=2 then begin B.Hint:='识别二维码';B.ShowHint:=True;end;
+    B:=TV16Button.Create(Self);B.Parent:=FToolbar;B.Caption:=Tr(Names[I]);B.Tag:=Tags[I];TV16Button(B).Dark:=True;B.Font.Height:=-11;
+    if(I=0)and FEditing then begin B.Caption:=Tr('贴到屏幕');B.Tag:=8;B.Hint:=Tr('贴到屏幕');B.ShowHint:=True;TV16Button(B).Primary:=True;end;
+    if I=2 then begin B.Hint:=Tr('识别二维码');B.ShowHint:=True;end;
     B.SetBounds(8+I*74,78,70,27);B.OnClick:=@Command;
   end;
   FPicture:=TPaintBox.Create(Self); FPicture.Parent:=Self; FPicture.Align:=alClient;
@@ -318,18 +318,18 @@ const Zooms:array[0..6]of Integer=(25,50,75,100,150,200,400);
   begin Result:=TMenuItem.Create(Self); Result.Caption:=Text; Result.Tag:=Tag; Result.OnClick:=@Command; Parent.Add(Result); end;
 begin
   FMenu:=TPopupMenu.Create(Self); FMenu.OnPopup:=@PrepareMenu;
-  FPinMenu:=Item(FMenu.Items,'贴到屏幕',8);FPinMenu.Visible:=FEditing;
-  Item(FMenu.Items,'复制图像',0); Item(FMenu.Items,'图像另存为…',1); Item(FMenu.Items,'提取文本',2);Item(FMenu.Items,'识别二维码',9);
+  FPinMenu:=Item(FMenu.Items,Tr('贴到屏幕'),8);FPinMenu.Visible:=FEditing;
+  Item(FMenu.Items,Tr('复制图像'),0); Item(FMenu.Items,Tr('图像另存为…'),1); Item(FMenu.Items,Tr('提取文本'),2);Item(FMenu.Items,Tr('识别二维码'),9);
   Item(FMenu.Items,'-',-1);
-  FToolbarMenu:=Item(FMenu.Items,'显示工具栏',4); FShadowMenu:=Item(FMenu.Items,'窗口阴影',5);
-  Sub:=Item(FMenu.Items,'缩放',-1);
+  FToolbarMenu:=Item(FMenu.Items,Tr('显示工具栏'),4); FShadowMenu:=Item(FMenu.Items,Tr('窗口阴影'),5);
+  Sub:=Item(FMenu.Items,Tr('缩放'),-1);
   for I:=0 to High(Zooms) do Item(Sub,IntToStr(Zooms[I])+'%',500+Zooms[I]);
-  Sub:=Item(FMenu.Items,'不透明度',-1);
+  Sub:=Item(FMenu.Items,Tr('不透明度'),-1);
   for I:=0 to High(Opacities) do Item(Sub,IntToStr(Opacities[I])+'%',1000+Opacities[I]);
-  Sub:=Item(FMenu.Items,'图像处理',-1);
-  Item(Sub,'顺时针旋转 90°',100); Item(Sub,'水平翻转',101); Item(Sub,'垂直翻转',102); Item(Sub,'灰度',103);
-  Item(FMenu.Items,'粘贴图像替换',7); Item(FMenu.Items,'-',-1);
-  FLockMenu:=Item(FMenu.Items,'锁定位置',6); Item(FMenu.Items,'关闭',3);
+  Sub:=Item(FMenu.Items,Tr('图像处理'),-1);
+  Item(Sub,Tr('顺时针旋转 90°'),100); Item(Sub,Tr('水平翻转'),101); Item(Sub,Tr('垂直翻转'),102); Item(Sub,Tr('灰度'),103);
+  Item(FMenu.Items,Tr('粘贴图像替换'),7); Item(FMenu.Items,'-',-1);
+  FLockMenu:=Item(FMenu.Items,Tr('锁定位置'),6); Item(FMenu.Items,Tr('关闭'),3);
   FSizeMenu:=Item(FMenu.Items,'',-1); FSizeMenu.Enabled:=False;
   SyncShortcuts;
 end;
@@ -342,9 +342,9 @@ begin
     2:Item.ShortCut:=EditorShortcutMenuKey(eaOCR);3:Item.ShortCut:=EditorShortcutMenuKey(eaCancel);
     8:if FEditing then Item.ShortCut:=EditorShortcutMenuKey(eaPin)else Item.ShortCut:=0;
   end;end;
-  FUndoButton.Hint:='撤销 · '+EditorShortcutCaption(eaUndo);FRedoButton.Hint:='重做 · '+EditorShortcutCaption(eaRedo);
+  FUndoButton.Hint:=Tr('撤销 · ')+EditorShortcutCaption(eaUndo);FRedoButton.Hint:=Tr('重做 · ')+EditorShortcutCaption(eaRedo);
   for I:=0 to ComponentCount-1 do if(Components[I]is TButton)and(TButton(Components[I]).Tag=8)then begin
-    Button:=TButton(Components[I]);Button.Hint:='贴到屏幕 · '+EditorShortcutCaption(eaPin);
+    Button:=TButton(Components[I]);Button.Hint:=Tr('贴到屏幕 · ')+EditorShortcutCaption(eaPin);
   end;
 end;
 function TPinForm.IsShortCut(var Message:TLMKey):Boolean;
@@ -425,7 +425,7 @@ begin
   end;
   if FTool=atText then
   begin
-    AnnotationText:=''; if InputQuery('文字标注','输入文字',AnnotationText) then FEditor.AddText(SourcePoint(X,Y),AnnotationText);
+    AnnotationText:=''; if InputQuery(Tr('文字标注'),Tr('输入文字'),AnnotationText) then FEditor.AddText(SourcePoint(X,Y),AnnotationText);
     RefreshImage; Exit;
   end;
   FDrawing:=True;if Visible then SetCaptureControl(FPicture);FEditor.BeginStroke(FTool,SourcePoint(X,Y));
@@ -486,14 +486,14 @@ begin
     Overlay:=FOverlay;FOverlay:=nil;Overlay.Hide;Overlay.Release;
   end else FreeAndNil(FOverlay);
   FreeAndNil(FFrozen);
-  FEditing:=False;Caption:='截图 · 拖动图片移动';FTool:=atMove;FPicture.Cursor:=crSizeAll;
+  FEditing:=False;Caption:=Tr('截图 · 拖动图片移动');FTool:=atMove;FPicture.Cursor:=crSizeAll;
   FMovePending:=False;FDrawing:=False;if GetCaptureControl=FPicture then SetCaptureControl(nil);
   FShowTools:=False;FToolbar.Hide;FPinMenu.Visible:=False;
   FPicture.Invalidate;
   for I:=0 to ComponentCount-1 do
-    if(Components[I]is TSpeedButton)and(TSpeedButton(Components[I]).GroupIndex=1)then begin TSpeedButton(Components[I]).Down:=TSpeedButton(Components[I]).Tag=0;if TSpeedButton(Components[I]).Tag=0 then TSpeedButton(Components[I]).Hint:='移动图片';end;
+    if(Components[I]is TSpeedButton)and(TSpeedButton(Components[I]).GroupIndex=1)then begin TSpeedButton(Components[I]).Down:=TSpeedButton(Components[I]).Tag=0;if TSpeedButton(Components[I]).Tag=0 then TSpeedButton(Components[I]).Hint:=Tr('移动图片');end;
   for I:=0 to ComponentCount-1 do
-    if(Components[I]is TButton)and(TButton(Components[I]).Tag=8)then begin TButton(Components[I]).Tag:=4;TButton(Components[I]).Caption:='收起工具栏';TButton(Components[I]).Hint:='';if Components[I]is TV16Button then TV16Button(Components[I]).Primary:=False;end;
+    if(Components[I]is TButton)and(TButton(Components[I]).Tag=8)then begin TButton(Components[I]).Tag:=4;TButton(Components[I]).Caption:=Tr('收起工具栏');TButton(Components[I]).Hint:='';if Components[I]is TV16Button then TV16Button(Components[I]).Primary:=False;end;
 end;
 procedure TPinForm.ClosePin(Sender:TObject; var Key:Word; Shift:TShiftState);
 begin

@@ -4,7 +4,7 @@ unit CompositionRenderer;
 
 interface
 
-uses Windows, SysUtils, Types;
+uses AppLanguage, Windows, SysUtils, Types;
 
 type
   // The declarations below follow the Windows SDK 10.0.26100 dcomp.h/dxgi.h
@@ -110,7 +110,7 @@ function DCompositionCreateDevice(DXGIDevice: IUnknown; const IID: TGUID;
 procedure TCompositionRenderer.Require(Code: HRESULT; const Operation: string);
 begin
   if Code < 0 then
-    raise Exception.CreateFmt('%s失败（0x%s）', [Operation, IntToHex(LongWord(Code), 8)]);
+    raise Exception.CreateFmt(Tr('%s失败（0x%s）'), [Operation, IntToHex(LongWord(Code), 8)]);
 end;
 
 constructor TCompositionRenderer.Create(Wnd: HWND; Width, Height: Integer; Alpha:Boolean);
@@ -128,18 +128,18 @@ begin
       7, Shared3D, nil, nil);
     if Code < 0 then
       Code := D3D11CreateDevice(nil, 5 {WARP}, 0, $20, nil, 0, 7, Shared3D, nil, nil);
-    Require(Code, '创建图形设备');
-    Require(Shared3D.QueryInterface(IID_DXGIDevice, SharedDXGI), '获取 DXGI 设备');
-    Require(DCompositionCreateDevice(SharedDXGI, IID_CompDevice, SharedDevice), '创建桌面合成设备');
+    Require(Code, Tr('创建图形设备'));
+    Require(Shared3D.QueryInterface(IID_DXGIDevice, SharedDXGI), Tr('获取 DXGI 设备'));
+    Require(DCompositionCreateDevice(SharedDXGI, IID_CompDevice, SharedDevice), Tr('创建桌面合成设备'));
   end;
   F3D := Shared3D; FDXGI := SharedDXGI; FDevice := SharedDevice;
-  Require(FDevice.CreateTargetForHwnd(Wnd, True, FTarget), '绑定桌面合成窗口');
-  Require(FDevice.CreateVisual(FVisual), '创建合成画面');
+  Require(FDevice.CreateTargetForHwnd(Wnd, True, FTarget), Tr('绑定桌面合成窗口'));
+  Require(FDevice.CreateVisual(FVisual), Tr('创建合成画面'));
   // BGRA + IGNORE alpha is the documented GDI-compatible DComp surface format.
-  if Alpha then Require(FDevice.CreateSurface(Width, Height, 87, 1, FSurface), '创建透明画布')
-  else Require(FDevice.CreateSurface(Width, Height, 87, 3, FSurface), '创建卡片画布');
-  Require(FVisual.SetContent(FSurface), '设置卡片画面');
-  Require(FTarget.SetRoot(FVisual), '设置合成根节点');
+  if Alpha then Require(FDevice.CreateSurface(Width, Height, 87, 1, FSurface), Tr('创建透明画布'))
+  else Require(FDevice.CreateSurface(Width, Height, 87, 3, FSurface), Tr('创建卡片画布'));
+  Require(FVisual.SetContent(FSurface), Tr('设置卡片画面'));
+  Require(FTarget.SetRoot(FVisual), Tr('设置合成根节点'));
 end;
 
 destructor TCompositionRenderer.Destroy;
@@ -159,22 +159,22 @@ procedure TCompositionRenderer.Present(BitmapDC: HDC);
 var Surface: IDXGIBitmapSurface; Offset: TPoint; SurfaceDC: HDC;
 begin
   if FAlpha then raise Exception.Create('Alpha surface requires premultiplied pixel data');
-  Require(FSurface.BeginDraw(nil, IID_Surface1, Surface, Offset), '开始更新卡片画面');
+  Require(FSurface.BeginDraw(nil, IID_Surface1, Surface, Offset), Tr('开始更新卡片画面'));
   try
-    Require(Surface.GetDC(False, SurfaceDC), '获取合成画布');
+    Require(Surface.GetDC(False, SurfaceDC), Tr('获取合成画布'));
     try
       if not BitBlt(SurfaceDC, Offset.X, Offset.Y, FWidth, FHeight,
         BitmapDC, 0, 0, SRCCOPY) then RaiseLastOSError;
     finally
-      Require(Surface.ReleaseDC(nil), '提交画布像素');
+      Require(Surface.ReleaseDC(nil), Tr('提交画布像素'));
     end;
   finally
     Surface := nil;
-    Require(FSurface.EndDraw, '结束卡片更新');
+    Require(FSurface.EndDraw, Tr('结束卡片更新'));
   end;
-  Require(FDevice.Commit, '提交桌面画面');
+  Require(FDevice.Commit, Tr('提交桌面画面'));
   if FFrames = 0 then
-    Require(FDevice.WaitForCommitCompletion, '等待首次桌面画面提交');
+    Require(FDevice.WaitForCommitCompletion, Tr('等待首次桌面画面提交'));
   Inc(FFrames);
 end;
 

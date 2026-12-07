@@ -1,7 +1,7 @@
 unit ToolsConfig;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes, SysUtils, Windows, AppConfig, ConfigStore;
+uses AppLanguage, Classes, SysUtils, Windows, AppConfig, ConfigStore;
 type
   TDesktopToolsConfig = record
     ScreenshotKey, RecordKey, RecordStopKey,RecordPauseKey,LiveKey,LiveStopKey,ScreenshotDir,RecordDir: string;
@@ -25,9 +25,9 @@ implementation
 var CachedHotkeyChoices:TStringList;
 
 function GlobalHotkeyChoiceCaption(const Value:string):string;
-begin if Trim(Value)=''then Result:='停用'else Result:=Value;end;
+begin if Trim(Value)=''then Result:=Tr('停用')else Result:=Value;end;
 function GlobalHotkeyChoiceValue(const Caption:string):string;
-begin if Caption='停用'then Result:=''else Result:=Trim(Caption);end;
+begin if Caption=Tr('停用')then Result:=''else Result:=Trim(Caption);end;
 procedure GlobalHotkeyChoices(Items:TStrings;const Current:string);
 const Prefixes:array[0..7]of string=('','Ctrl+','Alt+','Shift+','Ctrl+Alt+','Ctrl+Shift+','Alt+Shift+','Ctrl+Alt+Shift+');
 var P,N:Integer;C:Char;M,K:UINT;Choice:string;
@@ -37,7 +37,7 @@ begin
   // Only the immutable candidates are cached. Each form owns its selection and
   // any legacy custom chord, so opening another workspace cannot change it.
   if CachedHotkeyChoices=nil then begin
-    CachedHotkeyChoices:=TStringList.Create;CachedHotkeyChoices.Add('停用');
+    CachedHotkeyChoices:=TStringList.Create;CachedHotkeyChoices.Add('');
     for P:=Low(Prefixes)to High(Prefixes)do begin
       // Offer keys present on ordinary keyboards. Keep the parser's legacy
       // F13..F24 support separate from the user-facing preset list.
@@ -49,7 +49,7 @@ begin
   end;
   Items.BeginUpdate;
   try
-    Items.Assign(CachedHotkeyChoices);Choice:=GlobalHotkeyChoiceCaption(Current);
+    Items.Assign(CachedHotkeyChoices);Items[0]:=Tr('停用');Choice:=GlobalHotkeyChoiceCaption(Current);
     // Preserve the exact saved spelling/order, including Win combinations.
     // An invalid legacy value remains visible for the existing validation.
     if Items.IndexOf(Choice)<0 then Items.Add(Choice);
@@ -215,23 +215,23 @@ begin
   begin
     M[I]:=0;K[I]:=0;if Trim(Keys[I])=''then Continue;
     if not ParseHotkey(Keys[I],M[I],K[I]) then
-    begin ErrorText := '快捷键请填写 F1、F2、F3 或 Ctrl+Alt+A 等形式；F12 为系统保留键。'; Exit; end;
+    begin ErrorText := Tr('快捷键请填写 F1、F2、F3 或 Ctrl+Alt+A 等形式；F12 为系统保留键。'); Exit; end;
     for J := 0 to I - 1 do if (K[J]<>0)and(M[I] = M[J]) and (K[I] = K[J]) then
     begin
       if((I=2)and(J=1))or((I=5)and(J=4))then Continue;
-      ErrorText:=Format('快捷键冲突：%s 与 %s。只有同一功能的开始和停止可以共用快捷键。',[Names[J],Names[I]]);Exit;
+      ErrorText:=Format(Tr('快捷键冲突：%s 与 %s。只有同一功能的开始和停止可以共用快捷键。'),[Tr(Names[J]),Tr(Names[I])]);Exit;
     end;
   end;
   if (Trim(C.ScreenshotDir) = '') or (Trim(C.RecordDir) = '') then
-  begin ErrorText := '请选择截图和录屏保存目录。'; Exit; end;
+  begin ErrorText := Tr('请选择截图和录屏保存目录。'); Exit; end;
   if (C.RecordFPS < 1) or (C.RecordFPS > 60) or (C.LiveFPS < 1) or (C.LiveFPS > 30) then
-  begin ErrorText := '请检查帧率设置。'; Exit; end;
+  begin ErrorText := Tr('请检查帧率设置。'); Exit; end;
   if (C.LivePort < 1024) or (C.LivePort > 65535) then
-  begin ErrorText := '直播端口需要在 1024 到 65535 之间。'; Exit; end;
+  begin ErrorText := Tr('直播端口需要在 1024 到 65535 之间。'); Exit; end;
   if (C.LiveQuality < 30) or (C.LiveQuality > 95) then
-  begin ErrorText := '直播画质需要在 30 到 95 之间。'; Exit; end;
+  begin ErrorText := Tr('直播画质需要在 30 到 95 之间。'); Exit; end;
   if (C.LiveMaxViewers<1)or(C.LiveMaxViewers>100) then
-  begin ErrorText:='观看人数上限需要在 1 到 100 之间。'; Exit; end;
+  begin ErrorText:=Tr('观看人数上限需要在 1 到 100 之间。'); Exit; end;
   Result := True;
 end;
 finalization

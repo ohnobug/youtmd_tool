@@ -1,7 +1,7 @@
 unit ActionShortcuts;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Windows,fpjson;
+uses AppLanguage, Classes,SysUtils,Windows,fpjson;
 type
   TEditorAction=(eaCopy,eaSave,eaUndo,eaRedo,eaPin,eaOCR,eaConfirm,eaCancel,
     eaInspectorHold,eaColorFormat,eaColorCopy,eaFrameDraw,eaFrameToolbar,
@@ -78,7 +78,7 @@ const
 var Active:TActionShortcuts;ActivePath:string;
 
 function EditorActionName(Action:TEditorAction):string;begin Result:=Names[Action];end;
-function EditorActionLabel(Action:TEditorAction):string;begin Result:=Labels[Action];end;
+function EditorActionLabel(Action:TEditorAction):string;begin Result:=Tr(Labels[Action]);end;
 function Part(const S:string;Index:Integer;Delimiter:Char):string;
 var I,Start,N:Integer;
 begin
@@ -119,8 +119,8 @@ var N:Integer;
 begin N:=Length(Chords);SetLength(Chords,N+1);Chords[N].Key:=Key;Chords[N].Modifiers:=Mods;end;
 function DisplayChoice(const S:string):string;
 begin
-  if S='None'then Exit('停用');Result:=StringReplace(S,'|',' / ',[rfReplaceAll]);
-  Result:=StringReplace(Result,'Digits','1 … 9',[rfReplaceAll]);Result:=StringReplace(Result,'Arrows','方向键',[rfReplaceAll]);
+  if S='None'then Exit(Tr('停用'));Result:=StringReplace(S,'|',' / ',[rfReplaceAll]);
+  Result:=StringReplace(Result,'Digits','1 … 9',[rfReplaceAll]);Result:=StringReplace(Result,'Arrows',Tr('方向键'),[rfReplaceAll]);
 end;
 function NormalModifiers(Shift:TShiftState):TShiftState;
 begin Result:=Shift*[ssCtrl,ssAlt,ssShift,ssMeta,ssSuper,ssHyper,ssAltGr];end;
@@ -140,7 +140,7 @@ var I,At:Integer;Candidate:string;
 begin
   I:=0;repeat Candidate:=EditorChoiceID(Action,I);Inc(I);if SameText(Candidate,Choice)and(Candidate<>'')then begin
     At:=FData.IndexOfName(Names[Action]);if At>=0 then FData.Delete(At);FData.Add(Names[Action],Candidate);Rebuild;Exit;
-  end;until Candidate='';raise Exception.Create('不支持的快捷键选项：'+Choice);
+  end;until Candidate='';raise Exception.Create(Tr('不支持的快捷键选项：')+Choice);
 end;
 procedure TActionShortcuts.Choices(Action:TEditorAction;Items:TStrings);
 var I:Integer;Choice,Text:string;
@@ -178,12 +178,12 @@ var A,B:TEditorAction;I,J:Integer;Held:TShiftState;
 begin
   Error:='';Result:=False;Held:=FHold;
   if FHoldEnabled and(((FFormatKey=VK_SHIFT)and(ssShift in Held))or((FFormatKey=VK_CONTROL)and(ssCtrl in Held)))then begin
-    Error:='颜色格式的触发键已经包含在放大镜按住键中，请选择另一个触发键。';Exit;
+    Error:=Tr('颜色格式的触发键已经包含在放大镜按住键中，请选择另一个触发键。');Exit;
   end;
   for A:=Low(TEditorAction)to Pred(High(TEditorAction))do for B:=Succ(A)to High(TEditorAction)do
     if(Scopes[A]and Scopes[B])<>0 then for I:=0 to High(FChords[A])do for J:=0 to High(FChords[B])do
       if(FChords[A][I].Key=FChords[B][J].Key)and(FChords[A][I].Modifiers=FChords[B][J].Modifiers)then begin
-        Error:=Labels[A]+'与'+Labels[B]+'的快捷键冲突。';Exit;
+        Error:=Tr(Labels[A])+Tr('与')+Tr(Labels[B])+Tr('的快捷键冲突。');Exit;
       end;
   Result:=True;
 end;
@@ -195,7 +195,7 @@ begin
     if(Pos('WIN',UpperCase(Keys[I]))>0)or(Trim(Keys[I])='')then Continue;
     Chord:=ParseChord(Keys[I]);if Chord.Key=0 then Continue;
     for Action:=Low(TEditorAction)to High(TEditorAction)do if Matches(Action,Chord.Key,Chord.Modifiers)then begin
-      Error:=Labels[Action]+'与全局快捷键 '+Keys[I]+' 冲突。';Exit;
+      Error:=Tr(Labels[Action])+Tr('与全局快捷键 ')+Keys[I]+Tr(' 冲突。');Exit;
     end;
   end;
   Result:=True;
@@ -219,7 +219,7 @@ end;
 function TActionShortcuts.Caption(Action:TEditorAction):string;
 begin
   Result:=DisplayChoice(Binding(Action));if Action in[eaColorFormat,eaColorCopy]then begin
-    if not FHoldEnabled or(Binding(Action)='None')then Exit('停用');Result:=DisplayChoice(Binding(eaInspectorHold))+'+'+Result;
+    if not FHoldEnabled or(Binding(Action)='None')then Exit(Tr('停用'));Result:=DisplayChoice(Binding(eaInspectorHold))+'+'+Result;
   end;
 end;
 function TActionShortcuts.InspectorHeld(Query:TEditorKeyQuery):Boolean;

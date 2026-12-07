@@ -1,7 +1,7 @@
 unit LiveClient;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Windows, Classes, SysUtils, Types, fpjson, jsonparser, ToolsConfig;
+uses AppLanguage, Windows, Classes, SysUtils, Types, fpjson, jsonparser, ToolsConfig;
 type
   TLiveController=class
   private
@@ -28,11 +28,11 @@ begin
   if FLibrary<>0 then Exit;
   Path:=ExtractFilePath(ExpandFileName(ParamStr(0)))+'DesktopLive.dll';
   FLibrary:=LoadLibraryW(PWideChar(UTF8Decode(Path)));
-  if FLibrary=0 then raise Exception.Create('找不到直播控制组件，请完整解压 Windows ZIP。');
+  if FLibrary=0 then raise Exception.Create(Tr('找不到直播控制组件，请完整解压 Windows ZIP。'));
   Pointer(FStart):=GetProcAddress(FLibrary,'Live_Start'); Pointer(FStop):=GetProcAddress(FLibrary,'Live_Stop');
   Pointer(FPoll):=GetProcAddress(FLibrary,'Live_Poll'); Pointer(FInfo):=GetProcAddress(FLibrary,'Live_GetInfo');
   if not Assigned(FStart)or not Assigned(FStop)or not Assigned(FPoll)or not Assigned(FInfo) then
-  begin FreeLibrary(FLibrary); FLibrary:=0; raise Exception.Create('直播控制组件版本不兼容。'); end;
+  begin FreeLibrary(FLibrary); FLibrary:=0; raise Exception.Create(Tr('直播控制组件版本不兼容。')); end;
 end;
 destructor TLiveController.Destroy;
 begin Stop; if FLibrary<>0 then FreeLibrary(FLibrary); inherited Destroy; end;
@@ -48,7 +48,7 @@ begin
     if FStart(PWideChar(Text))=0 then
     begin
       Status:=Info;
-      try raise Exception.Create('直播启动失败：'+Status.Get('error','请检查组件安装。')); finally Status.Free; end;
+      try raise Exception.Create(Tr('直播启动失败：')+Status.Get('error',Tr('请检查组件安装。'))); finally Status.Free; end;
     end;
     FState:=1;
   finally O.Free; end;
@@ -63,7 +63,7 @@ function TLiveController.Info:TJSONObject;
 var N:LongWord; Text:UnicodeString;
 begin
   if FLibrary=0 then Exit(TJSONObject.Create);
-  N:=FInfo(nil,0); if (N<2)or(N>100000) then raise Exception.Create('直播状态返回异常。');
+  N:=FInfo(nil,0); if (N<2)or(N>100000) then raise Exception.Create(Tr('直播状态返回异常。'));
   SetLength(Text,N); FInfo(PWideChar(Text),N); SetLength(Text,N-1);
   Result:=TJSONObject(GetJSON(UTF8Encode(Text)));
 end;

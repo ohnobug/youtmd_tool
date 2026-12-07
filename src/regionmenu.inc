@@ -151,19 +151,19 @@ var Sub:TMenuItem;I:Integer;
   const W:array[0..10]of Integer=(320,480,480,640,640,848,1024,1280,1920,608,720);H:array[0..10]of Integer=(240,268,360,360,480,480,768,720,1080,1080,1280);
   var J:Integer;
   begin
-    Item(Root,'选择录制区域',10).ShortCut:=EditorShortcutMenuKey(eaFrameReselect);Item(Root,'全屏幕',30).ShortCut:=EditorShortcutMenuKey(eaFrameFullscreen);Item(Root,'-',-1);
+    Item(Root,Tr('选择录制区域'),10).ShortCut:=EditorShortcutMenuKey(eaFrameReselect);Item(Root,Tr('全屏幕'),30).ShortCut:=EditorShortcutMenuKey(eaFrameFullscreen);Item(Root,'-',-1);
     for J:=0 to 10 do begin Item(Root,Format('%d×%d',[W[J],H[J]]),110+J);if J<9 then Root.Items[Root.Count-1].ShortCut:=EditorShortcutMenuKey(eaFramePreset,J);end;
-    Item(Root,'自定义尺寸',103).ShortCut:=EditorShortcutMenuKey(eaFrameSize);Item(Root,'-',-1);Item(Root,'画面比例 4:3',131);Item(Root,'画面比例 16:9',132);
+    Item(Root,Tr('自定义尺寸'),103).ShortCut:=EditorShortcutMenuKey(eaFrameSize);Item(Root,'-',-1);Item(Root,Tr('画面比例 4:3'),131);Item(Root,Tr('画面比例 16:9'),132);
   end;
 begin
   FMenu:=TPopupMenu.Create(Self);FMenu.OnPopup:=@PrepareMenu;
-  FStartItem:=Item(FMenu.Items,FStartCaption,0);FStartItem.Visible:=False;FStopItem:=Item(FMenu.Items,'停止',1);FStopItem.Visible:=False;
-  Item(FMenu.Items,'绘制模式',31).ShortCut:=EditorShortcutMenuKey(eaFrameDraw);Item(FMenu.Items,'-',-1);FResizeItem:=Item(FMenu.Items,'选择录制区域',10);FResizeItem.ShortCut:=EditorShortcutMenuKey(eaFrameReselect);Item(FMenu.Items,'复制到剪贴板',32).ShortCut:=EditorShortcutMenuKey(eaCopy);Item(FMenu.Items,'-',-1);
-  FShowItem:=Item(FMenu.Items,'显示/隐藏',34);FShowItem.ShortCut:=EditorShortcutMenuKey(eaFrameToolbar);FTopItem:=Item(FMenu.Items,'置顶',12);FHideItem:=Item(FMenu.Items,'在录制期间隐藏主窗口',33);
-  FDelayItem:=Item(FMenu.Items,'倒数计时器',-1);Item(FDelayItem,'关闭',200);for I:=1 to 10 do Item(FDelayItem,IntToStr(I)+' 秒',200+I);
-  FSizeItem:=Item(FMenu.Items,'尺寸',-1);Sizes(FSizeItem);Sub:=Item(FMenu.Items,'不透明度',-1);for I:=10 downto 1 do Item(Sub,IntToStr(I*10)+'%',500+I*10);
-  FAdjustItem:=Item(FMenu.Items,'调整',-1);Item(FAdjustItem,'左移',400);Item(FAdjustItem,'右移',401);Item(FAdjustItem,'上移',402);Item(FAdjustItem,'下移',403);Item(FAdjustItem,'-',-1);Item(FAdjustItem,'增加宽度',404);Item(FAdjustItem,'减少宽度',405);Item(FAdjustItem,'增加高度',406);Item(FAdjustItem,'减少高度',407);
-  Item(FMenu.Items,'-',-1);if FIsLive then Item(FMenu.Items,'复制直播地址',20)else Item(FMenu.Items,'打开输出文件夹',21);Item(FMenu.Items,'输出文件列表',22);Item(FMenu.Items,'-',-1);Item(FMenu.Items,'关闭录屏框',24);
+  FStartItem:=Item(FMenu.Items,FStartCaption,0);FStartItem.Visible:=False;FStopItem:=Item(FMenu.Items,Tr('停止'),1);FStopItem.Visible:=False;
+  Item(FMenu.Items,Tr('绘制模式'),31).ShortCut:=EditorShortcutMenuKey(eaFrameDraw);Item(FMenu.Items,'-',-1);FResizeItem:=Item(FMenu.Items,Tr('选择录制区域'),10);FResizeItem.ShortCut:=EditorShortcutMenuKey(eaFrameReselect);Item(FMenu.Items,Tr('复制到剪贴板'),32).ShortCut:=EditorShortcutMenuKey(eaCopy);Item(FMenu.Items,'-',-1);
+  FShowItem:=Item(FMenu.Items,Tr('显示/隐藏'),34);FShowItem.ShortCut:=EditorShortcutMenuKey(eaFrameToolbar);FTopItem:=Item(FMenu.Items,Tr('置顶'),12);FHideItem:=Item(FMenu.Items,Tr('在录制期间隐藏主窗口'),33);
+  FDelayItem:=Item(FMenu.Items,Tr('倒数计时器'),-1);Item(FDelayItem,Tr('关闭'),200);for I:=1 to 10 do Item(FDelayItem,IntToStr(I)+Tr(' 秒'),200+I);
+  FSizeItem:=Item(FMenu.Items,Tr('尺寸'),-1);Sizes(FSizeItem);Sub:=Item(FMenu.Items,Tr('不透明度'),-1);for I:=10 downto 1 do Item(Sub,IntToStr(I*10)+'%',500+I*10);
+  FAdjustItem:=Item(FMenu.Items,Tr('调整'),-1);Item(FAdjustItem,Tr('左移'),400);Item(FAdjustItem,Tr('右移'),401);Item(FAdjustItem,Tr('上移'),402);Item(FAdjustItem,Tr('下移'),403);Item(FAdjustItem,'-',-1);Item(FAdjustItem,Tr('增加宽度'),404);Item(FAdjustItem,Tr('减少宽度'),405);Item(FAdjustItem,Tr('增加高度'),406);Item(FAdjustItem,Tr('减少高度'),407);
+  Item(FMenu.Items,'-',-1);if FIsLive then Item(FMenu.Items,Tr('复制直播地址'),20)else Item(FMenu.Items,Tr('打开输出文件夹'),21);Item(FMenu.Items,Tr('输出文件列表'),22);Item(FMenu.Items,'-',-1);Item(FMenu.Items,Tr('关闭录屏框'),24);
   FSizeMenu:=TPopupMenu.Create(Self);FSizeMenu.OnPopup:=@PrepareMenu;Sizes(FSizeMenu.Items);FAlphaMenu:=TPopupMenu.Create(Self);FAlphaMenu.OnPopup:=@PrepareMenu;for I:=10 downto 1 do Item(FAlphaMenu.Items,IntToStr(I*10)+'%',500+I*10);
 end;
 procedure TRegionPicker.SyncShortcuts;
@@ -213,9 +213,9 @@ Begin
   FStartItem.Caption := FStartCaption;
   If FActive Then
     Begin
-      If FIsLive Then FStartItem.Caption := '停止直播'
-      Else If FPaused Then FStartItem.Caption := '继续'
-      Else FStartItem.Caption := '暂停';
+      If FIsLive Then FStartItem.Caption := Tr('停止直播')
+      Else If FPaused Then FStartItem.Caption := Tr('继续')
+      Else FStartItem.Caption := Tr('暂停');
     End;
   FStartItem.Enabled := (Editable Or FActive)And(Not FActive Or FStopButton.Enabled);
   FStopItem.Enabled := FActive And FStartButton.Enabled;
@@ -297,13 +297,13 @@ Begin
     103:
          Begin
            ValueText := Format('%dx%d',[FRegion.Right-FRegion.Left,FRegion.Bottom-FRegion.Top]);
-           If Not InputQuery('区域尺寸','宽 × 高',ValueText)Then Exit;
+           If Not InputQuery(Tr('区域尺寸'),Tr('宽 × 高'),ValueText)Then Exit;
            ValueText := StringReplace(LowerCase(ValueText),'×','x',[rfReplaceAll]);
            Split := Pos('x',ValueText);
            If (Split=0)Or Not TryStrToInt(Trim(Copy(ValueText,1,Split-1)),W)Or Not TryStrToInt(Trim(Copy(ValueText,Split
               +1,100)),H)Or(W<MinimumWidth)Or(H<MinimumHeight)Then
              Begin
-               MessageDlg('请输入不小于 316x126 的尺寸。',mtError,[mbOK],0);
+               MessageDlg(Tr('请输入不小于 316x126 的尺寸。'),mtError,[mbOK],0);
                Exit;
              End;
            SetRegion(Types.Rect(FRegion.Left,FRegion.Top,FRegion.Left+W,FRegion.Top+H));

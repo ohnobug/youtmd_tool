@@ -3,7 +3,7 @@ Unit RecordOverlay;
 
 Interface
 
-Uses Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,Buttons,StdCtrls,ComCtrls,Contnrs,Dialogs,CaptureIcons;
+Uses AppLanguage, Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,Buttons,StdCtrls,ComCtrls,Contnrs,Dialogs,CaptureIcons;
 
 Type
   TV5Range=class(TCustomControl)
@@ -122,12 +122,12 @@ FTools.FormStyle := fsStayOnTop;
 FTools.Color := $362c23;
 FTools.ClientWidth := 66;
 FTools.ClientHeight := 319;
-B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4,4,26,26);B.Kind:=25;B.Tag:=-1;B.Hint:='绘图工具栏';B.ShowHint:=True;B.OnMouseDown:=@DragTools;
-B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(35,4,26,26);B.Kind:=24;B.Tag:=12;B.Hint:='关闭绘图';B.ShowHint:=True;B.OnClick:=@Command;
+B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4,4,26,26);B.Kind:=25;B.Tag:=-1;B.Hint:=Tr('绘图工具栏');B.ShowHint:=True;B.OnMouseDown:=@DragTools;
+B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(35,4,26,26);B.Kind:=24;B.Tag:=12;B.Hint:=Tr('关闭绘图');B.ShowHint:=True;B.OnClick:=@Command;
 for I:=0 to 10 do begin B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4+Round((I mod 2)*30.5),33+(I div 2)*29,26,26);B.Kind:=Icons[I];B.Tag:=I;B.Hint:=Hints[I];B.ShowHint:=True;B.OnClick:=@Command;if I<=9 then B.GroupIndex:=1;end;
 for I:=0 to 8 do begin B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4+Round((I mod 3)*20.667),207+(I div 3)*20,16,16);B.Kind:=11;B.Font.Color:=Colors[I];B.Tag:=100+I;B.Hint:=IntToHex(Colors[I],6);B.ShowHint:=True;B.OnClick:=@Command;end;
-FRange:=TV5Range.Create(FTools);FRange.Parent:=FTools;FRange.SetBounds(4,266,58,20);FRange.Position:=FWidth;FRange.TabStop:=True;FRange.Hint:='线宽';FRange.ShowHint:=True;FRange.OnChange:=@WidthChanged;
-for I:=0 to 1 do begin B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4+Round(I*30.5),289,26,26);if I=0 then begin B.Kind:=9;B.Tag:=11;B.Hint:='撤销';end else begin B.Kind:=24;B.Tag:=12;B.Hint:='关闭';end;B.ShowHint:=True;B.OnClick:=@Command;end;End;
+FRange:=TV5Range.Create(FTools);FRange.Parent:=FTools;FRange.SetBounds(4,266,58,20);FRange.Position:=FWidth;FRange.TabStop:=True;FRange.Hint:=Tr('线宽');FRange.ShowHint:=True;FRange.OnChange:=@WidthChanged;
+for I:=0 to 1 do begin B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4+Round(I*30.5),289,26,26);if I=0 then begin B.Kind:=9;B.Tag:=11;B.Hint:=Tr('撤销');end else begin B.Kind:=24;B.Tag:=12;B.Hint:=Tr('关闭');end;B.ShowHint:=True;B.OnClick:=@Command;end;End;
 destructor TRecordOverlay.Destroy;
 
 Var O: TJSONObject;
@@ -255,7 +255,7 @@ Begin
   If (Button<>mbLeft)Or(FMode=0)Then Exit;
   FRedo.Clear;
   S := '';
-  If FMode=8 Then If Not InputQuery('文字标注','文字',S)Or(S='')Then Exit;
+  If FMode=8 Then If Not InputQuery(Tr('文字标注'),Tr('文字'),S)Or(S='')Then Exit;
   FCurrent := TDrawCommand.Create;
   FCurrent.Mode := FMode;
   FCurrent.Width := FWidth;
@@ -332,7 +332,7 @@ Begin
   OldMask := SelectObject(MaskDC,MaskBmp);
   OldDest := SelectObject(DestDC,DestBmp);
   Try
-    If (Mask=Nil)Or(Dest=Nil)Then raise Exception.Create('无法分配绘图画布，请缩小录制区域');
+    If (Mask=Nil)Or(Dest=Nil)Then raise Exception.Create(Tr('无法分配绘图画布，请缩小录制区域'));
     FillChar(Dest^[0],Width*Height*4,0);
     If FTools.Visible And(FMode>0)Then For J:=0 To Width*Height-1 Do
                                          Dest^[J].A := 1;

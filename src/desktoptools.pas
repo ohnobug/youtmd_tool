@@ -1,7 +1,7 @@
 unit DesktopTools;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes, SysUtils, Types, Windows, Forms, Controls, Graphics, StdCtrls,
+uses AppLanguage, Classes, SysUtils, Types, Windows, Forms, Controls, Graphics, StdCtrls,
   ExtCtrls, Dialogs, Process, Clipbrd, FPImage, IntfGraphics, FPWritePNG, FPReadPNG,
   fpjson, jsonparser, ToolsConfig, ScreenSelector, ScreenRecorder, LiveClient, RegionPicker, RecordingLibrary, SettingsDialog;
 type
@@ -145,21 +145,21 @@ begin
   inherited Create; FOwner:=Owner; FNotice:=Notice; FConfig:=LoadToolsConfig;
   FRecorder:=TScreenRecorder.Create; FPreviousState:=rsIdle;
   FLive:=TLiveController.Create;
-  FRecordBar:=MakeBar('录屏',84);
+  FRecordBar:=MakeBar(Tr('录屏'),84);
   FRecordLabel:=TLabel.Create(FRecordBar); FRecordLabel.Parent:=FRecordBar;
   FRecordLabel.SetBounds(12,10,350,22); FRecordLabel.OnMouseDown:=@MoveBar;
-  FPause:=TButton.Create(FRecordBar); FPause.Parent:=FRecordBar; FPause.Caption:='暂停';
+  FPause:=TButton.Create(FRecordBar); FPause.Parent:=FRecordBar; FPause.Caption:=Tr('暂停');
   FPause.SetBounds(12,42,84,30); FPause.OnClick:=@PauseClicked;
-  FStop:=TButton.Create(FRecordBar); FStop.Parent:=FRecordBar; FStop.Caption:='停止并保存';
+  FStop:=TButton.Create(FRecordBar); FStop.Parent:=FRecordBar; FStop.Caption:=Tr('停止并保存');
   FStop.SetBounds(106,42,118,30); FStop.OnClick:=@StopClicked;
-  B:=TButton.Create(FRecordBar); B.Parent:=FRecordBar; B.Caption:='录像列表';
+  B:=TButton.Create(FRecordBar); B.Parent:=FRecordBar; B.Caption:=Tr('录像列表');
   B.SetBounds(236,42,130,30); B.OnClick:=@ShowRecordings;
-  FOcrWindow:=TForm.CreateNew(nil); FOcrWindow.Name:='OCRResultWindow'; FOcrWindow.Caption:='提取文本';
+  FOcrWindow:=TForm.CreateNew(nil); FOcrWindow.Name:='OCRResultWindow'; FOcrWindow.Caption:=Tr('提取文本');
   FOcrWindow.FormStyle:=fsStayOnTop; FOcrWindow.PopupMode:=pmExplicit; FOcrWindow.PopupParent:=nil;
   FOcrWindow.Position:=poScreenCenter; FOcrWindow.SetBounds(0,0,600,440);
   FOcrWindow.Font.Name:='Microsoft YaHei UI'; FOcrWindow.OnClose:=@CloseBar;
   Panel:=TPanel.Create(FOcrWindow); Panel.Parent:=FOcrWindow; Panel.Align:=alBottom; Panel.Height:=46;
-  B:=TButton.Create(FOcrWindow); B.Parent:=Panel; B.Caption:='复制全部文本'; B.SetBounds(12,8,140,30); B.OnClick:=@CopyText;
+  B:=TButton.Create(FOcrWindow); B.Parent:=Panel; B.Caption:=Tr('复制全部文本'); B.SetBounds(12,8,140,30); B.OnClick:=@CopyText;
   FOcrMemo:=TMemo.Create(FOcrWindow); FOcrMemo.Name:='OCRResultText'; FOcrMemo.Parent:=FOcrWindow; FOcrMemo.Align:=alClient;
   FOcrMemo.ScrollBars:=ssAutoBoth; FOcrMemo.Font.Size:=11;
   if not FindCmdLineSwitch('preview')then Services.Clocks.OnConfigure:=@ConfigureClock;
@@ -203,7 +203,7 @@ begin
     if Slot<>I then begin Include(FHotkeyRoutes[Slot],TGlobalAction(I));Continue;end;
     Include(FHotkeyRoutes[I],TGlobalAction(I));
     if not ParseHotkey(Keys[I],M,K) or not Windows.RegisterHotKey(FOwner.Handle,HK_CAPTURE+I,M or $4000,K) then
-      Result:=Result+Keys[I]+' 已被占用或无法注册；请在相应功能设置中更换。'+LineEnding;
+      Result:=Result+Keys[I]+Tr(' 已被占用或无法注册；请在相应功能设置中更换。')+LineEnding;
   end;
 end;
 procedure TDesktopTools.SetHotkeyInputActive(Value:Boolean);
@@ -236,10 +236,10 @@ function TDesktopTools.LivePublisherActive:Boolean;begin Result:=FLive.Active;en
 procedure TDesktopTools.StartLivePublisher(const Bounds:TRect);begin FLive.Start(Bounds,FConfig);end;
 procedure TDesktopTools.StopLivePublisher;begin FLive.Stop;end;
 procedure TDesktopTools.WriteLiveClipboard(const Text:string);begin Clipboard.AsText:=Text;end;
-function TDesktopTools.CreateLivePicker(const Bounds:TRect):TRegionPicker;begin Result:=TRegionPicker.CreatePicker(Bounds,'开始推流');end;
+function TDesktopTools.CreateLivePicker(const Bounds:TRect):TRegionPicker;begin Result:=TRegionPicker.CreatePicker(Bounds,Tr('开始推流'));end;
 function TDesktopTools.CreateScreenshotSelector:TScreenSelector;begin Result:=TScreenSelector.CreateSelector(smScreenshot);end;
 function TDesktopTools.CreateRegionSelector(Mode:TSelectMode):TScreenSelector;begin Result:=TScreenSelector.CreateSelector(Mode);end;
-function TDesktopTools.CreateRecordingPicker(const Bounds:TRect):TRegionPicker;begin Result:=TRegionPicker.CreatePicker(Bounds,'开始录屏');end;
+function TDesktopTools.CreateRecordingPicker(const Bounds:TRect):TRegionPicker;begin Result:=TRegionPicker.CreatePicker(Bounds,Tr('开始录屏'));end;
 function TDesktopTools.InteractiveSessionWindows:Boolean;begin Result:=True;end;
 procedure TDesktopTools.ScreenshotShown(Sender:TObject);
 begin
@@ -272,7 +272,7 @@ begin
      end;
     finally Image.Free;end;
    finally Selector.Free;FPreviousSelectorShow:=nil;end;
-  except on E:Exception do Notify('截屏失败：'+E.Message);end;
+  except on E:Exception do Notify(Tr('截屏失败：')+E.Message);end;
  finally
   { A modal selector may hide an owned topmost popup. Restore visibility only,
     never ShowPicker: that method resets Active/countdown/stream state. }
@@ -307,7 +307,7 @@ var D:TSaveDialog;
 begin
  Path:='';ForceDirectories(FConfig.ScreenshotDir);D:=TSaveDialog.Create(nil);
  try
-  D.Title:='保存截图';D.InitialDir:=FConfig.ScreenshotDir;D.FileName:='截图-'+FormatDateTime('yyyymmdd-hhnnss',Now)+'.png';
+  D.Title:=Tr('保存截图');D.InitialDir:=FConfig.ScreenshotDir;D.FileName:=Tr('截图-')+FormatDateTime('yyyymmdd-hhnnss',Now)+'.png';
   D.DefaultExt:='png';D.Filter:='PNG 图片|*.png';D.Options:=[ofOverwritePrompt,ofPathMustExist];
   Result:=D.Execute;if Result then Path:=D.FileName;
  finally D.Free;end;
@@ -322,7 +322,7 @@ begin
   end else if Action in[caCopy,caPin]then begin
    if FConfig.SaveScreenshotHistory then ArchiveScreenshot(Image,'');Result:=True;
   end;
- except on E:Exception do Notify('截图已保留，但保存失败：'+E.Message);end;
+ except on E:Exception do Notify(Tr('截图已保留，但保存失败：')+E.Message);end;
 end;
 procedure TDesktopTools.ArchiveScreenshot(Image:TBitmap; const Path:string);
 var Target:string; G:TGUID;LibraryIndex:TRecordingLibrary;
@@ -331,7 +331,7 @@ begin
   if Target='' then
   begin
     ForceDirectories(FConfig.ScreenshotDir); CreateGUID(G);
-    Target:=IncludeTrailingPathDelimiter(FConfig.ScreenshotDir)+'截图-'+FormatDateTime('yyyymmdd-hhnnss',Now)+'-'+Copy(GUIDToString(G),2,6)+'.png';
+    Target:=IncludeTrailingPathDelimiter(FConfig.ScreenshotDir)+Tr('截图-')+FormatDateTime('yyyymmdd-hhnnss',Now)+'-'+Copy(GUIDToString(G),2,6)+'.png';
   end;
   SavePNG(Image,Target);
   if EnsureWorkspace then FWorkspace.MediaList.AddCompleted(Target,0,Image.Width,Image.Height)
@@ -365,7 +365,7 @@ procedure TDesktopTools.StartOCR(Image:TBitmap);
 var Session,ImagePath:string;
 begin
   if Assigned(FOcrProcess) and FOcrProcess.Running then begin PresentOCRResult(True); Exit; end;
-  if not OcrComponentsReady then raise Exception.Create('请先到截屏设置点击“安装 / 修复组件”。');
+  if not OcrComponentsReady then raise Exception.Create(Tr('请先到截屏设置点击“安装 / 修复组件”。'));
   FreeAndNil(FOcrProcess); Session:=NewSessionDirectory('ocr');
   ImagePath:=Session+'\capture.png'; FOcrResult:=Session+'\result.json'; SavePNG(Image,ImagePath);
   FOcrLog:=''; FOcrProcess:=TProcess.Create(nil); FOcrProcess.Executable:=PythonPath;
@@ -374,7 +374,7 @@ begin
   FOcrProcess.Parameters.Add('ocr'); FOcrProcess.Parameters.Add('--image'); FOcrProcess.Parameters.Add(ImagePath);
   FOcrProcess.Parameters.Add('--result'); FOcrProcess.Parameters.Add(FOcrResult);
   FOcrProcess.Execute; FOcrStarted:=GetTickCount64;
-  FOcrMemo.Text:='正在使用 PP-OCR 提取文本，请稍候…'; PresentOCRResult(True);
+  FOcrMemo.Text:=Tr('正在使用 PP-OCR 提取文本，请稍候…'); PresentOCRResult(True);
 end;
 procedure TDesktopTools.PollOCR;
 var Data:TJSONData; O:TJSONObject;ResultText:string;
@@ -382,7 +382,7 @@ begin
   if not Assigned(FOcrProcess) then Exit; DrainProcess(FOcrProcess,FOcrLog);
   if FOcrProcess.Running then
   begin
-    if GetTickCount64-FOcrStarted>120000 then begin FOcrProcess.Terminate(1); CompleteOCRResult('识别超时，请重新尝试。'); end;
+    if GetTickCount64-FOcrStarted>120000 then begin FOcrProcess.Terminate(1); CompleteOCRResult(Tr('识别超时，请重新尝试。')); end;
     Exit;
   end;
   try
@@ -394,13 +394,13 @@ begin
         if O.Get('ok',False) then
         begin
           ResultText:=O.Get('text','');
-          if ResultText='' then ResultText:='未识别到文本。可以重新截取更清晰的区域。';
+          if ResultText='' then ResultText:=Tr('未识别到文本。可以重新截取更清晰的区域。');
         end
-        else ResultText:='识别失败：'+O.Get('error','未知错误');
+        else ResultText:=Tr('识别失败：')+O.Get('error',Tr('未知错误'));
       finally Data.Free; end;
     end
-    else ResultText:='识别组件未生成结果。'+LineEnding+FOcrLog;
-  except on E:Exception do ResultText:='读取识别结果失败：'+E.Message; end;
+    else ResultText:=Tr('识别组件未生成结果。')+LineEnding+FOcrLog;
+  except on E:Exception do ResultText:=Tr('读取识别结果失败：')+E.Message; end;
   CompleteOCRResult(ResultText);
   FreeAndNil(FOcrProcess);
   SysUtils.DeleteFile(ExtractFilePath(FOcrResult)+'capture.png'); SysUtils.DeleteFile(FOcrResult);
@@ -417,7 +417,7 @@ begin
   try
     R:=InitialRecordingFrameRegion;FRecordPicker:=CreateRecordingPicker(R);
     FRecordPicker.OnStart:=@StartPickedRecord;FRecordPicker.OnRegionMoved:=@RecordRegionMoved; FRecordPicker.OnCancel:=@CancelPicker; FRecordPicker.OnAction:=@RegionAction; FRecordPicker.ShowPicker;
-  except on E:Exception do Notify('录屏失败：'+E.Message); end;
+  except on E:Exception do Notify(Tr('录屏失败：')+E.Message); end;
   FSelecting:=False;
 end;
 procedure TDesktopTools.LiveVideo(Sender:TObject);
@@ -430,7 +430,7 @@ begin
   R:=InitialLiveFrameRegion;FLivePicker:=CreateLivePicker(R);
   FLivePicker.OnStart:=@StartPickedLive;FLivePicker.OnCancel:=@CancelPicker;FLivePicker.OnAction:=@RegionAction;
   FLivePicker.ShowPicker;SyncLiveUI(lpsPreparing,'');
- except on E:Exception do begin SyncLiveUI(lpsFailed,E.Message);Notify('直播失败：'+E.Message);end;end;
+ except on E:Exception do begin SyncLiveUI(lpsFailed,E.Message);Notify(Tr('直播失败：')+E.Message);end;end;
 end;
 procedure TDesktopTools.ReselectLiveRegion;
 var Selector:TScreenSelector;Image:TBitmap;R:TRect;
@@ -445,10 +445,10 @@ procedure TDesktopTools.StartPickedRecord(Sender:TObject; const Bounds:TRect);
 begin
   if FRecorder.Active or FClosing then Exit;
   try
-    if not MediaFoundationAvailable then raise Exception.Create('系统缺少 Media Foundation，请在 Windows 可选功能中安装媒体功能包。');
+    if not MediaFoundationAvailable then raise Exception.Create(Tr('系统缺少 Media Foundation，请在 Windows 可选功能中安装媒体功能包。'));
     FRecordPicker.HidePicker; FRecordingBounds:=Bounds; FRecorder.Start(Bounds,FConfig);
-    FRecordPicker.UpdateSession('00:00','暂停',True,True);
-  except on E:Exception do begin FRecordPicker.ShowPicker; Notify('录屏失败：'+E.Message); end; end;
+    FRecordPicker.UpdateSession('00:00',Tr('暂停'),True,True);
+  except on E:Exception do begin FRecordPicker.ShowPicker; Notify(Tr('录屏失败：')+E.Message); end; end;
 end;
 procedure TDesktopTools.RecordRegionMoved(Sender:TObject;const Bounds:TRect);
 begin
@@ -458,9 +458,9 @@ procedure TDesktopTools.StartPickedLive(Sender:TObject; const Bounds:TRect);
 begin
   if FLive.Active or FClosing then Exit;
   try
-    if not MediaFoundationAvailable then raise Exception.Create('系统缺少 Media Foundation，请在 Windows 可选功能中安装媒体功能包。');
+    if not MediaFoundationAvailable then raise Exception.Create(Tr('系统缺少 Media Foundation，请在 Windows 可选功能中安装媒体功能包。'));
     StartLive(Bounds);
-  except on E:Exception do begin FLivePicker.ShowPicker;SyncLiveUI(lpsFailed,E.Message);Notify('直播失败：'+E.Message);end;end;
+  except on E:Exception do begin FLivePicker.ShowPicker;SyncLiveUI(lpsFailed,E.Message);Notify(Tr('直播失败：')+E.Message);end;end;
 end;
 procedure TDesktopTools.CancelPicker(Sender:TObject);
 var Picker:TRegionPicker;
@@ -604,7 +604,7 @@ procedure TDesktopTools.StartLive(const Bounds:TRect);
 begin
  FLiveReady:=False;FLiveURL:='';SyncLiveUI(lpsStarting,'');
  try StartLivePublisher(Bounds);except on E:Exception do begin SyncLiveUI(lpsFailed,E.Message);raise;end;end;
- if Assigned(FLivePicker)then FLivePicker.UpdateSession('正在启动','',False,True);
+ if Assigned(FLivePicker)then FLivePicker.UpdateSession(Tr('正在启动'),'',False,True);
 end;
 procedure TDesktopTools.PollLive;
 var State:Integer;O:TJSONObject;
@@ -616,7 +616,7 @@ end;
 procedure TDesktopTools.ApplyLiveStatus(State:Integer;Info:TJSONObject);
 var A:TJSONData;I:Integer;Before,URL,CandidateURL,Error,Status:string;
 begin
- if State<0 then begin Error:=Info.Get('error','未知错误');StopLiveClicked(nil);SyncLiveUI(lpsFailed,Error);Notify('直播失败：'+Error);Exit;end;
+ if State<0 then begin Error:=Info.Get('error',Tr('未知错误'));StopLiveClicked(nil);SyncLiveUI(lpsFailed,Error);Notify(Tr('直播失败：')+Error);Exit;end;
  if State<>2 then Exit;
  Before:=FLiveURL;CandidateURL:='';A:=Info.Find('urls');
  if A is TJSONArray then for I:=0 to TJSONArray(A).Count-1 do begin
@@ -630,20 +630,20 @@ begin
  if not LivePublisherActive then FLiveURL:=''
  else if CandidateURL<>''then FLiveURL:=CandidateURL;
  FLiveReady:=(FLiveURL<>'')and LivePublisherActive;
- Status:=Format('直播中 · %d / %d 人观看',[Info.Get('viewers',0),Info.Get('maxViewers',10)]);
- if Assigned(FLivePicker)then FLivePicker.UpdateSession(Format('%d 人观看',[Info.Get('viewers',0)]),'',FLiveReady,True);
- if FLiveReady then SyncLiveUI(lpsRunning,Status)else SyncLiveUI(lpsStarting,'正在生成观看地址…');
+ Status:=Format(Tr('直播中 · %d / %d 人观看'),[Info.Get('viewers',0),Info.Get('maxViewers',10)]);
+ if Assigned(FLivePicker)then FLivePicker.UpdateSession(Format(Tr('%d 人观看'),[Info.Get('viewers',0)]),'',FLiveReady,True);
+ if FLiveReady then SyncLiveUI(lpsRunning,Status)else SyncLiveUI(lpsStarting,Tr('正在生成观看地址…'));
 end;
 procedure TDesktopTools.Poll;
 var S:string; Seconds:QWord;LibraryIndex:TRecordingLibrary;
 begin
   FRecorder.Poll; Seconds:=FRecorder.ElapsedMS div 1000;
   case FRecorder.State of
-    rsRecording:S:='● 录制中'; rsPaused:S:='已暂停'; rsPausing:S:='正在暂停…';
-    rsStopping,rsFinishing:S:='正在保存…'; else S:='录屏';
+    rsRecording:S:=Tr('● 录制中'); rsPaused:S:=Tr('已暂停'); rsPausing:S:=Tr('正在暂停…');
+    rsStopping,rsFinishing:S:=Tr('正在保存…'); else S:=Tr('录屏');
   end;
   FRecordLabel.Caption:=S+' · '+Format('%.2d:%.2d',[Seconds div 60,Seconds mod 60]);
-  if FRecorder.State=rsPaused then FPause.Caption:='继续' else FPause.Caption:='暂停';
+  if FRecorder.State=rsPaused then FPause.Caption:=Tr('继续') else FPause.Caption:=Tr('暂停');
   FPause.Enabled:=FRecorder.State in [rsRecording,rsPaused];
   FStop.Enabled:=FRecorder.State in [rsRecording,rsPausing,rsPaused];
   if not FClosing and Assigned(FRecordPicker)and FRecorder.Active then
@@ -652,7 +652,7 @@ begin
   begin
     if FRecorder.State=rsIdle then
     begin
-      FRecordBar.Hide; FreeAndNil(FRecordFrame); Notify('录屏已保存：'+FRecorder.OutputFile);
+      FRecordBar.Hide; FreeAndNil(FRecordFrame); Notify(Tr('录屏已保存：')+FRecorder.OutputFile);
       if Assigned(FRecordPicker) then FRecordPicker.HidePicker;
       if EnsureWorkspace then try
         FWorkspace.MediaList.AddCompleted(FRecorder.OutputFile,FRecorder.ElapsedMS,FRecordingBounds.Right-FRecordingBounds.Left,FRecordingBounds.Bottom-FRecordingBounds.Top);
@@ -661,7 +661,7 @@ begin
           FWorkspace.ShowFiles(mkRecording,FConfig.RecordDir,'',FRecorder.OutputFile); FWorkspace.ShowRestored;
           WorkspacePageChanged(nil);
         end;
-      except on E:Exception do Notify('录像已保存，但列表更新失败：'+E.Message);end
+      except on E:Exception do Notify(Tr('录像已保存，但列表更新失败：')+E.Message);end
       else begin
         LibraryIndex:=TRecordingLibrary.Create(ConfigFileName);
         try LibraryIndex.Add(FRecorder.OutputFile,FRecorder.ElapsedMS,FRecordingBounds.Right-FRecordingBounds.Left,FRecordingBounds.Bottom-FRecordingBounds.Top);finally LibraryIndex.Free;end;
@@ -694,9 +694,9 @@ var URL,Error:string;I:Integer;
 begin
  Result:=False;URL:=CurrentLiveURL;
  if URL=''then begin
-  Error:='直播观看地址尚未就绪，请在直播启动后重试';
+  Error:=Tr('直播观看地址尚未就绪，请在直播启动后重试');
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(False,Error);
-  Notify('复制失败：'+Error);Exit;
+  Notify(Tr('复制失败：')+Error);Exit;
  end;
  Error:='';
  for I:=1 to 4 do begin
@@ -709,7 +709,7 @@ begin
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(True);
  end else begin
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(False,Error);
-  Notify('复制失败：'+Error);
+  Notify(Tr('复制失败：')+Error);
  end;
 end;
 procedure TDesktopTools.CopyURL(Sender:TObject);

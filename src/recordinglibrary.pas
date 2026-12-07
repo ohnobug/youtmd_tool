@@ -1,7 +1,7 @@
 unit RecordingLibrary;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes, SysUtils, Math, Windows, Contnrs, fpjson, jsonparser;
+uses AppLanguage, Classes, SysUtils, Math, Windows, Contnrs, fpjson, jsonparser;
 type
   TMediaKind=(mkScreenshot,mkRecording);
   TRecordingEntry=class
@@ -101,7 +101,7 @@ begin
     else begin
       ForceDirectories(ExtractFilePath(FPath)); Lines.Text:=A.AsJSON; Lines.SaveToFile(FPath+'.tmp');
       if not MoveFileExW(PWideChar(UTF8Decode(FPath+'.tmp')),PWideChar(UTF8Decode(FPath)),MOVEFILE_REPLACE_EXISTING or $8) then
-        raise Exception.Create('无法保存录像列表。');
+        raise Exception.Create(Tr('无法保存录像列表。'));
     end;
   finally Lines.Free; A.Free; end;
 end;

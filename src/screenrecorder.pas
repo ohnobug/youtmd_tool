@@ -4,7 +4,7 @@ unit ScreenRecorder;
 
 interface
 
-uses Classes, SysUtils, Types, Windows, SyncObjs, ToolsConfig;
+uses AppLanguage, Classes, SysUtils, Types, Windows, SyncObjs, ToolsConfig;
 
 type
   TRecordingState = (rsIdle, rsRecording, rsPausing, rsPaused, rsStopping, rsFinishing, rsError);
@@ -71,7 +71,7 @@ var G:TGUID;
 begin
   CreateGUID(G);
   Result:=ExtractFilePath(ConfigFileName)+'Sessions\'+Prefix+'-'+GUIDToString(G);
-  if not ForceDirectories(Result)then raise Exception.Create('无法创建临时工作目录。');
+  if not ForceDirectories(Result)then raise Exception.Create(Tr('无法创建临时工作目录。'));
 end;
 
 constructor TRecordingWorker.Create(const Path:string;const Bounds:TRect;const Config:TDesktopToolsConfig);
@@ -180,7 +180,7 @@ begin
         // output under a diagnostic extension instead of presenting it as playable.
         FreeAndNil(Writer);
         if FileExists(FPath)and MoveFileW(PWideChar(UTF8Decode(FPath)),PWideChar(UTF8Decode(FPath+'.incomplete')))then
-          ErrorText:=ErrorText+LineEnding+UTF8String('未完成文件已保留：')+FPath+'.incomplete';
+          ErrorText:=ErrorText+LineEnding+UTF8String(Tr('未完成文件已保留：'))+FPath+'.incomplete';
         Update(rsError,Elapsed,ErrorText);
       end;
     end;
@@ -202,12 +202,12 @@ end;
 procedure TScreenRecorder.Start(const Bounds:TRect;const Config:TDesktopToolsConfig);
 var G:TGUID;
 begin
-  Poll;if Active then raise Exception.Create('已有录屏正在进行。');
-  if not MediaFoundationAvailable then raise Exception.Create('系统未安装 Media Foundation；Windows N 版请安装 Media Feature Pack。');
-  if(Bounds.Right-Bounds.Left<2)or(Bounds.Bottom-Bounds.Top<2)or(Bounds.Right-Bounds.Left>16384)or(Bounds.Bottom-Bounds.Top>16384)then raise Exception.Create('录屏区域尺寸无效。');
-  if not ForceDirectories(Config.RecordDir)then raise Exception.Create('无法创建录屏保存目录。');
+  Poll;if Active then raise Exception.Create(Tr('已有录屏正在进行。'));
+  if not MediaFoundationAvailable then raise Exception.Create(Tr('系统未安装 Media Foundation；Windows N 版请安装 Media Feature Pack。'));
+  if(Bounds.Right-Bounds.Left<2)or(Bounds.Bottom-Bounds.Top<2)or(Bounds.Right-Bounds.Left>16384)or(Bounds.Bottom-Bounds.Top>16384)then raise Exception.Create(Tr('录屏区域尺寸无效。'));
+  if not ForceDirectories(Config.RecordDir)then raise Exception.Create(Tr('无法创建录屏保存目录。'));
   if FWorker<>nil then begin FWorker.WaitFor;FreeAndNil(FWorker);end;
-  CreateGUID(G);FOutput:=IncludeTrailingPathDelimiter(Config.RecordDir)+UTF8String('录屏-')+FormatDateTime('yyyymmdd-hhnnss',Now)+'-'+Copy(GUIDToString(G),2,6)+'.mp4';
+  CreateGUID(G);FOutput:=IncludeTrailingPathDelimiter(Config.RecordDir)+UTF8String(Tr('录屏-'))+FormatDateTime('yyyymmdd-hhnnss',Now)+'-'+Copy(GUIDToString(G),2,6)+'.mp4';
   FElapsed:=0;FError:='';FState:=rsRecording;FWorker:=TRecordingWorker.Create(FOutput,Bounds,Config);FWorker.Start;
 end;
 procedure TScreenRecorder.TogglePause;

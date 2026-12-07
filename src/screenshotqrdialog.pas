@@ -1,7 +1,7 @@
 unit ScreenshotQRDialog;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Forms,Graphics,Controls,StdCtrls,QRDecoder;
+uses AppLanguage, Classes,SysUtils,Forms,Graphics,Controls,StdCtrls,QRDecoder;
 type
  TQRCodeResultForm=class(TForm)
  private
@@ -22,7 +22,7 @@ type
 function QRCodeWebURL(const Text:string):string;
 function ShowScreenshotQRCode(Owner:TComponent;Image:Graphics.TBitmap;ShowNow:Boolean=True):TQRCodeResultForm;
 implementation
-uses Windows,Math,Clipbrd,ShellAPI,ExtCtrls,V16Style;
+uses Windows,Math,Clipbrd,ShellAPI,ExtCtrls,V16Style,I18nUI;
 type
  TQRDecodeThread=class(TThread)
  public
@@ -50,7 +50,7 @@ function SnapshotPixels(Image:Graphics.TBitmap):TBytes;
 var DC:HDC;Bitmap:HBITMAP;Old:HGDIOBJ;Info:BITMAPINFO;Bits:Pointer;Bytes:SizeInt;
 begin
  Result:=nil;
- if(Image=nil)or(Image.Width<1)or(Image.Height<1)or(Image.Width>MaxQRImageDimension)or(Image.Height>MaxQRImageDimension)or(Int64(Image.Width)*Image.Height>MaxQRImagePixels)then raise Exception.Create('图片尺寸无效或过大。');
+ if(Image=nil)or(Image.Width<1)or(Image.Height<1)or(Image.Width>MaxQRImageDimension)or(Image.Height>MaxQRImageDimension)or(Int64(Image.Width)*Image.Height>MaxQRImagePixels)then raise Exception.Create(Tr('图片尺寸无效或过大。'));
  Bytes:=SizeInt(Image.Width)*Image.Height*4;FillChar(Info,SizeOf(Info),0);Info.bmiHeader.biSize:=SizeOf(BITMAPINFOHEADER);
  Info.bmiHeader.biWidth:=Image.Width;Info.bmiHeader.biHeight:=-Image.Height;Info.bmiHeader.biPlanes:=1;Info.bmiHeader.biBitCount:=32;Info.bmiHeader.biCompression:=BI_RGB;
  DC:=CreateCompatibleDC(0);Bitmap:=0;Old:=0;
@@ -64,15 +64,15 @@ end;
 constructor TQRCodeResultForm.CreateResults(AOwner:TComponent;Image:Graphics.TBitmap;ShowNow:Boolean);
 var Footer:TPanel;CloseButton:TButton;Worker:TQRDecodeThread;
 begin
- inherited CreateNew(AOwner);Name:='ScreenshotQRCodeResults';Caption:='识别二维码 · 妮挺萌哒';Position:=poScreenCenter;BorderStyle:=bsSizeable;ShowInTaskbar:=stNever;
+ inherited CreateNew(AOwner);Name:='ScreenshotQRCodeResults';Caption:=Tr('识别二维码')+' · '+ProductName;Position:=poScreenCenter;BorderStyle:=bsSizeable;ShowInTaskbar:=stNever;
  PopupMode:=pmExplicit;if AOwner is TCustomForm then begin PopupParent:=TCustomForm(AOwner);Position:=poOwnerFormCenter;end;
  ClientWidth:=460;ClientHeight:=320;Constraints.MinWidth:=360;Constraints.MinHeight:=240;Font.Name:='Microsoft YaHei UI';Font.Height:=-12;Color:=V16Background;
- FStatus:=TLabel.Create(Self);FStatus.Parent:=Self;FStatus.Name:='QRCodeStatus';FStatus.Align:=alTop;FStatus.BorderSpacing.Around:=12;FStatus.Height:=22;FStatus.Caption:='正在识别…';FStatus.Font.Color:=V16Muted;
+ FStatus:=TLabel.Create(Self);FStatus.Parent:=Self;FStatus.Name:='QRCodeStatus';FStatus.Align:=alTop;FStatus.BorderSpacing.Around:=12;FStatus.Height:=22;FStatus.Caption:=Tr('正在识别…');FStatus.Font.Color:=V16Muted;
  FChoices:=TListBox.Create(Self);FChoices.Parent:=Self;FChoices.Name:='QRCodeChoices';FChoices.Top:=40;FChoices.Align:=alTop;FChoices.Height:=56;FChoices.BorderSpacing.Left:=12;FChoices.BorderSpacing.Right:=12;FChoices.OnSelectionChange:=@ResultSelectionChanged;FChoices.OnClick:=@ChooseResult;FChoices.Visible:=False;
  Footer:=TPanel.Create(Self);Footer.Parent:=Self;Footer.Align:=alBottom;Footer.SetBounds(0,ClientHeight-48,ClientWidth,48);Footer.BevelOuter:=bvNone;Footer.Color:=V16Background;
- FCopy:=TV16Button.Create(Self);FCopy.Parent:=Footer;FCopy.Name:='QRCodeCopy';FCopy.Caption:='复制';FCopy.SetBounds(12,9,88,30);FCopy.Enabled:=False;FCopy.OnClick:=@CopyResult;
- FOpen:=TV16Button.Create(Self);FOpen.Parent:=Footer;FOpen.Name:='QRCodeOpenURL';FOpen.Caption:='打开链接';FOpen.SetBounds(108,9,96,30);FOpen.Enabled:=False;FOpen.OnClick:=@OpenResult;
- CloseButton:=TV16Button.Create(Self);CloseButton.Parent:=Footer;CloseButton.Caption:='关闭';CloseButton.SetBounds(360,9,88,30);CloseButton.Anchors:=[akTop,akRight];CloseButton.OnClick:=@CloseResult;CloseButton.Cancel:=True;
+ FCopy:=TV16Button.Create(Self);FCopy.Parent:=Footer;FCopy.Name:='QRCodeCopy';FCopy.Caption:=Tr('复制');FCopy.SetBounds(12,9,88,30);FCopy.Enabled:=False;FCopy.OnClick:=@CopyResult;
+ FOpen:=TV16Button.Create(Self);FOpen.Parent:=Footer;FOpen.Name:='QRCodeOpenURL';FOpen.Caption:=Tr('打开链接');FOpen.SetBounds(108,9,96,30);FOpen.Enabled:=False;FOpen.OnClick:=@OpenResult;
+ CloseButton:=TV16Button.Create(Self);CloseButton.Parent:=Footer;CloseButton.Caption:=Tr('关闭');CloseButton.SetBounds(360,9,88,30);CloseButton.Anchors:=[akTop,akRight];CloseButton.OnClick:=@CloseResult;CloseButton.Cancel:=True;
  FText:=TMemo.Create(Self);FText.Parent:=Self;FText.Name:='QRCodeText';FText.Align:=alClient;FText.BorderSpacing.Left:=12;FText.BorderSpacing.Right:=12;FText.BorderSpacing.Bottom:=4;FText.ReadOnly:=True;FText.ScrollBars:=ssAutoBoth;FText.WordWrap:=True;
  OnClose:=@Closing;
  try
@@ -81,8 +81,9 @@ begin
  except on E:Exception do begin
   // A suspended worker cannot be waited for; release it through Start first.
   if FWorker<>nil then begin FWorker.Terminate;FWorker.Start;FWorker.WaitFor;FreeAndNil(FWorker);end;
-  FDecoding:=False;FStatus.Caption:='识别失败';FText.Text:=E.Message;
+  FDecoding:=False;FStatus.Caption:=Tr('识别失败');FText.Text:=E.Message;
  end;end;
+ LocalizeUI(Self);
  if ShowNow then Show;
 end;
 destructor TQRCodeResultForm.Destroy;
@@ -95,11 +96,11 @@ procedure TQRCodeResultForm.Finished(Sender:TObject);
 var Worker:TQRDecodeThread;I:Integer;
 begin
  if FClosing then Exit;FDecoding:=False;Worker:=TQRDecodeThread(Sender);
- if not Worker.Succeeded then begin FStatus.Caption:='识别失败';FText.Text:=Worker.Error;Exit;end;
+ if not Worker.Succeeded then begin FStatus.Caption:=Tr('识别失败');FText.Text:=Worker.Error;Exit;end;
  FResults:=Worker.Results;
- if Length(FResults)=0 then begin FStatus.Caption:='未识别到二维码';FText.Text:='请确认选区包含清晰、完整的二维码。';Exit;end;
- FStatus.Caption:=Format('识别到 %d 个二维码',[Length(FResults)]);
- for I:=0 to High(FResults)do FChoices.Items.Add('二维码 '+IntToStr(I+1));FChoices.Visible:=Length(FResults)>1;FChoices.ItemIndex:=0;ChooseResult(nil);
+ if Length(FResults)=0 then begin FStatus.Caption:=Tr('未识别到二维码');FText.Text:=Tr('请确认选区包含清晰、完整的二维码。');Exit;end;
+ FStatus.Caption:=Format(Tr('识别到 %d 个二维码'),[Length(FResults)]);
+ for I:=0 to High(FResults)do FChoices.Items.Add(Tr('二维码 ')+IntToStr(I+1));FChoices.Visible:=Length(FResults)>1;FChoices.ItemIndex:=0;ChooseResult(nil);
 end;
 procedure TQRCodeResultForm.ChooseResult(Sender:TObject);
 var Index:Integer;
