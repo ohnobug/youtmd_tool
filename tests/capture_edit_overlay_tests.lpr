@@ -173,7 +173,7 @@ begin
   Check(GetIconInfo(Cursor,Info),'pen cursor is a real Windows cursor at '+IntToStr(PPI)+' DPI');
   try
    FillChar(Mask,SizeOf(Mask),0);Windows.GetObject(Info.hbmMask,SizeOf(Mask),@Mask);
-   Check((Info.hbmColor=0)and(Mask.bmWidth=MulDiv(32,PPI,96))and(Mask.bmHeight=MulDiv(64,PPI,96)),'pen cursor scales its native mask rather than drawing a crosshair');
+   Check((Info.hbmColor<>0)and(Mask.bmWidth=MulDiv(32,PPI,96))and(Mask.bmHeight=MulDiv(32,PPI,96)),'pen cursor scales its native alpha image and mask rather than drawing a crosshair');
    Check((Info.xHotspot=DWORD(MulDiv(3,PPI,96)))and(Info.yHotspot=DWORD(MulDiv(29,PPI,96))),'pen hotspot stays at the actual tip');
   finally if Info.hbmMask<>0 then DeleteObject(Info.hbmMask);if Info.hbmColor<>0 then DeleteObject(Info.hbmColor);end;
  end;
