@@ -99,6 +99,7 @@ Type
 Function AdjustRegion(Const Original,Desktop:TRect;Grip,DX,DY:Integer): TRect;
 function FitFrameToArea(const Saved,Area:TRect;DefaultWidth,DefaultHeight:Integer):TRect;
 function InitialLiveFrameRegion:TRect;
+function InitialRecordingFrameRegion:TRect;
 
 Implementation
 
@@ -183,10 +184,10 @@ begin
  L:=EnsureRange(L,Area.Left,Area.Right-W);T:=EnsureRange(T,Area.Top,Area.Bottom-H);
  Result:=Types.Rect(L,T,L+W,T+H);
 end;
-function InitialLiveFrameRegion:TRect;
+function InitialFrameRegion(const State:string):TRect;
 var O:TJSONObject;P:TPoint;Area,Saved:TRect;W,H:Integer;
 begin
- O:=LoadState('live-frame');
+ O:=LoadState(State);
  try
   W:=O.Get('width',0);H:=O.Get('height',0);
   Saved:=Types.Rect(EnsureRange(O.Get('left',0),-1000000,1000000),EnsureRange(O.Get('top',0),-1000000,1000000),0,0);
@@ -196,6 +197,10 @@ begin
   Result:=FitFrameToArea(Saved,Area,640,360);
  finally O.Free;end;
 end;
+function InitialLiveFrameRegion:TRect;
+begin Result:=InitialFrameRegion('live-frame');end;
+function InitialRecordingFrameRegion:TRect;
+begin Result:=InitialFrameRegion('recording-frame');end;
 Function AdjustRegion(Const Original,Desktop:TRect;Grip,DX,DY:Integer): TRect;
 
 Var W,H: Integer;

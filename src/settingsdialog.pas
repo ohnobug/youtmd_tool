@@ -119,6 +119,7 @@ Type
       Function ToolsValue: TDesktopToolsConfig;
       function LiveValue:TDesktopToolsConfig;
       procedure UpdateLiveState(State:TLivePageState;const URL,Status:string);
+      procedure ReportLiveCopyResult(Success:Boolean;const Detail:string='');
       Function MediaList: TRecordingListForm;
       Function IsFileView: Boolean;
       Procedure ShowFiles(Kind:TMediaKind;Const Folder,Excluded,SelectedPath:String);
@@ -322,7 +323,7 @@ begin
   Options:=Card(LiveBody,'画面参数',229,133);LabelAt(Options,'帧率',12,43);FLiveFPS:=V16Number(Self,Options,FTools.LiveFPS,1,30,Options.Width-161,36,150);V16Rule(Self,Options,76,555);
   LabelAt(Options,'画质',12,87);FLiveQuality:=V16Number(Self,Options,FTools.LiveQuality,30,95,Options.Width-161,80,150);
   Basic:=Card(LiveBody,'直播状态',370,161);FLiveStatus:=LabelAt(Basic,'未直播',13,41);FLiveStatus.Font.Color:=V16Muted;
-  LabelAt(Basic,'观看地址',13,77);FLiveURL:=EditAt(Basic,'',13,101,467);FLiveURL.ReadOnly:=True;FLiveURL.TextHint:='开始直播后显示';FLiveCopy:=ButtonAt(Basic,'复制',488,101,54,@LiveCopyClicked);
+  LabelAt(Basic,'观看地址',13,77);FLiveURL:=EditAt(Basic,'',13,101,467);FLiveURL.Name:='LiveAccessURL';FLiveURL.ReadOnly:=True;FLiveURL.TextHint:='开始直播后显示';FLiveCopy:=ButtonAt(Basic,'复制',488,101,54,@LiveCopyClicked);FLiveCopy.Name:='LiveCopyAddress';
   FLiveAction:=ButtonAt(Self,'开始直播',618,40,91,@LiveActionClicked);TV16Button(FLiveAction).Primary:=True;FLiveAction.Visible:=False;
   ComponentCard:=Card(LiveBody,'组件管理',539,92);LabelAt(ComponentCard,'直播组件',12,35);ButtonAt(ComponentCard,'安装 / 修复组件',ComponentCard.Width-124,43,110,@Install,2);
   UpdateLiveState(lpsIdle,'','');
@@ -356,7 +357,7 @@ begin
   FAutoStartOriginal:=LoadAutoStartPreference;
   FAutoStart:=TV16CheckBox.Create(Self);FAutoStart.Name:='ApplicationAutoStart';FAutoStart.Caption:='开机启动';FAutoStart.Parent:=Options;FAutoStart.SetBounds(12,35,200,30);FAutoStart.Checked:=FAutoStartOriginal;
   FFooter:=TPanel.Create(Self);FFooter.Parent:=Self;FFooter.SetBounds(127,491,593,49);FFooter.BevelOuter:=bvNone;FFooter.Color:=clWhite;
-  FError:=LabelAt(FFooter,'',10,16);FError.AutoSize:=False;FError.Width:=350;FError.Font.Color:=V16Muted;
+  FError:=LabelAt(FFooter,'',10,16);FError.Name:='SettingsStatus';FError.AutoSize:=False;FError.Width:=350;FError.Font.Color:=V16Muted;
   FCancel:=ButtonAt(FFooter,'取消',484,9,46,@Cancel);FSave:=ButtonAt(FFooter,'保存',536,9,46,@Accept);FSave.Name:='SettingsSave';FCancel.Name:='SettingsCancel';TV16Button(FSave).Primary:=True;FSave.Default:=True;FCancel.Cancel:=True;
   FAboutBack:=ButtonAt(FFooter,'返回录像列表',10,9,98,@BackToFiles);
   FShare.AttachFooter(FFooter);FNavigation.ItemIndex:=0;NavigationChanged(nil,False);
@@ -742,13 +743,30 @@ begin
  except on E:Exception do begin FError.Caption:=E.Message;UpdateLiveState(lpsFailed,'',E.Message);end;end;
 end;
 procedure TClockSettingsForm.LiveCopyClicked(Sender:TObject);
-begin if FLiveCopy.Enabled and(FLiveURL.Text<>'')and Assigned(FOnLiveCommand)then FOnLiveCommand(Self,lpcCopy);end;
+begin
+ if not FLiveCopy.Enabled then Exit;
+ if not Assigned(FOnLiveCommand)then begin ReportLiveCopyResult(False,'直播控制尚未连接');Exit;end;
+ // The controller owns the current session address. A display field or an
+ // unrelated settings draft must not suppress the actual copy command.
+ try FOnLiveCommand(Self,lpcCopy);
+ except on E:Exception do ReportLiveCopyResult(False,E.Message);end;
+end;
+procedure TClockSettingsForm.ReportLiveCopyResult(Success:Boolean;const Detail:string);
+begin
+ if FError=nil then Exit;
+ if Success then begin FError.Caption:='观看地址已复制';FError.Font.Color:=V16Muted;end
+ else begin FError.Caption:='复制失败：'+Detail;FError.Font.Color:=$4545C8;end;
+ FError.Hint:=FError.Caption;FError.ShowHint:=True;
+end;
 procedure TClockSettingsForm.UpdateLiveState(State:TLivePageState;const URL,Status:string);
 const Names:array[TLivePageState]of string=('未直播','请调整区域后点击框内的开始推流','正在启动直播…','直播中','直播未启动');
+var Address:string;
 begin
  FLivePageState:=State;FLiveStatus.Caption:=Status;if FLiveStatus.Caption=''then FLiveStatus.Caption:=Names[State];
  FLiveAction.Caption:='开始直播';if State=lpsPreparing then FLiveAction.Caption:='显示直播框'else if State in[lpsStarting,lpsRunning]then FLiveAction.Caption:='停止直播';
- FLiveURL.Text:='';if State=lpsRunning then FLiveURL.Text:=URL;FLiveCopy.Enabled:=(State=lpsRunning)and(Trim(URL)<>'');
+ Address:='';if State=lpsRunning then Address:=Trim(URL);
+ if FLiveURL.Text<>Address then FLiveURL.Text:=Address;
+ FLiveCopy.Enabled:=(State=lpsRunning)and(Address<>'');
 end;
 Function TClockSettingsForm.MediaList: TRecordingListForm;
 Begin

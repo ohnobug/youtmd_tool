@@ -407,7 +407,7 @@ begin
   RemoveDir(ExtractFileDir(FOcrResult));
 end;
 procedure TDesktopTools.RecordVideo(Sender:TObject);
-var Selector:TScreenSelector; Image:TBitmap; R:TRect;
+var R:TRect;
 begin
   if FSelecting or FClosing then Exit;
   if FRecorder.Active then begin FRecorder.Stop;Exit;end;
@@ -415,14 +415,8 @@ begin
   begin if FRecordPicker.Visible then FRecordPicker.Start else FRecordPicker.ShowPicker; Exit; end;
   FSelecting:=True;
   try
-    Selector:=CreateRegionSelector(smRecording);
-    try
-      if Selector.Execute(R,Image)=caRegion then
-      begin
-        Image.Free; FRecordPicker:=CreateRecordingPicker(R);
-        FRecordPicker.OnStart:=@StartPickedRecord;FRecordPicker.OnRegionMoved:=@RecordRegionMoved; FRecordPicker.OnCancel:=@CancelPicker; FRecordPicker.OnAction:=@RegionAction; FRecordPicker.ShowPicker;
-      end;
-    finally Selector.Free; end;
+    R:=InitialRecordingFrameRegion;FRecordPicker:=CreateRecordingPicker(R);
+    FRecordPicker.OnStart:=@StartPickedRecord;FRecordPicker.OnRegionMoved:=@RecordRegionMoved; FRecordPicker.OnCancel:=@CancelPicker; FRecordPicker.OnAction:=@RegionAction; FRecordPicker.ShowPicker;
   except on E:Exception do Notify('录屏失败：'+E.Message); end;
   FSelecting:=False;
 end;
@@ -477,7 +471,7 @@ begin
   Picker.HidePicker; Picker.Release;
 end;
 procedure TDesktopTools.RegionAction(Sender:TObject; Command:TRegionCommand);
-var Picker:TRegionPicker; IsLive:Boolean; Image:TBitmap; R:TRect; Path:UnicodeString;
+var Picker:TRegionPicker; IsLive:Boolean; Image:TBitmap; R:TRect; Path:UnicodeString;Selector:TScreenSelector;
 begin
   Picker:=TRegionPicker(Sender); IsLive:=Picker=FLivePicker;
   case Command of
@@ -485,8 +479,12 @@ begin
     rcStop:if IsLive then StopLiveClicked(nil) else FRecorder.Stop;
     rcReselect:begin
       if IsLive then begin ReselectLiveRegion;Exit;end;
-      Picker.HidePicker; if IsLive then FLivePicker:=nil else FRecordPicker:=nil;
-      try if IsLive then LiveVideo(nil) else RecordVideo(nil); finally Picker.Release; end;
+      if FSelecting or FRecorder.Active or Picker.Active or(Picker<>FRecordPicker)then Exit;
+      FSelecting:=True;Picker.HidePicker;
+      try
+        Selector:=CreateRegionSelector(smRecording);
+        try if Selector.Execute(R,Image)=caRegion then Picker.SetRegion(R);Image.Free;finally Selector.Free;end;
+      finally FSelecting:=False;if FRecordPicker=Picker then Picker.ShowPicker;end;
     end;
     rcSnapshot:begin
       R:=Picker.Region; Image:=CaptureRectangle(R);
@@ -616,17 +614,22 @@ begin
  O:=FLive.Info;try ApplyLiveStatus(State,O);finally O.Free;end;
 end;
 procedure TDesktopTools.ApplyLiveStatus(State:Integer;Info:TJSONObject);
-var A:TJSONData;I:Integer;Before,URL,Error,Status:string;
+var A:TJSONData;I:Integer;Before,URL,CandidateURL,Error,Status:string;
 begin
  if State<0 then begin Error:=Info.Get('error','未知错误');StopLiveClicked(nil);SyncLiveUI(lpsFailed,Error);Notify('直播失败：'+Error);Exit;end;
  if State<>2 then Exit;
- Before:=FLiveURL;FLiveURL:='';A:=Info.Find('urls');
+ Before:=FLiveURL;CandidateURL:='';A:=Info.Find('urls');
  if A is TJSONArray then for I:=0 to TJSONArray(A).Count-1 do begin
   URL:=Trim(TJSONArray(A).Strings[I]);
   if(Pos('http://',LowerCase(URL))<>1)and(Pos('https://',LowerCase(URL))<>1)then Continue;
-  if(FLiveURL='')or(URL=Before)then FLiveURL:=URL;
+  if(CandidateURL='')or(URL=Before)then CandidateURL:=URL;
  end;
- FLiveReady:=FLiveURL<>'';
+ // A partial running status is not a new session or a stop event. Once ready,
+ // keep its last valid address until a replacement arrives or Start/Stop/Fail
+ // explicitly resets the session; polling must not disable an in-flight copy.
+ if not LivePublisherActive then FLiveURL:=''
+ else if CandidateURL<>''then FLiveURL:=CandidateURL;
+ FLiveReady:=(FLiveURL<>'')and LivePublisherActive;
  Status:=Format('直播中 · %d / %d 人观看',[Info.Get('viewers',0),Info.Get('maxViewers',10)]);
  if Assigned(FLivePicker)then FLivePicker.UpdateSession(Format('%d 人观看',[Info.Get('viewers',0)]),'',FLiveReady,True);
  if FLiveReady then SyncLiveUI(lpsRunning,Status)else SyncLiveUI(lpsStarting,'正在生成观看地址…');
@@ -687,12 +690,26 @@ begin
  if(Pos('http://',LowerCase(Result))<>1)and(Pos('https://',LowerCase(Result))<>1)then Result:='';
 end;
 function TDesktopTools.CopyLiveURL:Boolean;
-var URL:string;I:Integer;
+var URL,Error:string;I:Integer;
 begin
- Result:=False;URL:=CurrentLiveURL;if URL=''then Exit;
+ Result:=False;URL:=CurrentLiveURL;
+ if URL=''then begin
+  Error:='直播观看地址尚未就绪，请在直播启动后重试';
+  if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(False,Error);
+  Notify('复制失败：'+Error);Exit;
+ end;
+ Error:='';
  for I:=1 to 4 do begin
-  try WriteLiveClipboard(URL);Exit(True);
-  except on E:Exception do if I=4 then begin Notify('复制失败：'+E.Message);Exit(False);end else Sleep(20);end;
+  try WriteLiveClipboard(URL);Result:=True;
+  except on E:Exception do Error:=E.Message;end;
+  if Result then Break;if I<4 then Sleep(20);
+ end;
+ if Result then begin
+  SyncLiveUI(lpsRunning,FLiveStatusText);
+  if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(True);
+ end else begin
+  if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(False,Error);
+  Notify('复制失败：'+Error);
  end;
 end;
 procedure TDesktopTools.CopyURL(Sender:TObject);
