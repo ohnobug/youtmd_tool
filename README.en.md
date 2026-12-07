@@ -1,6 +1,6 @@
 # 妮挺萌哒 · Native Windows desktop tools
 
-Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.0.1**, available from the official website without a GitHub Release. The source repository is `youtmd_tool`.
+Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.0.2**, available from the official website without a GitHub Release. The source repository is `youtmd_tool`.
 
 Official website: [https://youtmd.com](https://youtmd.com)
 
@@ -12,14 +12,14 @@ Ongoing development and test updates use the `dev` branch.
 
 New sharing configurations prefer local `192.168.*` addresses, then `172.16–31.*`, `10.*`, other valid IPv4 addresses, the all-interface listener `0.0.0.0`, and loopback. Explicitly saved choices are retained.
 
-## Download 1.0.1
+## Download 1.0.2
 
 Downloads are provided on the official website; **no GitHub Release is created**. GitHub continues to host the source.
 
 | Download | Contents |
 | --- | --- |
-| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
-| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
+| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.2-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
+| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.2-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
 Fully extract the archive, then run `妮挺萌哒.exe`.
@@ -74,11 +74,11 @@ Build on Windows x64 with Lazarus 4.8 / FPC 3.2.2:
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.0.1'
+.\package-release.ps1 -Version '1.0.2'
 # Optional complete offline runtime:
-.\package-release.ps1 -Version '1.0.1' -FullRuntime
+.\package-release.ps1 -Version '1.0.2' -FullRuntime
 # SRS included, OCR runtime omitted:
-.\package-release.ps1 -Version '1.0.1' -NoOCR
+.\package-release.ps1 -Version '1.0.2' -NoOCR
 ```
 
 The default tests use synthetic images and isolated offscreen hosts; they do not replace system cursors or attach test clocks to Explorer. Legacy desktop-capture, system-cursor and Explorer checks require the explicit `-Test -InteractiveEffects` option and an idle test desktop. Production units and synthetic-capture test units are built separately.

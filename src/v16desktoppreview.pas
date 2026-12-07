@@ -9,7 +9,7 @@ type
     FSession:TClockLayoutSession;FDisplays:TClockLayoutMonitors;
     FWall:TPaintBox;FBar:TPanel;FTick:TTimer;FSelected,FDragging:TClockInstance;
     FDelta:TPoint;FMonitor:TV16Combo;FSave,FCancel:TV16Button;
-    FScaleText:TLabel;FResizing:Integer;FResizeStart:TClockLayoutState;FResizeDown:TPoint;
+    FScaleText:TPanel;FResizing:Integer;FResizeStart:TClockLayoutState;FResizeDown:TPoint;
     FBackdrop:TBitmap;FWallpaper:TDesktopWallpaperImage;FVirtual:TRect;
     FChanging:Boolean;
     FContextMenu:TPopupMenu;
@@ -28,6 +28,7 @@ type
     function HandleRect(Corner:Integer):TRect;
     function CornerAt(X,Y:Integer):Integer;
   protected
+    procedure LayoutToolbarForDPI(DPI:Integer);
     procedure KeyDown(var Key:Word;Shift:TShiftState);override;
     procedure DoClose(var CloseAction:TCloseAction);override;
   public
@@ -80,7 +81,9 @@ begin
     FMonitor.Items.Add(S+' · '+IntToStr(R.Right-R.Left)+' × '+IntToStr(R.Bottom-R.Top));
   end;
   FMonitor.OnChange:=@MonitorChanged;
-  FScaleText:=TLabel.Create(Self);FScaleText.Name:='ClockLayoutScale';FScaleText.Caption:='';FScaleText.AutoSize:=False;FScaleText.Transparent:=False;FScaleText.Color:=V16Background;FScaleText.Parent:=FBar;FScaleText.Alignment:=taCenter;FScaleText.Layout:=tlCenter;
+  // Give the readout its own native paint surface. A windowless label beside
+  // the HWND combo can retain stale text when the toolbar moves or changes DPI.
+  FScaleText:=TPanel.Create(Self);FScaleText.Name:='ClockLayoutScale';FScaleText.Caption:='';FScaleText.BevelOuter:=bvNone;FScaleText.ParentBackground:=False;FScaleText.Color:=V16Background;FScaleText.Parent:=FBar;FScaleText.Alignment:=taCenter;FScaleText.DoubleBuffered:=True;FScaleText.TabStop:=False;
   FSave:=TV16Button.Create(Self);FSave.Name:='ClockLayoutSave';FSave.Parent:=FBar;FSave.Caption:=Tr('保存');FSave.Primary:=True;FSave.OnClick:=@SaveClick;
   FCancel:=TV16Button.Create(Self);FCancel.Name:='ClockLayoutCancel';FCancel.Parent:=FBar;FCancel.Caption:=Tr('取消');FCancel.OnClick:=@CancelClick;
   // Neither Default nor Cancel is set: disabled/remapped Enter/Esc must remain disabled.
@@ -103,20 +106,23 @@ begin
   FWallpaper.Free;FBackdrop.Free;FSession.Free;inherited;
 end;
 procedure TClockLayoutStage.LayoutToolbar;
-var D,W,H,Gap,BW,CH,TopY:Integer;R:TRect;
+begin LayoutToolbarForDPI(FDisplays[FMonitor.ItemIndex].DPI);end;
+procedure TClockLayoutStage.LayoutToolbarForDPI(DPI:Integer);
+var D,W,H,Gap,BW,CH,TopY,ScaleWidth:Integer;R:TRect;
 begin
-  D:=FDisplays[FMonitor.ItemIndex].DPI;PixelsPerInch:=D;Font.Name:='Microsoft YaHei UI';Font.Height:=-MulDiv(13,D,96);
+  D:=Max(48,DPI);PixelsPerInch:=D;Font.Name:=UIFontName;Font.Height:=-MulDiv(13,D,96);
   FMonitor.LayoutDPI:=D;
-  Gap:=MulDiv(10,D,96);BW:=MulDiv(74,D,96);CH:=MulDiv(30,D,96);
+  Gap:=MulDiv(10,D,96);BW:=MulDiv(74,D,96);CH:=MulDiv(31,D,96);ScaleWidth:=MulDiv(54,D,96);
   W:=Math.Min(ClientWidth-2*Gap,MulDiv(540,D,96));H:=CH+2*Gap;
   TopY:=Gap;if FSelected<>nil then begin R:=WidgetRect(FSelected);
     if(R.Top<H+2*Gap)and(R.Bottom>0)then TopY:=Math.Max(Gap,ClientHeight-H-Gap);
   end;
   FBar.SetBounds((ClientWidth-W)div 2,TopY,W,H);
-  FMonitor.SetBounds(Gap,Gap,Math.Max(50,W-4*Gap-2*BW-MulDiv(54,D,96)),CH);
-  FScaleText.SetBounds(FMonitor.Left+FMonitor.Width+Gap,Gap,MulDiv(44,D,96),CH);
-  if FSelected<>nil then FScaleText.Caption:=IntToStr(FSelected.Scale)+'%'else FScaleText.Caption:='';
   FCancel.SetBounds(W-Gap-BW,Gap,BW,CH);FSave.SetBounds(FCancel.Left-Gap-BW,Gap,BW,CH);
+  FScaleText.SetBounds(FSave.Left-Gap-ScaleWidth,Gap,ScaleWidth,CH);
+  FMonitor.SetBounds(Gap,Gap,Math.Max(1,FScaleText.Left-2*Gap),CH);
+  if FSelected<>nil then FScaleText.Caption:=IntToStr(FSelected.Scale)+'%'else FScaleText.Caption:='';
+  FScaleText.Invalidate;FBar.Invalidate;
   FBar.BringToFront;
   FSave.Hint:=EditorShortcutCaption(eaConfirm);FSave.ShowHint:=FSave.Hint<>'';
   FCancel.Hint:=EditorShortcutCaption(eaCancel);FCancel.ShowHint:=FCancel.Hint<>'';

@@ -1,6 +1,6 @@
 # 妮挺萌哒 · 原生 Windows 桌面工具
 
-截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.0.1**，通过官网提供下载，不创建 GitHub Release。软件源码仓库为 `youtmd_tool`。
+截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.0.2**，通过官网提供下载，不创建 GitHub Release。软件源码仓库为 `youtmd_tool`。
 
 官网：[https://youtmd.com](https://youtmd.com)
 
@@ -14,14 +14,14 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 
 第一次使用请看 **[妮挺萌哒图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
 
-## 下载 1.0.1
+## 下载 1.0.2
 
 软件通过官网提供下载，**不创建 GitHub Release**；源码继续在 GitHub 维护。
 
 | 下载 | 内容 |
 | --- | --- |
-| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64.zip) | 不含 OCR 运行时；日常工具可直接使用，提取文本组件可按需安装。 |
-| [含 OCR 的完整便携版](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64-ocr.zip) | 包含本地文字识别运行时与模型，适合离线使用 OCR。 |
+| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.0.2-windows-x64.zip) | 不含 OCR 运行时；日常工具可直接使用，提取文本组件可按需安装。 |
+| [含 OCR 的完整便携版](https://youtmd.com/downloads/youtmd-tool-1.0.2-windows-x64-ocr.zip) | 包含本地文字识别运行时与模型，适合离线使用 OCR。 |
 | [SHA256 校验文件](https://youtmd.com/downloads/SHA256SUMS.txt) | 对照同名 ZIP 的 SHA256，核对下载完整性。 |
 
 完整解压后运行 `妮挺萌哒.exe`，不要直接在压缩包中打开。
@@ -130,11 +130,11 @@ Lazarus 4.8 / Free Pascal 3.2.2，Windows x64：
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.0.1'
+.\package-release.ps1 -Version '1.0.2'
 # 含 OCR / 直播组件的离线包：
-.\package-release.ps1 -Version '1.0.1' -FullRuntime
+.\package-release.ps1 -Version '1.0.2' -FullRuntime
 # 含 SRS 直播组件，不含 OCR 运行时：
-.\package-release.ps1 -Version '1.0.1' -NoOCR
+.\package-release.ps1 -Version '1.0.2' -NoOCR
 ```
 
 打开 `OffWorkCountdown.lpi` 也可开发。所有界面由代码创建，无 `.lfm` 或 WebView。测试涵盖截图编辑、区域框、原生媒体、文件共享、时钟、光标、持久化及 100/150/200% 布局；物理多显示器和不同驱动仍需各环境验收。详细记录见 [V16 迁移验收](docs/V16-MIGRATION.md)。

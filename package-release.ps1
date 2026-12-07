@@ -1,4 +1,4 @@
-param([string]$Version = '1.0.1', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR)
+param([string]$Version = '1.0.2', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR)
 $ErrorActionPreference = 'Stop'
 if ($Lite -and $FullRuntime) { throw 'Choose Lite or FullRuntime, not both.' }
 if ($Lite -and $NoOCR) { throw 'NoOCR includes live components; choose Lite or NoOCR.' }
