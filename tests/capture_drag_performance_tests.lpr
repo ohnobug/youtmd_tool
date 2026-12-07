@@ -26,6 +26,10 @@ begin
   if Editor=nil then raise Exception.Create('Editor fixture was not created');
   for I:=0 to Editor.ComponentCount-1 do if Editor.Components[I]is TPaintBox then Picture:=TPaintBox(Editor.Components[I]);
   if Picture=nil then raise Exception.Create('Selection canvas was not created');
+  // A never-shown form defers alClient layout. Benchmark a real 1080p preview.
+  Picture.SetBounds(0,0,Editor.ClientWidth,Editor.ClientHeight);
+  if(Picture.Width<>Surface.Width)or(Picture.Height<>Surface.Height)then
+   raise Exception.Create('Benchmark canvas does not match the measured selection');
   Start:=Types.Point(Editor.Left+60,Editor.Top+80);Local:=Picture.ScreenToClient(Start);Picture.OnMouseDown(Picture,mbLeft,[],Local.X,Local.Y);
   QueryPerformanceFrequency(Frequency);
   for I:=0 to High(Times)do begin

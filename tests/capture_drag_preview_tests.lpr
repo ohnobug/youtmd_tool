@@ -1,0 +1,115 @@
+program CaptureDragPreviewTests;
+{$mode objfpc}{$H+}{$codepage utf8}
+uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,ExtCtrls,
+ Buttons,Menus,ScreenSelector,CaptureSelectionChrome,TestWindowIsolation;
+type
+ TPaintAccess=class(TPaintBox)
+ public procedure RenderTo(DC:HDC);
+ end;
+var Desktop,Crop,Surface:TBitmap;Editor:TForm;Picture:TPaintBox;Pen:TSpeedButton;
+ Origin,Anchor,CursorPoint,Local:TPoint;Initial:TRect;Checks,I:Integer;
+ Profile,Previous:string;
+procedure TPaintAccess.RenderTo(DC:HDC);
+begin Canvas.Handle:=DC;try Paint;finally Canvas.Handle:=0;end;end;
+procedure Check(OK:Boolean;const S:string);
+begin Inc(Checks);if not OK then raise Exception.Create(S);WriteLn('PASS ',S);end;
+procedure SyncGeometry;
+begin
+ SetWindowPos(Editor.Handle,0,Editor.Left,Editor.Top,Editor.Width,Editor.Height,
+  SWP_NOACTIVATE or SWP_NOZORDER or SWP_NOOWNERZORDER or SWP_NOSENDCHANGING);
+ // Never-shown forms defer LCL alignment; use the real client dimensions.
+ Picture.SetBounds(0,0,Editor.ClientWidth,Editor.ClientHeight);
+end;
+procedure OpenEditor;
+var K:Integer;
+begin
+ EditScreenshotAt(Crop,Types.Point(Initial.Left,Initial.Top),nil,False,Desktop,Origin);
+ Editor:=nil;Picture:=nil;Pen:=nil;
+ for K:=0 to Screen.FormCount-1 do if Screen.Forms[K].Caption='截图编辑'then Editor:=Screen.Forms[K];
+ if Editor=nil then raise Exception.Create('Missing synthetic editor');
+ for K:=0 to Editor.ComponentCount-1 do begin
+  if Editor.Components[K]is TPaintBox then Picture:=TPaintBox(Editor.Components[K]);
+  if(Editor.Components[K]is TSpeedButton)and(TSpeedButton(Editor.Components[K]).Hint='画笔')then Pen:=TSpeedButton(Editor.Components[K]);
+ end;
+ if(Picture=nil)or(Pen=nil)then raise Exception.Create('Missing selection canvas or pen');
+ SyncGeometry;
+end;
+procedure CloseEditor;
+begin Editor.Free;Editor:=nil;Application.ProcessMessages;end;
+procedure BeginDrag(Handle:Integer);
+begin
+ if Handle=0 then Anchor:=Types.Point(Editor.Left+60,Editor.Top+80)
+ else Anchor:=CaptureHandlePoint(Editor.BoundsRect,Handle);
+ Local:=Picture.ScreenToClient(Anchor);Picture.OnMouseDown(Picture,mbLeft,[],Local.X,Local.Y);
+end;
+procedure MoveDrag(DX,DY:Integer);
+begin
+ CursorPoint:=Types.Point(Anchor.X+DX,Anchor.Y+DY);Local:=Picture.ScreenToClient(CursorPoint);
+ Picture.OnMouseMove(Picture,[ssLeft],Local.X,Local.Y);SyncGeometry;
+ Surface.SetSize(Picture.Width,Picture.Height);TPaintAccess(Picture).RenderTo(Surface.Canvas.Handle);GdiFlush;
+end;
+procedure EndDrag;
+begin Local:=Picture.ScreenToClient(CursorPoint);Picture.OnMouseUp(Picture,mbLeft,[],Local.X,Local.Y);end;
+function PreviewPixel(X,Y:Integer):TColor;
+begin Result:=ColorToRGB(Surface.Canvas.Pixels[X,Y]);end;
+function DesktopPixel(X,Y:Integer):TColor;
+begin Result:=ColorToRGB(Desktop.Canvas.Pixels[X,Y]);end;
+procedure MenuClick(Parent:TMenuItem;const Caption:string);
+var K:Integer;
+begin
+ for K:=0 to Parent.Count-1 do begin
+  if Parent[K].Caption=Caption then begin Parent[K].Click;Exit;end;
+  MenuClick(Parent[K],Caption);
+ end;
+end;
+begin
+ try
+  Application.Initialize;HideTestApplicationWindow;
+  Previous:=SysUtils.GetEnvironmentVariable('LOCALAPPDATA');Profile:=ExpandFileName('lib\capture-drag-preview\profile-'+IntToStr(GetCurrentProcessId));
+  ForceDirectories(Profile);SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Profile)));
+  Desktop:=TBitmap.Create;Crop:=TBitmap.Create;Surface:=TBitmap.Create;Editor:=nil;
+  try
+   Desktop.SetSize(800,600);
+   for I:=0 to 599 do begin Desktop.Canvas.Pen.Color:=RGB((I*7)mod 256,(I*3)mod 256,I mod 256);Desktop.Canvas.Line(0,I,800,I);end;
+   Desktop.Canvas.Brush.Color:=clYellow;Desktop.Canvas.FillRect(Types.Rect(350,170,600,300));
+   Crop.SetSize(200,140);Crop.Canvas.CopyRect(Types.Rect(0,0,200,140),Desktop.Canvas,Types.Rect(150,120,350,260));
+   Origin:=Types.Point(22000,22000);Initial:=Types.Rect(22150,22120,22350,22260);
+   OpenEditor;BeginDrag(0);MoveDrag(40,25);
+   Check(PreviewPixel(180,60)=DesktopPixel(370,205),'moving a pending ROI reveals new frozen pixels before releasing the mouse');
+   Check(PreviewPixel(40,60)=DesktopPixel(230,205),'overlapping source pixels remain aligned during a live move');
+   MoveDrag(300,30);
+   Check(PreviewPixel(70,70)=DesktopPixel(520,220),'a pending ROI with no old-image overlap still renders the frozen source');
+   EndDrag;CloseEditor;
+
+   for I:=1 to 8 do begin
+    OpenEditor;BeginDrag(I);MoveDrag(-20,-15);
+    Check(PreviewPixel(20,50)=DesktopPixel(Editor.Left-Origin.X+20,Editor.Top-Origin.Y+50),
+     'handle '+IntToStr(I)+' keeps source pixels aligned before mouse release');
+    Check(PreviewPixel(Surface.Width-20,Surface.Height-20)=DesktopPixel(Editor.Left-Origin.X+Surface.Width-20,Editor.Top-Origin.Y+Surface.Height-20),
+     'handle '+IntToStr(I)+' fills its lower preview without stale strips');
+    EndDrag;CloseEditor;
+   end;
+
+   OpenEditor;Pen.Click;Picture.OnMouseDown(Picture,mbLeft,[],40,50);
+   Picture.OnMouseMove(Picture,[ssLeft],80,50);Picture.OnMouseUp(Picture,mbLeft,[],80,50);
+   BeginDrag(1);MoveDrag(-20,-15);
+   Check((Surface.Width=220)and(Surface.Height=155),'expanding a pending capture immediately resizes its live preview');
+   Check(PreviewPixel(80,65)=ColorToRGB($00284DFF),'pen strokes stay anchored to frozen desktop coordinates during resizing');
+   Check(PreviewPixel(10,45)=DesktopPixel(140,150),'newly exposed areas come from the clean frozen desktop');
+   EndDrag;CloseEditor;
+
+   OpenEditor;MenuClick(Editor.PopupMenu.Items,'灰度');BeginDrag(5);MoveDrag(30,20);
+   Check((GetRValue(PreviewPixel(80,80))=GetGValue(PreviewPixel(80,80)))and
+    (GetGValue(PreviewPixel(80,80))=GetBValue(PreviewPixel(80,80))),'processed grayscale pixels survive a live preview resize');
+   Check(PreviewPixel(215,60)=DesktopPixel(365,180),'new pixels outside the processed crop retain the frozen desktop colors');
+   EndDrag;CloseEditor;
+
+   OpenEditor;MenuClick(Editor.PopupMenu.Items,'200%');SyncGeometry;BeginDrag(0);MoveDrag(80,50);
+   Check((Surface.Width=400)and(Surface.Height=280),'zoomed selection preview retains its display scale');
+   Check(PreviewPixel(360,120)=DesktopPixel(370,205),'zoomed dragging maps preview pixels back to the correct source coordinates');
+   EndDrag;Check(not Editor.Visible,'preview regression fixture stays hidden');CloseEditor;
+   Check(TestApplicationWindowIsolated,'preview regression keeps the application proxy isolated');
+   WriteLn('PASS ',Checks,' frozen selection preview checks');
+  finally Editor.Free;Surface.Free;Crop.Free;Desktop.Free;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
+ except on E:Exception do begin WriteLn('FAIL ',E.Message);DumpExceptionBackTrace(Output);Halt(1);end;end;
+end.

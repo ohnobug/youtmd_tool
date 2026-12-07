@@ -79,11 +79,12 @@ type
     FMoveDown,FMoveOrigin:TPoint;
     FZoom:Integer;
     FFrozen:TBitmap;FSourceArea,FShownViewport,FResizeStart,FResizeWindow:TRect;
-    FResizePreview:TBitmap;FResizeViewport:TRect;FResizeDown:TPoint;
+    FResizeViewport:TRect;FResizeDown:TPoint;
     FResizeHandle:Integer;FResizing:Boolean;FResizeCapture:TControl;
     FUndoButton,FRedoButton:TSpeedButton;
     FSizeMenu,FToolbarMenu,FShadowMenu,FLockMenu,FPinMenu: TMenuItem;
     procedure DrawImage(Sender: TObject);
+    procedure DrawResizePreview;
     procedure MoveImage(Sender: TObject; Button: TMouseButton; Shift:TShiftState; X,Y:Integer);
     procedure PaintMove(Sender:TObject; Shift:TShiftState; X,Y:Integer);
     procedure PaintUp(Sender:TObject; Button:TMouseButton; Shift:TShiftState; X,Y:Integer);

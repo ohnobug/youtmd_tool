@@ -79,7 +79,7 @@ end;
 destructor TPinForm.Destroy;
 begin
  if(FResizeCapture<>nil)and(GetCaptureControl=FResizeCapture)then SetCaptureControl(nil);
- FreeAndNil(FResizePreview);FreeAndNil(FFrozen);FreeAndNil(FOverlay);FreeAndNil(FShadow);FreeAndNil(FToolbar);FEditor.Free;inherited Destroy;
+ FreeAndNil(FFrozen);FreeAndNil(FOverlay);FreeAndNil(FShadow);FreeAndNil(FToolbar);FEditor.Free;inherited Destroy;
 end;
 procedure TPinForm.PositionToolbar(Sender:TObject);
 var Work,R:TRect;W,H,DPI:Integer;ImageMonitor:TMonitor;
@@ -108,10 +108,54 @@ begin
   AAction:=Forms.caNone;if FEditing then begin FShowTools:=True;FToolbar.Visible:=FInteractive;Exit;end;
   FShowTools:=False;FToolbar.Hide;
 end;
+procedure TPinForm.DrawResizePreview;
+var Source,Overlap,Target,OldViewport:TRect;W,H:Integer;DC:HDC;
+  function DisplayRect(const R:TRect):TRect;
+  begin
+    Result:=Types.Rect(MulDiv(R.Left-FResizeViewport.Left,FPicture.Width,W),MulDiv(R.Top-FResizeViewport.Top,FPicture.Height,H),
+      MulDiv(R.Right-FResizeViewport.Left,FPicture.Width,W),MulDiv(R.Bottom-FResizeViewport.Top,FPicture.Height,H));
+  end;
+  procedure Blit(Image:TBitmap;const FromRect,ToRect:TRect);
+  var SW,SH,DW,DH,PreviousMode:Integer;
+  begin
+    SW:=FromRect.Right-FromRect.Left;SH:=FromRect.Bottom-FromRect.Top;
+    DW:=ToRect.Right-ToRect.Left;DH:=ToRect.Bottom-ToRect.Top;
+    if(DW<=0)or(DH<=0)then Exit;
+    if(SW=DW)and(SH=DH)then
+      BitBlt(DC,ToRect.Left,ToRect.Top,DW,DH,Image.Canvas.Handle,FromRect.Left,FromRect.Top,SRCCOPY)
+    else begin
+      PreviousMode:=SetStretchBltMode(DC,COLORONCOLOR);
+      try StretchBlt(DC,ToRect.Left,ToRect.Top,DW,DH,Image.Canvas.Handle,FromRect.Left,FromRect.Top,SW,SH,SRCCOPY);
+      finally SetStretchBltMode(DC,PreviousMode);end;
+    end;
+  end;
+  procedure FrozenPart(const R:TRect);
+  var Local:TRect;
+  begin
+    if IsRectEmpty(R)then Exit;
+    Local:=R;OffsetRect(Local,-FSourceArea.Left,-FSourceArea.Top);Blit(FFrozen,Local,DisplayRect(R));
+  end;
+begin
+  // The desktop is captured once. Mouse movement changes only source/destination
+  // rectangles; materialize the crop and its undo snapshot once in EndResize.
+  DC:=FPicture.Canvas.Handle;W:=FResizeViewport.Right-FResizeViewport.Left;H:=FResizeViewport.Bottom-FResizeViewport.Top;
+  // Preserve existing annotations/processing at their frozen desktop coordinates.
+  OldViewport:=FEditor.Viewport;
+  if IntersectRect(Overlap,FResizeViewport,OldViewport)then begin
+    // Paint only the four newly exposed strips, rather than copying the full
+    // frozen selection and then overwriting most of it with the old edit.
+    FrozenPart(Types.Rect(FResizeViewport.Left,FResizeViewport.Top,FResizeViewport.Right,Overlap.Top));
+    FrozenPart(Types.Rect(FResizeViewport.Left,Overlap.Bottom,FResizeViewport.Right,FResizeViewport.Bottom));
+    FrozenPart(Types.Rect(FResizeViewport.Left,Overlap.Top,Overlap.Left,Overlap.Bottom));
+    FrozenPart(Types.Rect(Overlap.Right,Overlap.Top,FResizeViewport.Right,Overlap.Bottom));
+    Target:=DisplayRect(Overlap);
+    Source:=Overlap;OffsetRect(Source,-OldViewport.Left,-OldViewport.Top);Blit(FEditor.Bitmap,Source,Target);
+  end else FrozenPart(FResizeViewport);
+end;
 procedure TPinForm.DrawImage(Sender:TObject);
 var DPI,W,H:Integer;
 begin
- if FResizing and(FResizePreview<>nil)then FPicture.Canvas.StretchDraw(FPicture.ClientRect,FResizePreview)
+ if FResizing and(FFrozen<>nil)then DrawResizePreview
  else FPicture.Canvas.StretchDraw(FPicture.ClientRect,FEditor.Bitmap);
  if FEditing then begin
   DPI:=Screen.MonitorFromRect(BoundsRect).PixelsPerInch;DrawCaptureSelection(FPicture.Canvas,FPicture.ClientRect,DPI);
@@ -154,7 +198,7 @@ begin
  if FInteractive and Visible then SetCaptureControl(Sender);
 end;
 procedure TPinForm.UpdateResize(const P:TPoint);
-var Viewport:TRect;Base,Preview:TBitmap;DX,DY:Integer;
+var Viewport:TRect;DX,DY:Integer;
 begin
  if not FResizing then Exit;
  DX:=Round((P.X-FResizeDown.X)*100/FZoom);DY:=Round((P.Y-FResizeDown.Y)*100/FZoom);
@@ -163,9 +207,7 @@ begin
    Viewport:=FResizeStart;OffsetRect(Viewport,DX,DY);
  end else Viewport:=ResizeCaptureROI(FResizeStart,FSourceArea,FResizeHandle,DX,DY);
  if EqualRect(Viewport,FResizeViewport)then Exit;
- Base:=CropFrozen(Viewport);
- try Preview:=FEditor.ReframePreview(Base,Viewport);finally Base.Free;end;
- FreeAndNil(FResizePreview);FResizePreview:=Preview;FResizeViewport:=Viewport;
+ FResizeViewport:=Viewport;
  SetBounds(FResizeWindow.Left+Round((Viewport.Left-FResizeStart.Left)*FZoom/100),FResizeWindow.Top+Round((Viewport.Top-FResizeStart.Top)*FZoom/100),
    Max(1,Round((Viewport.Right-Viewport.Left)*FZoom/100)),Max(1,Round((Viewport.Bottom-Viewport.Top)*FZoom/100)));
  FPicture.Invalidate;
@@ -178,7 +220,7 @@ begin
  try
   if not EqualRect(FResizeStart,FResizeViewport)then begin Base:=CropFrozen(FResizeViewport);try FEditor.Reframe(Base,FResizeViewport);finally Base.Free;end;end;
   FShownViewport:=FEditor.Viewport;
- finally FResizing:=False;FreeAndNil(FResizePreview);RefreshImage;if FShadow<>nil then FShadow.SetVisible(FInteractive);end;
+ finally FResizing:=False;RefreshImage;PositionToolbar(nil);if FShadow<>nil then FShadow.SetVisible(FInteractive);end;
 end;
 procedure TPinForm.OverlayDown(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
 var P:TPoint;Index:Integer;
