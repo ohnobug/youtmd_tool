@@ -86,6 +86,6 @@ while index < len(lines):
 body = ''.join(blocks)
 navigation = '<nav aria-label="使用说明目录"><details open><summary>快速查找</summary><ol>' + ''.join(toc) + '</ol></details></nav>'
 body = body.replace('<h2 id=', navigation + '<h2 id=', 1)
-footer = '<footer class="footer">作者 ohnobug · <a href="https://github.com/ohnobug/OffWorkCountdown">https://github.com/ohnobug/OffWorkCountdown</a><br>本地测试版图文说明。</footer>'
+footer = '<footer class="footer">作者 ohnobug · <a href="https://github.com/ohnobug/youtmd_tool">https://github.com/ohnobug/youtmd_tool</a><br>官网 <a href="https://youtmd.com">https://youtmd.com</a> · 离线图文说明</footer>'
 destination.write_text(head + '<body><main>' + body + footer + '</main></body></html>\n', encoding='utf-8')
 print(f'Rendered {len(toc)} guide sections with local screenshots.')

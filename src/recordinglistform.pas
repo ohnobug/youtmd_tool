@@ -18,7 +18,7 @@ type
     FReloadCount,FScanCount:Integer;
     FLayoutColumns:Boolean;
     FColumnsClientWidth,FColumnsPPI:Integer;
-    FMenu:TPopupMenu;FOpenMenu,FDeleteMenu,FPropertiesMenu:TMenuItem;
+    FMenu:TPopupMenu;FOpenMenu,FShowFileMenu,FDeleteMenu,FPropertiesMenu:TMenuItem;
     FDeletePressed:string;FDeleteHover:Integer;FLastPointer:TPoint;FSuppressOpenUntil:QWord;FDeleting:Boolean;
     function CanUseFile(const Path:string):Boolean;
     function ItemAtPoint(const P:TPoint):TListItem;
@@ -148,6 +148,7 @@ begin
   FList.OnMouseDown:=@ListMouseDown;FList.OnMouseUp:=@ListMouseUp;FList.OnMouseMove:=@ListMouseMove;FList.OnContextPopup:=@ListContext;FList.OnKeyDown:=@ListKeyDown;
   FMenu:=TPopupMenu.Create(Self);FMenu.Name:='MediaActions';FMenu.OnPopup:=@PrepareActions;FList.PopupMenu:=FMenu;
   FOpenMenu:=TMenuItem.Create(Self);FOpenMenu.Name:='MediaOpen';FOpenMenu.Caption:='打开';FOpenMenu.OnClick:=@PlayClicked;FMenu.Items.Add(FOpenMenu);
+  FShowFileMenu:=TMenuItem.Create(Self);FShowFileMenu.Name:='MediaShowFile';FShowFileMenu.Caption:='打开文件目录';FShowFileMenu.OnClick:=@ShowFileClicked;FMenu.Items.Add(FShowFileMenu);
   FDeleteMenu:=TMenuItem.Create(Self);FDeleteMenu.Name:='MediaDelete';FDeleteMenu.Caption:='删除';FDeleteMenu.OnClick:=@DeleteSelected;FMenu.Items.Add(FDeleteMenu);
   FPropertiesMenu:=TMenuItem.Create(Self);FPropertiesMenu.Name:='MediaProperties';FPropertiesMenu.Caption:='属性';FPropertiesMenu.OnClick:=@PropertiesClicked;FMenu.Items.Add(FPropertiesMenu);
   Column('文件名',285);Column('保存时间',118);Column('大小',78);Column('画面',85);Column('操作',64);FList.OnResize:=@EnsureColumns;
@@ -386,7 +387,7 @@ begin
 end;
 procedure TRecordingListForm.PrepareActions(Sender:TObject);
 var Allowed:Boolean;
-begin Allowed:=CanUseFile(SelectedFile);FOpenMenu.Enabled:=Allowed;FDeleteMenu.Enabled:=Allowed;FPropertiesMenu.Enabled:=Allowed;end;
+begin Allowed:=CanUseFile(SelectedFile);FOpenMenu.Enabled:=Allowed;FShowFileMenu.Enabled:=Allowed;FDeleteMenu.Enabled:=Allowed;FPropertiesMenu.Enabled:=Allowed;end;
 function TRecordingListForm.ConfirmDelete(const Path:string):Boolean;
 begin
  // LCL's open-array parser accepts vtAnsiString captions, not the

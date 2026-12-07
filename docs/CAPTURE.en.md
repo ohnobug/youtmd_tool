@@ -1,19 +1,19 @@
 # 妮挺萌哒: Windows capture, recognition, recording and streaming
 
-**1.0.0 is available from the official website; no GitHub Release is created.** Fully extract the ZIP and run **`妮挺萌哒.exe`**. By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · [MIT](../LICENSE).
+**1.0.1 is available from the official website; no GitHub Release is created.** Fully extract the ZIP and run **`妮挺萌哒.exe`**. By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · [MIT](../LICENSE).
 
 If optional components are missing, use **安装 / 修复组件** in settings or `Install-Components.cmd`. Components remain inside the app folder without replacing system Python. Installation may need Internet access; recording itself uses Windows Media Foundation rather than FFmpeg. Windows N editions may require Media Feature Pack. The separate Mac edition remains a basic countdown app.
 
 Official website: [https://youtmd.com](https://youtmd.com)
 
-## Download 1.0.0
+## Download 1.0.1
 
 Downloads are provided on the official website; **no GitHub Release is created**. GitHub continues to host the source.
 
 | Download | Contents |
 | --- | --- |
-| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
-| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
+| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
+| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
 Fully extract the archive, then run `妮挺萌哒.exe`.
@@ -38,7 +38,7 @@ Choose the toolbar's **二维码** action or **识别二维码** in the image co
 
 ## F2 recording
 
-Press F2 to prepare a recording region. Drag its toolbar background to move it, and edges or corners to resize. Click **REC** to start. A persistent red frame marks the captured region. During recording or pause, dragging the header moves the capture origin while preserving video size, file and elapsed time; stop before resizing. The default F2 stops; Ctrl+F2 pauses/resumes. Start, stop and pause bindings can be configured independently. Stopping saves H.264 MP4 and opens the recording list. Pauses are excluded from the recording duration. Recording is currently video-only.
+Press F2 to show a default 640×360 recording frame, or restore its last position and size. Use Reselect if you want to draw a new region. Drag its toolbar background to move it, and edges or corners to resize. Click **REC** to start. A persistent red frame marks the captured region. During recording or pause, dragging the header moves the capture origin while preserving video size, file and elapsed time; stop before resizing. The default F2 stops; Ctrl+F2 pauses/resumes. Start, stop and pause bindings can be configured independently. Stopping saves H.264 MP4 and opens the recording list. Pauses are excluded from the recording duration. Recording is currently video-only.
 
 ## F3 live viewing
 
@@ -54,7 +54,7 @@ The central **快捷键** page and individual feature pages use synchronized dro
 
 Clock position adjustment is above the library and includes **enabled clocks only**. The fullscreen editor and real desktop clock context menus offer **移动到显示器** to move an instance to another monitor. Save commits fullscreen edits; Cancel preserves the original desktop.
 
-Single-click the tray icon to open the workspace, defaulting to the recording list. Repeated clicks reuse the same window. Screenshot lists omit duration; video lists retain it. Double-click an entry, or right-click and choose Open, to use its Windows default app. Both lists provide Open/Delete/Properties on right-click and Delete at each row end. Delete asks for confirmation, then moves the file to the Recycle Bin and updates its index. Cancel preserves it; an unsupported/failed safe recycle never falls back to permanent deletion. Properties opens the native Windows dialog. Reveal in Explorer and Refresh remain available. By default, confirming Copy or Pin archives the final image; cancelling an unfinished selection adds no entry. Turn off **自动保存截图到列表** in screenshot settings to disable that. Manually saved edits are also indexed. Right-click the tray for settings, capture, recording or desktop streaming. All three action labels show their current saved hotkeys and omit disabled keys.
+Single-click the tray icon to open the workspace, defaulting to the recording list. Repeated clicks reuse the same window. Screenshot lists omit duration; video lists retain it. Double-click an entry, or right-click and choose Open, to use its Windows default app. Both lists provide Open/Open file location/Delete/Properties on right-click and Delete at each row end. Delete asks for confirmation, then moves the file to the Recycle Bin and updates its index. Cancel preserves it; an unsupported/failed safe recycle never falls back to permanent deletion. Properties opens the native Windows dialog. Reveal in Explorer and Refresh remain available. By default, confirming Copy or Pin archives the final image; cancelling an unfinished selection adds no entry. Turn off **自动保存截图到列表** in screenshot settings to disable that. Manually saved edits are also indexed. Right-click the tray for settings, capture, recording or desktop streaming. All three action labels show their current saved hotkeys and omit disabled keys.
 
 ## IM file sharing in the browser
 

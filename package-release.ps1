@@ -1,4 +1,4 @@
-param([string]$Version = '1.0.0', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR)
+param([string]$Version = '1.0.1', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR)
 $ErrorActionPreference = 'Stop'
 if ($Lite -and $FullRuntime) { throw 'Choose Lite or FullRuntime, not both.' }
 if ($Lite -and $NoOCR) { throw 'NoOCR includes live components; choose Lite or NoOCR.' }
@@ -7,6 +7,10 @@ if ($Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw 'Invalid 
 Push-Location $PSScriptRoot
 try {
     if (!$SkipBuild) { .\build.ps1 -LazarusDir $LazarusDir -Test }
+    $releaseExecutable = Join-Path $PSScriptRoot $BinaryPath
+    $executableVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($releaseExecutable).FileVersion
+    if ($executableVersion -ne ($Version -split '[-+]',2)[0]) { throw "EXE version $executableVersion does not match release $Version." }
+    $checksumEncoding = [System.Text.UTF8Encoding]::new($false)
     $qrRuntime = Join-Path $PSScriptRoot 'runtime\qr'
     $qrFiles = @('QRCodeNative.dll','quirc-LICENSE.txt','quirc-build.json')
     foreach ($qrFile in $qrFiles) {
@@ -59,9 +63,9 @@ try {
     $exeHash = (Get-FileHash -LiteralPath (Join-Path $stageDir $binaryName) -Algorithm SHA256).Hash.ToLowerInvariant()
     $dllHash = (Get-FileHash -LiteralPath (Join-Path $stageDir 'DesktopLive.dll') -Algorithm SHA256).Hash.ToLowerInvariant()
     $qrDllHash = (Get-FileHash -LiteralPath (Join-Path $qrDestination 'QRCodeNative.dll') -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath (Join-Path $stageDir 'SHA256SUMS.txt') -Value @(
+    [System.IO.File]::WriteAllLines((Join-Path $stageDir 'SHA256SUMS.txt'), [string[]]@(
         ($exeHash + '  ' + $binaryName), ($dllHash + '  DesktopLive.dll'), ($qrDllHash + '  runtime/qr/QRCodeNative.dll')
-    ) -Encoding ascii
+    ), $checksumEncoding)
     $flavor = if ($Lite) { '-portable-lite-windows-x64.zip' } elseif ($NoOCR) { '-no-ocr-windows-x64.zip' } else { '-windows-x64.zip' }
     $zipName = $projectName + '-v' + $Version + $flavor
     $zipPath = Join-Path $releaseDir $zipName
@@ -69,8 +73,8 @@ try {
     Copy-Item -LiteralPath (Join-Path $stageDir $binaryName) -Destination (Join-Path $releaseDir $binaryName) -Force
     $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $checksumName = if ($Lite) { 'SHA256SUMS-lite.txt' } elseif ($NoOCR) { 'SHA256SUMS-no-ocr.txt' } else { 'SHA256SUMS.txt' }
-    Set-Content -LiteralPath (Join-Path $releaseDir $checksumName) -Value @(
+    [System.IO.File]::WriteAllLines((Join-Path $releaseDir $checksumName), [string[]]@(
         ($exeHash + '  ' + $binaryName), ($dllHash + '  DesktopLive.dll'), ($qrDllHash + '  runtime/qr/QRCodeNative.dll'), ($zipHash + '  ' + $zipName)
-    ) -Encoding ascii
+    ), $checksumEncoding)
     Write-Output ('Release files: ' + $releaseDir)
 } finally { Pop-Location }

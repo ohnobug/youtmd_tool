@@ -1,6 +1,6 @@
 # 妮挺萌哒 · 原生 Windows 桌面工具
 
-截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.0.0**，通过官网提供下载，不创建 GitHub Release。软件源码仓库为 `youtmd_tool`。
+截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.0.1**，通过官网提供下载，不创建 GitHub Release。软件源码仓库为 `youtmd_tool`。
 
 官网：[https://youtmd.com](https://youtmd.com)
 
@@ -14,14 +14,14 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 
 第一次使用请看 **[妮挺萌哒图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
 
-## 下载 1.0.0
+## 下载 1.0.1
 
 软件通过官网提供下载，**不创建 GitHub Release**；源码继续在 GitHub 维护。
 
 | 下载 | 内容 |
 | --- | --- |
-| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64.zip) | 不含 OCR 运行时；日常工具可直接使用，提取文本组件可按需安装。 |
-| [含 OCR 的完整便携版](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64-ocr.zip) | 包含本地文字识别运行时与模型，适合离线使用 OCR。 |
+| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64.zip) | 不含 OCR 运行时；日常工具可直接使用，提取文本组件可按需安装。 |
+| [含 OCR 的完整便携版](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64-ocr.zip) | 包含本地文字识别运行时与模型，适合离线使用 OCR。 |
 | [SHA256 校验文件](https://youtmd.com/downloads/SHA256SUMS.txt) | 对照同名 ZIP 的 SHA256，核对下载完整性。 |
 
 完整解压后运行 `妮挺萌哒.exe`，不要直接在压缩包中打开。
@@ -31,6 +31,8 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 完整解压 ZIP，运行 **`妮挺萌哒.exe`**。单击右下角托盘图标打开主窗口，左侧选择页面，右侧显示文件或配置。关闭主窗口后仍驻留托盘，从右键菜单选择“退出”结束程序。
 
 F1 支持悬停单击选窗，也可拖框；临时编辑显示红边和八个调整点。默认移动工具拖动选框，从冻结桌面的新位置重新取图。点击选区外或“贴到屏幕”后固定贴图，此后拖动整张图片；双击临时选区复制并结束，双击已固定贴图复制并保留。文字识别、二维码识别均需主动点击，二维码网址不会自动打开。
+
+截图编辑结束前，重复按截图快捷键不会新建截图。拖动选区时工具栏暂时隐藏，松开后恢复；背景保持为进入截图时的静态整屏图。
 
 设置窗口先显示当前页，其余页面在空闲时分批准备，后续切换复用页面、原生控件和图片缓存。时钟与服务状态继续更新，文件列表按需刷新。
 
@@ -122,11 +124,11 @@ Lazarus 4.8 / Free Pascal 3.2.2，Windows x64：
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.0.0'
+.\package-release.ps1 -Version '1.0.1'
 # 含 OCR / 直播组件的离线包：
-.\package-release.ps1 -Version '1.0.0' -FullRuntime
+.\package-release.ps1 -Version '1.0.1' -FullRuntime
 # 含 SRS 直播组件，不含 OCR 运行时：
-.\package-release.ps1 -Version '1.0.0' -NoOCR
+.\package-release.ps1 -Version '1.0.1' -NoOCR
 ```
 
 打开 `OffWorkCountdown.lpi` 也可开发。所有界面由代码创建，无 `.lfm` 或 WebView。测试涵盖截图编辑、区域框、原生媒体、文件共享、时钟、光标、持久化及 100/150/200% 布局；物理多显示器和不同驱动仍需各环境验收。详细记录见 [V16 迁移验收](docs/V16-MIGRATION.md)。

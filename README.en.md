@@ -1,6 +1,6 @@
 # 妮挺萌哒 · Native Windows desktop tools
 
-Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.0.0**, available from the official website without a GitHub Release. The source repository is `youtmd_tool`.
+Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.0.1**, available from the official website without a GitHub Release. The source repository is `youtmd_tool`.
 
 Official website: [https://youtmd.com](https://youtmd.com)
 
@@ -12,22 +12,24 @@ Ongoing development and test updates use the `dev` branch.
 
 New sharing configurations prefer local `192.168.*` addresses, then `172.16–31.*`, `10.*`, other valid IPv4 addresses, the all-interface listener `0.0.0.0`, and loopback. Explicitly saved choices are retained.
 
-## Download 1.0.0
+## Download 1.0.1
 
 Downloads are provided on the official website; **no GitHub Release is created**. GitHub continues to host the source.
 
 | Download | Contents |
 | --- | --- |
-| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
-| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.0-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
+| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
+| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
 Fully extract the archive, then run `妮挺萌哒.exe`.
 
+Only one unfinished screenshot session is allowed at a time. Repeated capture shortcuts are ignored until copying, closing, cancelling or pinning ends editing. Selection dragging uses the frozen desktop image on a fixed canvas; its toolbar hides during movement and returns on release.
+
 Single-click the tray icon to open the workspace. The ten sidebar pages cover recordings, screenshots, capture settings, recording settings, desktop streaming, file sharing, cursor themes, desktop clocks, hotkeys and help.
 
 - **F1:** hover and click to select a window, or drag a custom region. In temporary editing, the default Move tool moves the selection and recrops its new location from the frozen desktop. Eight red handles adjust its bounds. Double-click to copy and close; click outside the selection or choose Pin to screen to keep a pin. A pinned image then moves as a whole, and double-clicking copies it without closing it. Clicking outside a pin hides its toolbar. OCR and QR recognition run only when requested; links never open automatically.
-- **F2:** prepare a recording region and click REC. Press F2 again while recording to stop, or Ctrl+F2 to pause/resume. Start, stop and pause bindings are independently configurable.
+- **F2:** show a default 640×360 recording frame, or restore its last position and size, then click REC. Reselect remains available. Press F2 again while recording to stop, or Ctrl+F2 to pause/resume. Start, stop and pause bindings are independently configurable.
 - **F3:** restore the last streaming region and click Start; press F3 while streaming to stop. Viewers open the complete URL in a browser. Multiple viewers and a configurable limit are supported.
 - **IM file sharing:** native Free Pascal HTTP with directory browsing, thumbnails, downloads, optional drag-and-drop uploads and live LAN chat. Check **允许上传** (Allow uploads) to enable uploads (100 MB per file, no overwrite). Upload permission can change while running without changing the address, downloads or chat.
 - **开启聊天** (Enable chat) is on by default in the native service page. Turning it off hides all chat controls and makes files full width while browsing/downloads and permitted ordinary uploads continue. Hot enable restores chat. When enabled, collapse the desktop sidebar and use Chat in the file toolbar to expand it; the browser remembers this UI preference without changing the server setting. New messages never force it open.
@@ -45,7 +47,9 @@ Six global actions—screenshot, recording start/stop/pause and streaming start/
 
 Chat is provided **only on the sharing web page**; the native window controls the service. **帮助与关于 → 启动设置 → 开机启动** is off by default. Enable and save it to start in the background at the current user's Windows sign-in, without opening settings or requiring administrator rights. After moving the portable folder, open settings and save to update the enabled startup path.
 
-The workspace has one reusable window. Screenshot lists omit duration; recording lists retain it. Both lists offer Open, Delete and Windows Properties on right-click, plus a Delete action at the end of each row. Deletion requires confirmation and moves the file to the Recycle Bin before updating the index. A failed safe recycle leaves the file/entry intact; it never falls back to permanent deletion. During recording or pause, drag the frame's header to move the capture region without changing video size, output file or elapsed time.
+The workspace has one reusable window. Screenshot lists omit duration; recording lists retain it. Both lists offer Open, Open file location, Delete and Windows Properties on right-click, plus a Delete action at the end of each row. Deletion requires confirmation and moves the file to the Recycle Bin before updating the index. A failed safe recycle leaves the file/entry intact; it never falls back to permanent deletion. During recording or pause, drag the frame's header to move the capture region without changing video size, output file or elapsed time.
+
+Shared file lists automatically check for changes from other browsers while visible. Updates preserve search, view mode, scroll position and chat drafts, and remain active when source chat is disabled.
 
 Settings show the current page first, then prepare other pages in idle batches. Later switches reuse page instances, native controls and cached images. Clocks and service state remain live, and file data refreshes on demand.
 
@@ -66,11 +70,11 @@ Build on Windows x64 with Lazarus 4.8 / FPC 3.2.2:
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.0.0'
+.\package-release.ps1 -Version '1.0.1'
 # Optional complete offline runtime:
-.\package-release.ps1 -Version '1.0.0' -FullRuntime
+.\package-release.ps1 -Version '1.0.1' -FullRuntime
 # SRS included, OCR runtime omitted:
-.\package-release.ps1 -Version '1.0.0' -NoOCR
+.\package-release.ps1 -Version '1.0.1' -NoOCR
 ```
 
 The default tests use synthetic images and isolated offscreen hosts; they do not replace system cursors or attach test clocks to Explorer. Legacy desktop-capture, system-cursor and Explorer checks require the explicit `-Test -InteractiveEffects` option and an idle test desktop. Production units and synthetic-capture test units are built separately.
