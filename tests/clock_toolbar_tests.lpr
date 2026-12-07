@@ -22,9 +22,12 @@ begin
     Stage.SetBounds(20000,20000,1920,1080);
     Bar:=TPanel(Stage.FindComponent('ClockLayoutToolbar'));ScaleText:=TPanel(Stage.FindComponent('ClockLayoutScale'));
     Monitor:=TComboBox(Stage.FindComponent('ClockLayoutMonitor'));Save:=TButton(Stage.FindComponent('ClockLayoutSave'));Cancel:=TButton(Stage.FindComponent('ClockLayoutCancel'));
+    if Bar.Caption<>''then WriteLn('Unexpected toolbar caption: ',Bar.Caption);
+    Check(Bar.Caption='','toolbar never paints its internal component name in the gaps');
     Check(ScaleText is TWinControl,'percentage is an isolated native readout');
     for DPI:=0 to 2 do begin
-     Stage.LayoutAt(96+DPI*48);ScaleText.HandleNeeded;Monitor.HandleNeeded;
+     Stage.LayoutAt(96+DPI*48);ScaleText.HandleNeeded;Monitor.HandleNeeded;Bar.HandleNeeded;
+     Check(GetWindowTextLengthW(Bar.Handle)=0,'native toolbar caption remains empty after DPI layout');
      Check(IsWindow(ScaleText.Handle),'percentage has a real HWND');
      Check((Monitor.Left+Monitor.Width<ScaleText.Left)and(ScaleText.Left+ScaleText.Width<Save.Left)and(Save.Left+Save.Width<Cancel.Left),'toolbar controls never overlap');
      Check((Monitor.Top=ScaleText.Top)and(ScaleText.Top=Save.Top)and(Save.Top=Cancel.Top),'toolbar controls share one baseline');

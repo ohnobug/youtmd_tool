@@ -74,7 +74,7 @@ begin
   end;
   FWall:=TPaintBox.Create(Self);FWall.Name:='ClockLayoutCanvas';FWall.Parent:=Self;FWall.Align:=alClient;
   FWall.OnPaint:=@DrawWall;FWall.OnMouseDown:=@Down;FWall.OnMouseMove:=@Move;FWall.OnMouseUp:=@Up;
-  FBar:=TPanel.Create(Self);FBar.Name:='ClockLayoutToolbar';FBar.Parent:=Self;FBar.BevelOuter:=bvNone;FBar.Color:=V16Background;FBar.ParentBackground:=False;FBar.DoubleBuffered:=True;
+  FBar:=TPanel.Create(Self);FBar.Name:='ClockLayoutToolbar';FBar.Caption:='';FBar.Parent:=Self;FBar.BevelOuter:=bvNone;FBar.Color:=V16Background;FBar.ParentBackground:=False;FBar.DoubleBuffered:=True;
   FMonitor:=TV16Combo.Create(Self);FMonitor.Name:='ClockLayoutMonitor';FMonitor.Parent:=FBar;
   for I:=0 to High(FDisplays)do begin
     R:=FDisplays[I].Bounds;S:=Tr('显示器 ')+IntToStr(I+1);if FDisplays[I].Primary then S:=S+Tr(' · 主屏');
