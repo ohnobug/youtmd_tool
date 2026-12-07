@@ -1,13 +1,13 @@
 program CaptureDragPreviewTests;
 {$mode objfpc}{$H+}{$codepage utf8}
-uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,ExtCtrls,
- Buttons,Menus,ScreenSelector,CaptureSelectionChrome,TestWindowIsolation;
+uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,ExtCtrls,StdCtrls,
+ Buttons,Menus,ScreenSelector,CaptureSelectionChrome,CaptureEditOverlay,TestWindowIsolation;
 type
  TPaintAccess=class(TPaintBox)
  public procedure RenderTo(DC:HDC);
  end;
-var Desktop,Crop,Surface:TBitmap;Editor:TForm;Picture:TPaintBox;Pen:TSpeedButton;
- Origin,Anchor,CursorPoint,Local:TPoint;Initial:TRect;Checks,I:Integer;
+var Desktop,Crop,Surface:TBitmap;Editor,Tools:TForm;Mask:TCaptureEditOverlay;Picture:TPaintBox;Pen:TSpeedButton;
+ Origin,Anchor,CursorPoint,Local:TPoint;Initial,HeldTools:TRect;Checks,I:Integer;
  Profile,Previous:string;
 procedure TPaintAccess.RenderTo(DC:HDC);
 begin Canvas.Handle:=DC;try Paint;finally Canvas.Handle:=0;end;end;
@@ -24,14 +24,18 @@ procedure OpenEditor;
 var K:Integer;
 begin
  EditScreenshotAt(Crop,Types.Point(Initial.Left,Initial.Top),nil,False,Desktop,Origin);
- Editor:=nil;Picture:=nil;Pen:=nil;
- for K:=0 to Screen.FormCount-1 do if Screen.Forms[K].Caption='截图编辑'then Editor:=Screen.Forms[K];
+ Editor:=nil;Tools:=nil;Mask:=nil;Picture:=nil;Pen:=nil;
+ for K:=0 to Screen.FormCount-1 do begin
+  if Screen.Forms[K].Caption='截图编辑'then Editor:=Screen.Forms[K];
+  if Screen.Forms[K]is TCaptureEditOverlay then Mask:=TCaptureEditOverlay(Screen.Forms[K]);
+ end;
  if Editor=nil then raise Exception.Create('Missing synthetic editor');
  for K:=0 to Editor.ComponentCount-1 do begin
   if Editor.Components[K]is TPaintBox then Picture:=TPaintBox(Editor.Components[K]);
   if(Editor.Components[K]is TSpeedButton)and(TSpeedButton(Editor.Components[K]).Hint='画笔')then Pen:=TSpeedButton(Editor.Components[K]);
+  if(Editor.Components[K]is TButton)and(TButton(Editor.Components[K]).Caption='贴到屏幕')then Tools:=TForm(TButton(Editor.Components[K]).Parent);
  end;
- if(Picture=nil)or(Pen=nil)then raise Exception.Create('Missing selection canvas or pen');
+ if(Picture=nil)or(Pen=nil)or(Tools=nil)or(Mask=nil)then raise Exception.Create('Missing selection canvas, pen, toolbar or mask');
  SyncGeometry;
 end;
 procedure CloseEditor;
@@ -54,6 +58,15 @@ function PreviewPixel(X,Y:Integer):TColor;
 begin Result:=ColorToRGB(Surface.Canvas.Pixels[X,Y]);end;
 function DesktopPixel(X,Y:Integer):TColor;
 begin Result:=ColorToRGB(Desktop.Canvas.Pixels[X,Y]);end;
+function ToolsBackdropCovered:Boolean;
+var Rgn:HRGN;P:TPoint;
+begin
+ Rgn:=CreateRectRgn(0,0,0,0);
+ try
+  GetWindowRgn(Mask.Handle,Rgn);P:=Types.Point((HeldTools.Left+HeldTools.Right)div 2-Mask.Left,(HeldTools.Top+HeldTools.Bottom)div 2-Mask.Top);
+  Result:=PtInRegion(Rgn,P.X,P.Y);
+ finally DeleteObject(Rgn);end;
+end;
 procedure MenuClick(Parent:TMenuItem;const Caption:string);
 var K:Integer;
 begin
@@ -74,12 +87,25 @@ begin
    Desktop.Canvas.Brush.Color:=clYellow;Desktop.Canvas.FillRect(Types.Rect(350,170,600,300));
    Crop.SetSize(200,140);Crop.Canvas.CopyRect(Types.Rect(0,0,200,140),Desktop.Canvas,Types.Rect(150,120,350,260));
    Origin:=Types.Point(22000,22000);Initial:=Types.Rect(22150,22120,22350,22260);
-   OpenEditor;BeginDrag(0);MoveDrag(40,25);
+   OpenEditor;
+   // Move only our never-shown toolbar into the synthetic desktop to verify
+   // that hiding it closes its old native hole and suspends all its layout.
+   Tools.SetBounds(Origin.X+500,Origin.Y+300,200,100);HeldTools:=Tools.BoundsRect;
+   Mask.UpdateExclusions(Editor.BoundsRect,HeldTools,True);
+   Check(not ToolsBackdropCovered,'the pre-drag toolbar has its own backdrop exclusion');
+   BeginDrag(0);MoveDrag(40,25);
+   Check(EqualRect(Tools.BoundsRect,HeldTools),'selection dragging keeps the hidden toolbar stationary');
+   Check(ToolsBackdropCovered,'dragging covers the old toolbar area with the frozen shaded background');
+   Check(not Tools.Visible,'selection dragging keeps the noninteractive toolbar hidden');
    Check(PreviewPixel(180,60)=DesktopPixel(370,205),'moving a pending ROI reveals new frozen pixels before releasing the mouse');
    Check(PreviewPixel(40,60)=DesktopPixel(230,205),'overlapping source pixels remain aligned during a live move');
    MoveDrag(300,30);
+   Check(EqualRect(Tools.BoundsRect,HeldTools),'subsequent mouse moves skip toolbar follow layout');
    Check(PreviewPixel(70,70)=DesktopPixel(520,220),'a pending ROI with no old-image overlap still renders the frozen source');
-   EndDrag;CloseEditor;
+   EndDrag;
+   Check(not EqualRect(Tools.BoundsRect,HeldTools),'mouse release resumes toolbar layout beside the final selection');
+   Check(not Tools.Visible,'mouse release does not accidentally display a hidden test fixture');
+   CloseEditor;
 
    for I:=1 to 8 do begin
     OpenEditor;BeginDrag(I);MoveDrag(-20,-15);

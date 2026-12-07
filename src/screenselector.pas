@@ -81,6 +81,7 @@ type
     FFrozen:TBitmap;FSourceArea,FShownViewport,FResizeStart,FResizeWindow:TRect;
     FResizeViewport:TRect;FResizeDown:TPoint;
     FResizeHandle:Integer;FResizing:Boolean;FResizeCapture:TControl;
+    FToolbarBeforeResize,FShadowBeforeResize:Boolean;
     FUndoButton,FRedoButton:TSpeedButton;
     FSizeMenu,FToolbarMenu,FShadowMenu,FLockMenu,FPinMenu: TMenuItem;
     procedure DrawImage(Sender: TObject);

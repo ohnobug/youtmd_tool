@@ -84,8 +84,18 @@ end;
 procedure TPinForm.PositionToolbar(Sender:TObject);
 var Work,R:TRect;W,H,DPI:Integer;ImageMonitor:TMonitor;
 begin
-  if Assigned(FShadow)and not FResizing then FShadow.Update(BoundsRect);
   if FToolbar=nil then Exit;
+  // During a selection drag only its frozen pixels and outline move. Keep the
+  // hidden toolbar stationary and do not leave a hole for it in the backdrop.
+  if FResizing then begin
+    if FOverlay<>nil then begin
+      ImageMonitor:=Screen.MonitorFromRect(BoundsRect);
+      FOverlay.SetSelectionChrome(True,FResizeViewport.Right-FResizeViewport.Left,FResizeViewport.Bottom-FResizeViewport.Top,ImageMonitor.PixelsPerInch);
+      FOverlay.UpdateExclusions(BoundsRect,FToolbar.BoundsRect,False);
+    end;
+    Exit;
+  end;
+  if Assigned(FShadow)then FShadow.Update(BoundsRect);
   ImageMonitor:=Screen.MonitorFromRect(BoundsRect);DPI:=ImageMonitor.PixelsPerInch;
   Work:=ImageMonitor.WorkareaRect;
   // On an unusually small/high-scale work area, shrink the complete toolbar
@@ -97,8 +107,7 @@ begin
   R:=ImageToolbarBounds(BoundsRect,Work,W,H,MulDiv(8,ImageMonitor.PixelsPerInch,96));
   FToolbar.SetBounds(R.Left,R.Top,R.Right-R.Left,R.Bottom-R.Top);
   if FOverlay<>nil then begin
-    if FResizing then FOverlay.SetSelectionChrome(True,FResizeViewport.Right-FResizeViewport.Left,FResizeViewport.Bottom-FResizeViewport.Top,ImageMonitor.PixelsPerInch)
-    else FOverlay.SetSelectionChrome(True,FEditor.Bitmap.Width,FEditor.Bitmap.Height,ImageMonitor.PixelsPerInch);
+    FOverlay.SetSelectionChrome(True,FEditor.Bitmap.Width,FEditor.Bitmap.Height,ImageMonitor.PixelsPerInch);
     FOverlay.UpdateExclusions(BoundsRect,FToolbar.BoundsRect,FShowTools);
   end;
   if FPicture<>nil then UpdateToolCursor;
@@ -194,8 +203,14 @@ procedure TPinForm.BeginResize(Sender:TControl;Index:Integer;const P:TPoint);
 begin
  FResizeHandle:=Index;FResizeDown:=P;FResizeStart:=FEditor.Viewport;FResizeViewport:=FResizeStart;FResizeWindow:=BoundsRect;
  FResizing:=True;FMovePending:=False;FDrawing:=False;FResizeCapture:=Sender;
+ // Hiding a captured toolbar releases its mouse capture. Transfer input to the
+ // selection before hiding it so a drag started on toolbar space can finish.
+ if FResizeCapture=FToolbar then FResizeCapture:=FPicture;
+ if FInteractive and Visible then SetCaptureControl(FResizeCapture);
+ FToolbarBeforeResize:=FToolbar.Visible;FToolbar.Hide;
+ FShadowBeforeResize:=(FShadow<>nil)and IsWindowVisible(FShadow.Handle);
  if FShadow<>nil then FShadow.SetVisible(False);
- if FInteractive and Visible then SetCaptureControl(Sender);
+ PositionToolbar(nil);
 end;
 procedure TPinForm.UpdateResize(const P:TPoint);
 var Viewport:TRect;DX,DY:Integer;
@@ -220,7 +235,12 @@ begin
  try
   if not EqualRect(FResizeStart,FResizeViewport)then begin Base:=CropFrozen(FResizeViewport);try FEditor.Reframe(Base,FResizeViewport);finally Base.Free;end;end;
   FShownViewport:=FEditor.Viewport;
- finally FResizing:=False;RefreshImage;PositionToolbar(nil);if FShadow<>nil then FShadow.SetVisible(FInteractive);end;
+ finally
+  FResizing:=False;RefreshImage;PositionToolbar(nil);
+  if FToolbarBeforeResize and FShowTools then FToolbar.Show;
+  FToolbarBeforeResize:=False;
+  if FShadow<>nil then FShadow.SetVisible(FShadowBeforeResize);
+ end;
 end;
 procedure TPinForm.OverlayDown(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
 var P:TPoint;Index:Integer;
