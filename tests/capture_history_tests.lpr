@@ -6,7 +6,7 @@ uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,StdCtrls,
 type
  TSelectorFixture=class(TScreenSelector)public Choice:Integer;function ShowModal:Integer;override;end;
  TToolsFixture=class(TDesktopTools)
- public Source:TBitmap;Copies,OCRs,Choice:Integer;SaveAccepted:Boolean;SavePath:string;Copied:QWord;
+ public Source:TBitmap;Copies,OCRs,Choice,Selectors:Integer;SaveAccepted:Boolean;SavePath:string;Copied:QWord;
   constructor CreateFixture(AOwner:TForm);procedure Notice(const Text:string);
  protected function CreateScreenshotSelector:TScreenSelector;override;
   function InteractiveSessionWindows:Boolean;override;
@@ -32,7 +32,7 @@ begin
 end;
 function TToolsFixture.CreateScreenshotSelector:TScreenSelector;
 var S:TSelectorFixture;
-begin S:=TSelectorFixture.CreateSelector(smScreenshot,Source,24000,24000);S.Choice:=Choice;Result:=S;end;
+begin Inc(Selectors);S:=TSelectorFixture.CreateSelector(smScreenshot,Source,24000,24000);S.Choice:=Choice;Result:=S;end;
 constructor TToolsFixture.CreateFixture(AOwner:TForm);begin inherited Create(AOwner,@Notice);end;
 procedure TToolsFixture.Notice(const Text:string);begin WriteLn('INFO ',Text);DumpExceptionBackTrace(Output);end;
 function TToolsFixture.InteractiveSessionWindows:Boolean;begin Result:=False;end;
@@ -65,6 +65,13 @@ begin
 end;
 procedure DisposeCapture;
 begin if(Editor<>nil)and IsWindow(H)then Editor.Free;Editor:=nil;Mask:=nil;Toolbar:=nil;Picture:=nil;Application.ProcessMessages;end;
+procedure CheckCaptureBlocked(const Context:string);
+var SelectorsBefore,FormsBefore,J:Integer;
+begin
+ SelectorsBefore:=Tools.Selectors;FormsBefore:=Screen.FormCount;
+ for J:=1 to 5 do Tools.Capture(nil);
+ Check((Tools.Selectors=SelectorsBefore)and(Screen.FormCount=FormsBefore),Context+' suppresses repeated screenshot requests without creating another selector or editor');
+end;
 procedure AdjustFinalROI;
 begin
  P:=Types.Point(Editor.Left+Editor.Width-1,Editor.Top+Editor.Height-1);Finish:=Types.Point(P.X+40,P.Y+20);P:=Picture.ScreenToClient(P);Picture.OnMouseDown(Picture,mbLeft,[],P.X,P.Y);P:=Picture.ScreenToClient(Finish);Picture.OnMouseMove(Picture,[ssLeft],P.X,P.Y);SyncGeometry;P:=Picture.ScreenToClient(Finish);Picture.OnMouseUp(Picture,mbLeft,[],P.X,P.Y);SyncGeometry;
@@ -82,13 +89,13 @@ begin
   try
    Config:=LoadToolsConfig;Config.ScreenshotDir:=Base+'\shots';Config.RecordDir:=Base+'\movies';ForceDirectories(Config.ScreenshotDir);ForceDirectories(Config.RecordDir);Config.ScreenshotKey:='';Config.RecordKey:='';Config.RecordStopKey:='';Config.RecordPauseKey:='';Config.LiveKey:='';Config.LiveStopKey:='';Config.SaveScreenshotHistory:=True;SaveToolsConfig(Config);
    Source.SetSize(600,400);for I:=0 to 399 do begin Source.Canvas.Pen.Color:=RGB(I mod 256,(I*3)mod 256,(I*7)mod 256);Source.Canvas.Line(0,I,600,I);end;Tools:=TToolsFixture.CreateFixture(Owner);Tools.Source:=Source;
-   Before:=HistoryCount;OpenCapture;Check(HistoryCount=Before,'selection release never archives an unfinished crop');AdjustFinalROI;
-   Button('提取文本').Click;Check((Tools.OCRs=1)and(HistoryCount=Before),'explicit OCR never commits an unfinished capture');Button('二维码').Click;QR:=nil;for I:=0 to Screen.FormCount-1 do if Screen.Forms[I]is TQRCodeResultForm then QR:=TQRCodeResultForm(Screen.Forms[I]);Check(QR<>nil,'QR opens its independent recognition result');Deadline:=GetTickCount64+15000;while QR.Decoding and(GetTickCount64<Deadline)do begin Application.ProcessMessages;Sleep(1);end;QR.Free;Check(HistoryCount=Before,'explicit QR recognition never commits capture history');
+   Before:=HistoryCount;OpenCapture;Check(HistoryCount=Before,'selection release never archives an unfinished crop');CheckCaptureBlocked('unfinished editing');AdjustFinalROI;CheckCaptureBlocked('moved and resized capture');
+   Button('提取文本').Click;Check((Tools.OCRs=1)and(HistoryCount=Before),'explicit OCR never commits an unfinished capture');CheckCaptureBlocked('OCR from an unfinished capture');Button('二维码').Click;QR:=nil;for I:=0 to Screen.FormCount-1 do if Screen.Forms[I]is TQRCodeResultForm then QR:=TQRCodeResultForm(Screen.Forms[I]);Check(QR<>nil,'QR opens its independent recognition result');Deadline:=GetTickCount64+15000;while QR.Decoding and(GetTickCount64<Deadline)do begin Application.ProcessMessages;Sleep(1);end;QR.Free;Check(HistoryCount=Before,'explicit QR recognition never commits capture history');CheckCaptureBlocked('QR recognition from an unfinished capture');
    Picture.OnDblClick(Picture);Application.ProcessMessages;Editor:=nil;Check((HistoryCount=Before+1)and(Tools.Copies=1)and(Tools.Copied=PixelHash(Expected)),'final double click copies and archives exactly one final image');CheckSaved(LastHistoryPath);
    Before:=HistoryCount;OpenCapture;AdjustFinalROI;Editor.Close;Application.ProcessMessages;Editor:=nil;Check(HistoryCount=Before,'cancelling an edited ROI leaves no unfinished screenshot in the list');
    OpenCapture;AdjustFinalROI;Button('贴到屏幕').Click;Check((HistoryCount=Before+1)and(Editor.Caption='截图 · 拖动图片移动'),'explicit pin commits one final image without creating another pin window');CheckSaved(LastHistoryPath);Picture.OnDblClick(Picture);Check(HistoryCount=Before+1,'copying an already confirmed pin never creates duplicate history');DisposeCapture;Check(HistoryCount=Before+1,'closing a confirmed pin never archives again');
-   Before:=HistoryCount;OpenCapture;AdjustFinalROI;Tools.SaveAccepted:=False;Button('保存').Click;Check(HistoryCount=Before,'cancelling Save As does not mark the capture completed');Button('贴到屏幕').Click;Check(HistoryCount=Before+1,'a later final pin can still save after cancelled Save As');DisposeCapture;
-   Before:=HistoryCount;OpenCapture;AdjustFinalROI;Tools.SaveAccepted:=True;Tools.SavePath:=Base+'\shots\explicit-final.png';Button('保存').Click;Check((HistoryCount=Before+1)and(LastHistoryPath=Tools.SavePath),'explicit Save As retains its chosen archive path');CheckSaved(Tools.SavePath);Picture.OnDblClick(Picture);Application.ProcessMessages;Editor:=nil;Check(HistoryCount=Before+1,'copy after successful Save As does not create a duplicate anonymous archive');
+   Before:=HistoryCount;OpenCapture;AdjustFinalROI;Tools.SaveAccepted:=False;Button('保存').Click;Check(HistoryCount=Before,'cancelling Save As does not mark the capture completed');CheckCaptureBlocked('cancelled Save As');Button('贴到屏幕').Click;Check(HistoryCount=Before+1,'a later final pin can still save after cancelled Save As');I:=Tools.Selectors;Tools.Choice:=1;Tools.Capture(nil);Check(Tools.Selectors=I+1,'a confirmed floating pin allows the next screenshot session');DisposeCapture;
+   Before:=HistoryCount;OpenCapture;AdjustFinalROI;Tools.SaveAccepted:=True;Tools.SavePath:=Base+'\shots\explicit-final.png';Button('保存').Click;Check((HistoryCount=Before+1)and(LastHistoryPath=Tools.SavePath),'explicit Save As retains its chosen archive path');CheckSaved(Tools.SavePath);CheckCaptureBlocked('saved but still editable capture');Picture.OnDblClick(Picture);Application.ProcessMessages;Editor:=nil;Check(HistoryCount=Before+1,'copy after successful Save As does not create a duplicate anonymous archive');
    Before:=HistoryCount;OpenCapture;AdjustFinalROI;Tools.SavePath:=Base+'\shots\before-further-edits.png';Button('保存').Click;Key:=Ord('Z');Editor.OnKeyDown(Editor,Key,[ssCtrl]);SyncGeometry;Expected.Canvas.CopyRect(Types.Rect(0,0,240,140),Source.Canvas,Types.Rect(100,100,340,240));Picture.OnDblClick(Picture);Application.ProcessMessages;Editor:=nil;
    Check(HistoryCount=Before+2,'editing after a named snapshot archives the changed final image instead of dropping it');CheckSaved(LastHistoryPath);
    Config.SaveScreenshotHistory:=False;SaveToolsConfig(Config);Tools.Reload;Before:=HistoryCount;OpenCapture;AdjustFinalROI;Button('贴到屏幕').Click;Picture.OnDblClick(Picture);Check(HistoryCount=Before,'disabled history suppresses both final pin and later copy archives');DisposeCapture;

@@ -251,7 +251,7 @@ procedure TDesktopTools.Capture(Sender:TObject);
 var Selector:TScreenSelector;Image:TBitmap;R:TRect;Action:TCaptureAction;
  RecordBefore,LiveBefore:TRegionPicker;RecordVisible,LiveVisible:Boolean;
 begin
- if FSelecting or FClosing then Exit;FSelecting:=True;
+ if FSelecting or FClosing or ScreenshotEditingActive then Exit;FSelecting:=True;
  RecordBefore:=FRecordPicker;LiveBefore:=FLivePicker;RecordVisible:=False;LiveVisible:=False;
  if RecordBefore<>nil then begin RecordVisible:=IsWindowVisible(RecordBefore.Handle);RecordBefore.InputSuspended:=True;end;
  if LiveBefore<>nil then begin LiveVisible:=IsWindowVisible(LiveBefore.Handle);LiveBefore.InputSuspended:=True;end;

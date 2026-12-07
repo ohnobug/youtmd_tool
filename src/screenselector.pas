@@ -49,6 +49,7 @@ type
     constructor CreateFrame(const Bounds: TRect; FrameColor: TColor);
   end;
 function DesktopBounds: TRect;
+function ScreenshotEditingActive:Boolean;
 function CaptureRectangle(const Bounds: TRect): TBitmap;
 function CreateSelectionShade(Image:TBitmap):TBitmap;
 procedure PinImage(Image: TBitmap);
@@ -123,6 +124,15 @@ type
     constructor CreatePin(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;Editing,ShowNow:Boolean;DesktopSource:TBitmap;const DesktopArea:TRect;Completion:TScreenshotCompletion=nil);
     destructor Destroy; override;
   end;
+function ScreenshotEditingActive:Boolean;
+var I:Integer;
+begin
+ Result:=False;
+ // The modal selector ends before its editor does. Query the real editing
+ // forms so cancel, copy, close and pin cannot leave a stale capture lock.
+ for I:=0 to Screen.FormCount-1 do
+  if(Screen.Forms[I]is TPinForm)and not(csDestroying in Screen.Forms[I].ComponentState)and TPinForm(Screen.Forms[I]).FEditing then Exit(True);
+end;
 function NativeAlphaBlend(DC:HDC; X,Y,W,H:Integer; SrcDC:HDC; SX,SY,SW,SH:Integer;
   Blend:BLENDFUNCTION):BOOL; stdcall; external 'msimg32.dll' name 'AlphaBlend';
 function InspectorKeyDown(Key:Word):Boolean;
