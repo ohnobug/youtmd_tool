@@ -14,7 +14,7 @@ begin
     else begin FFrozen.SetSize(Image.Width,Image.Height);FFrozen.Canvas.Draw(0,0,Image);FSourceArea:=FEditor.Viewport;end;
   end;
   FZoom:=100; FShowTools:=True; FTool:=atMove;FEditing:=Editing;FInteractive:=ShowNow;
-  BorderStyle:=bsNone; FormStyle:=fsStayOnTop; ShowInTaskbar:=stNever; Scaled:=False;
+  BorderStyle:=bsNone; FormStyle:=fsStayOnTop; ShowInTaskbar:=stNever; Scaled:=False;DoubleBuffered:=True;
   Caption:='截图 · 拖动图片移动'; Color:=$00251B11; Font.Name:='Microsoft YaHei UI';
   if FEditing then Caption:='截图编辑';
   Position:=poDesigned; SetBounds(Origin.X,Origin.Y,Image.Width,Image.Height);
@@ -88,6 +88,7 @@ begin
   // During a selection drag only its frozen pixels and outline move. Keep the
   // hidden toolbar stationary and do not leave a hole for it in the backdrop.
   if FResizing then begin
+    if FFixedDrag then Exit;
     if FOverlay<>nil then begin
       ImageMonitor:=Screen.MonitorFromRect(BoundsRect);
       FOverlay.SetSelectionChrome(True,FResizeViewport.Right-FResizeViewport.Left,FResizeViewport.Bottom-FResizeViewport.Top,ImageMonitor.PixelsPerInch);
@@ -117,12 +118,12 @@ begin
   AAction:=Forms.caNone;if FEditing then begin FShowTools:=True;FToolbar.Visible:=FInteractive;Exit;end;
   FShowTools:=False;FToolbar.Hide;
 end;
-procedure TPinForm.DrawResizePreview;
-var Source,Overlap,Target,OldViewport:TRect;W,H:Integer;DC:HDC;
+procedure TPinForm.DrawResizePreview(TargetCanvas:TCanvas;const TargetRect:TRect);
+var Source,Overlap,Target,OldViewport:TRect;W,H,TW,TH:Integer;DC:HDC;
   function DisplayRect(const R:TRect):TRect;
   begin
-    Result:=Types.Rect(MulDiv(R.Left-FResizeViewport.Left,FPicture.Width,W),MulDiv(R.Top-FResizeViewport.Top,FPicture.Height,H),
-      MulDiv(R.Right-FResizeViewport.Left,FPicture.Width,W),MulDiv(R.Bottom-FResizeViewport.Top,FPicture.Height,H));
+    Result:=Types.Rect(TargetRect.Left+MulDiv(R.Left-FResizeViewport.Left,TW,W),TargetRect.Top+MulDiv(R.Top-FResizeViewport.Top,TH,H),
+      TargetRect.Left+MulDiv(R.Right-FResizeViewport.Left,TW,W),TargetRect.Top+MulDiv(R.Bottom-FResizeViewport.Top,TH,H));
   end;
   procedure Blit(Image:TBitmap;const FromRect,ToRect:TRect);
   var SW,SH,DW,DH,PreviousMode:Integer;
@@ -147,7 +148,8 @@ var Source,Overlap,Target,OldViewport:TRect;W,H:Integer;DC:HDC;
 begin
   // The desktop is captured once. Mouse movement changes only source/destination
   // rectangles; materialize the crop and its undo snapshot once in EndResize.
-  DC:=FPicture.Canvas.Handle;W:=FResizeViewport.Right-FResizeViewport.Left;H:=FResizeViewport.Bottom-FResizeViewport.Top;
+  DC:=TargetCanvas.Handle;W:=FResizeViewport.Right-FResizeViewport.Left;H:=FResizeViewport.Bottom-FResizeViewport.Top;
+  TW:=TargetRect.Right-TargetRect.Left;TH:=TargetRect.Bottom-TargetRect.Top;
   // Preserve existing annotations/processing at their frozen desktop coordinates.
   OldViewport:=FEditor.Viewport;
   if IntersectRect(Overlap,FResizeViewport,OldViewport)then begin
@@ -164,7 +166,7 @@ end;
 procedure TPinForm.DrawImage(Sender:TObject);
 var DPI,W,H:Integer;
 begin
- if FResizing and(FFrozen<>nil)then DrawResizePreview
+ if FResizing and(FFrozen<>nil)then DrawResizePreview(FPicture.Canvas,FPicture.ClientRect)
  else FPicture.Canvas.StretchDraw(FPicture.ClientRect,FEditor.Bitmap);
  if FEditing then begin
   DPI:=Screen.MonitorFromRect(BoundsRect).PixelsPerInch;DrawCaptureSelection(FPicture.Canvas,FPicture.ClientRect,DPI);
@@ -200,6 +202,7 @@ begin
  except Result.Free;raise;end;
 end;
 procedure TPinForm.BeginResize(Sender:TControl;Index:Integer;const P:TPoint);
+var DPI:Integer;
 begin
  FResizeHandle:=Index;FResizeDown:=P;FResizeStart:=FEditor.Viewport;FResizeViewport:=FResizeStart;FResizeWindow:=BoundsRect;
  FResizing:=True;FMovePending:=False;FDrawing:=False;FResizeCapture:=Sender;
@@ -210,10 +213,26 @@ begin
  FToolbarBeforeResize:=FToolbar.Visible;FToolbar.Hide;
  FShadowBeforeResize:=(FShadow<>nil)and IsWindowVisible(FShadow.Handle);
  if FShadow<>nil then FShadow.SetVisible(False);
+ if FOverlay<>nil then begin
+  DPI:=Screen.MonitorFromRect(FResizeWindow).PixelsPerInch;
+  FFixedDrag:=FOverlay.BeginSelectionDrag(FResizeWindow,FResizeViewport.Right-FResizeViewport.Left,FResizeViewport.Bottom-FResizeViewport.Top,DPI,@DrawResizePreview,FZoom=100);
+  if FFixedDrag then begin
+   FResizeCapture:=FOverlay;
+   if Index=0 then FOverlay.Cursor:=crSizeAll else FOverlay.Cursor:=CaptureHandleCursor(Index);
+   if FInteractive and Visible then SetCaptureControl(FResizeCapture);
+  end;
+ end;
  PositionToolbar(nil);
 end;
+function TPinForm.ResizeWindowBounds(const Viewport:TRect):TRect;
+begin
+ Result.Left:=FResizeWindow.Left+Round((Viewport.Left-FResizeStart.Left)*FZoom/100);
+ Result.Top:=FResizeWindow.Top+Round((Viewport.Top-FResizeStart.Top)*FZoom/100);
+ Result.Right:=Result.Left+Max(1,Round((Viewport.Right-Viewport.Left)*FZoom/100));
+ Result.Bottom:=Result.Top+Max(1,Round((Viewport.Bottom-Viewport.Top)*FZoom/100));
+end;
 procedure TPinForm.UpdateResize(const P:TPoint);
-var Viewport:TRect;DX,DY:Integer;
+var Viewport,R:TRect;DX,DY:Integer;
 begin
  if not FResizing then Exit;
  DX:=Round((P.X-FResizeDown.X)*100/FZoom);DY:=Round((P.Y-FResizeDown.Y)*100/FZoom);
@@ -223,20 +242,24 @@ begin
  end else Viewport:=ResizeCaptureROI(FResizeStart,FSourceArea,FResizeHandle,DX,DY);
  if EqualRect(Viewport,FResizeViewport)then Exit;
  FResizeViewport:=Viewport;
- SetBounds(FResizeWindow.Left+Round((Viewport.Left-FResizeStart.Left)*FZoom/100),FResizeWindow.Top+Round((Viewport.Top-FResizeStart.Top)*FZoom/100),
-   Max(1,Round((Viewport.Right-Viewport.Left)*FZoom/100)),Max(1,Round((Viewport.Bottom-Viewport.Top)*FZoom/100)));
- FPicture.Invalidate;
+ R:=ResizeWindowBounds(Viewport);
+ if FFixedDrag then FOverlay.UpdateSelectionDrag(R,Viewport.Right-Viewport.Left,Viewport.Bottom-Viewport.Top,Screen.MonitorFromRect(R).PixelsPerInch)
+ else begin SetBounds(R.Left,R.Top,R.Right-R.Left,R.Bottom-R.Top);FPicture.Invalidate;end;
 end;
 procedure TPinForm.EndResize;
-var Base:TBitmap;
+var Base:TBitmap;R:TRect;
 begin
  if not FResizing then Exit;
  if(FResizeCapture<>nil)and(GetCaptureControl=FResizeCapture)then SetCaptureControl(nil);FResizeCapture:=nil;
  try
   if not EqualRect(FResizeStart,FResizeViewport)then begin Base:=CropFrozen(FResizeViewport);try FEditor.Reframe(Base,FResizeViewport);finally Base.Free;end;end;
   FShownViewport:=FEditor.Viewport;
+  if FFixedDrag then begin R:=ResizeWindowBounds(FEditor.Viewport);SetBounds(R.Left,R.Top,R.Right-R.Left,R.Bottom-R.Top);end;
  finally
-  FResizing:=False;RefreshImage;PositionToolbar(nil);
+  FResizing:=False;
+  if FFixedDrag then FOverlay.EndSelectionDrag;
+  FFixedDrag:=False;RefreshImage;PositionToolbar(nil);
+  if Visible then Repaint;
   if FToolbarBeforeResize and FShowTools then FToolbar.Show;
   FToolbarBeforeResize:=False;
   if FShadow<>nil then FShadow.SetVisible(FShadowBeforeResize);

@@ -3,11 +3,16 @@ unit CaptureEditOverlay;
 interface
 uses Classes,SysUtils,Types,Windows,Forms,Controls,Graphics,LMessages;
 type
+  TCaptureSelectionPainter=procedure(Canvas:TCanvas;const Bounds:TRect)of object;
   TCaptureEditOverlay=class(TForm)
   private
     FBackdrop:TBitmap;
     FHasRegion:Boolean;FPreviousImage,FPreviousTools:TRect;FPreviousToolsVisible:Boolean;
     FSelectionChrome:Boolean;FSelectionWidth,FSelectionHeight,FDPI:Integer;
+    FDragBuffer:TBitmap;FDragActive,FDragDirty,FDragStablePixels:Boolean;
+    FDragImage,FRenderedImage,FRenderedBounds:TRect;FRenderedDPI:Integer;FDragPainter:TCaptureSelectionPainter;
+    procedure RenderDragScene;
+    function DragUpdateRegion(const ImageRect,PaintBounds:TRect):HRGN;
     procedure PaintBackdrop(Sender:TObject);
     procedure DrawBackdrop(DC:HDC);
     procedure FocusEditor(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
@@ -18,6 +23,11 @@ type
     destructor Destroy;override;
     procedure UpdateExclusions(const ImageArea,ToolsArea:TRect;ToolsVisible:Boolean);
     procedure SetSelectionChrome(ShowChrome:Boolean;PixelWidth,PixelHeight,DPI:Integer);
+    function BeginSelectionDrag(const ImageArea:TRect;PixelWidth,PixelHeight,DPI:Integer;Painter:TCaptureSelectionPainter;StablePixels:Boolean=True):Boolean;
+    procedure UpdateSelectionDrag(const ImageArea:TRect;PixelWidth,PixelHeight,DPI:Integer);
+    procedure EndSelectionDrag;
+    property SelectionDragging:Boolean read FDragActive;
+    property DragSelection:TRect read FDragImage;
   end;
 function DimScreenshotBackdrop(Source:TBitmap):TBitmap;
 implementation
@@ -55,7 +65,7 @@ end;
 destructor TCaptureEditOverlay.Destroy;
 begin
   if HandleAllocated then RemovePropW(Handle,'OffWorkCountdown.CaptureEditOverlay');
-  FreeAndNil(FBackdrop);inherited;
+  FreeAndNil(FDragBuffer);FreeAndNil(FBackdrop);inherited;
 end;
 procedure TCaptureEditOverlay.UpdateExclusions(const ImageArea,ToolsArea:TRect;ToolsVisible:Boolean);
 var Region,Hole,PreviousRegion,CurrentRegion,ChangedRegion:HRGN;R:TRect;
@@ -64,6 +74,7 @@ var Region,Hole,PreviousRegion,CurrentRegion,ChangedRegion:HRGN;R:TRect;
     R:=Area;OffsetRect(R,-Left,-Top);Result:=CreateRectRgn(R.Left,R.Top,R.Right,R.Bottom);
   end;
 begin
+  if FDragActive then Exit;
   if FHasRegion and EqualRect(ImageArea,FPreviousImage)and EqualRect(ToolsArea,FPreviousTools)and(ToolsVisible=FPreviousToolsVisible)then Exit;
   CurrentRegion:=LocalRegion(ImageArea);
   try
@@ -93,11 +104,82 @@ procedure TCaptureEditOverlay.SetSelectionChrome(ShowChrome:Boolean;PixelWidth,P
 begin
  FSelectionChrome:=ShowChrome;FSelectionWidth:=PixelWidth;FSelectionHeight:=PixelHeight;FDPI:=DPI;
 end;
+function TCaptureEditOverlay.BeginSelectionDrag(const ImageArea:TRect;PixelWidth,PixelHeight,DPI:Integer;Painter:TCaptureSelectionPainter;StablePixels:Boolean):Boolean;
+var Region:HRGN;
+begin
+ Result:=FBackdrop<>nil;if not Result then Exit;
+ if FDragBuffer=nil then FDragBuffer:=TBitmap.Create;
+ FDragBuffer.SetSize(FBackdrop.Width,FBackdrop.Height);FDragBuffer.Canvas.Draw(0,0,FBackdrop);
+ FDragPainter:=Painter;FDragStablePixels:=StablePixels;FDragActive:=True;FDragDirty:=True;FRenderedBounds:=Types.Rect(0,0,0,0);
+ FDragImage:=ImageArea;SetSelectionChrome(True,PixelWidth,PixelHeight,DPI);FHasRegion:=False;
+ // One fixed opaque window owns the entire scene during a drag. Its region
+ // changes once here, rather than moving a separate image/hole every event.
+ Region:=CreateRectRgn(0,0,Width,Height);
+ if SetWindowRgn(Handle,Region,False)=0 then begin DeleteObject(Region);FDragActive:=False;RaiseLastOSError;end;
+ Invalidate;
+ if IsWindowVisible(Handle)then RedrawWindow(Handle,nil,0,RDW_UPDATENOW or RDW_NOERASE or RDW_NOCHILDREN);
+end;
+procedure TCaptureEditOverlay.UpdateSelectionDrag(const ImageArea:TRect;PixelWidth,PixelHeight,DPI:Integer);
+var R,Dirty:TRect;Region:HRGN;
+begin
+ if not FDragActive then Exit;
+ FDragImage:=ImageArea;SetSelectionChrome(True,PixelWidth,PixelHeight,DPI);FDragDirty:=True;
+ R:=ImageArea;OffsetRect(R,-Left,-Top);
+ Dirty:=CaptureSelectionPaintBounds(FDragBuffer.Canvas,R,ClientRect,PixelWidth,PixelHeight,DPI);
+ // Queue a paint of the newest selection. Intermediate mouse events do not
+ // allocate bitmaps, move HWNDs or force a synchronous desktop repaint.
+ Region:=DragUpdateRegion(R,Dirty);try InvalidateRgn(Handle,Region,False);finally DeleteObject(Region);end;
+end;
+function TCaptureEditOverlay.DragUpdateRegion(const ImageRect,PaintBounds:TRect):HRGN;
+var Other,Clip:HRGN;R:TRect;
+ function RegionOf(const Bounds:TRect):HRGN;
+ begin Result:=CreateRectRgn(Bounds.Left,Bounds.Top,Bounds.Right,Bounds.Bottom);end;
+ procedure AddChrome(const Image,Paint:TRect;DPI:Integer);
+ var Border,Hole:HRGN;Inner:TRect;Radius:Integer;
+ begin
+  Border:=RegionOf(Paint);Inner:=Image;Radius:=MulDiv(4,DPI,96)+3;InflateRect(Inner,-Radius,-Radius);
+  try
+   if not IsRectEmpty(Inner)then begin Hole:=RegionOf(Inner);try CombineRgn(Border,Border,Hole,RGN_DIFF);finally DeleteObject(Hole);end;end;
+   CombineRgn(Result,Result,Border,RGN_OR);
+  finally DeleteObject(Border);end;
+ end;
+begin
+ if FDragStablePixels and not IsRectEmpty(FRenderedBounds)then begin
+  Result:=RegionOf(FRenderedImage);Other:=RegionOf(ImageRect);
+  try CombineRgn(Result,Result,Other,RGN_XOR);finally DeleteObject(Other);end;
+  AddChrome(FRenderedImage,FRenderedBounds,FRenderedDPI);AddChrome(ImageRect,PaintBounds,FDPI);
+ end else begin
+  R:=PaintBounds;if not IsRectEmpty(FRenderedBounds)then UnionRect(R,R,FRenderedBounds);Result:=RegionOf(R);
+ end;
+ Clip:=RegionOf(ClientRect);try CombineRgn(Result,Result,Clip,RGN_AND);finally DeleteObject(Clip);end;
+end;
+procedure TCaptureEditOverlay.RenderDragScene;
+var R,Current,Dirty:TRect;DC:HDC;Region:HRGN;
+begin
+ if not FDragDirty then Exit;
+ R:=FDragImage;OffsetRect(R,-Left,-Top);
+ Current:=CaptureSelectionPaintBounds(FDragBuffer.Canvas,R,ClientRect,FSelectionWidth,FSelectionHeight,FDPI);
+ Region:=DragUpdateRegion(R,Current);GetRgnBox(Region,Dirty);DC:=FDragBuffer.Canvas.Handle;
+ try
+  SelectClipRgn(DC,Region);
+  BitBlt(DC,Dirty.Left,Dirty.Top,Dirty.Right-Dirty.Left,Dirty.Bottom-Dirty.Top,FBackdrop.Canvas.Handle,Dirty.Left,Dirty.Top,SRCCOPY);
+  if Assigned(FDragPainter)then FDragPainter(FDragBuffer.Canvas,R);
+  DrawCaptureSelection(FDragBuffer.Canvas,R,FDPI);DrawCaptureSize(FDragBuffer.Canvas,R,ClientRect,FSelectionWidth,FSelectionHeight,FDPI);
+ finally SelectClipRgn(DC,0);DeleteObject(Region);end;
+ FRenderedImage:=R;FRenderedBounds:=Current;FRenderedDPI:=FDPI;FDragDirty:=False;
+end;
+procedure TCaptureEditOverlay.EndSelectionDrag;
+begin
+ FDragActive:=False;FDragDirty:=False;FDragPainter:=nil;FHasRegion:=False;
+end;
 procedure TCaptureEditOverlay.PaintBackdrop(Sender:TObject);
 begin DrawBackdrop(Canvas.Handle);end;
 procedure TCaptureEditOverlay.DrawBackdrop(DC:HDC);
 var R:TRect;C:TCanvas;
 begin
+ if FDragActive then begin
+  RenderDragScene;BitBlt(DC,0,0,Width,Height,FDragBuffer.Canvas.Handle,0,0,SRCCOPY);Exit;
+ end;
  C:=TCanvas.Create;
  try
   C.Handle:=DC;

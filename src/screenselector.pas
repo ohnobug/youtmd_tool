@@ -80,12 +80,13 @@ type
     FZoom:Integer;
     FFrozen:TBitmap;FSourceArea,FShownViewport,FResizeStart,FResizeWindow:TRect;
     FResizeViewport:TRect;FResizeDown:TPoint;
-    FResizeHandle:Integer;FResizing:Boolean;FResizeCapture:TControl;
+    FResizeHandle:Integer;FResizing,FFixedDrag:Boolean;FResizeCapture:TControl;
     FToolbarBeforeResize,FShadowBeforeResize:Boolean;
     FUndoButton,FRedoButton:TSpeedButton;
     FSizeMenu,FToolbarMenu,FShadowMenu,FLockMenu,FPinMenu: TMenuItem;
     procedure DrawImage(Sender: TObject);
-    procedure DrawResizePreview;
+    procedure DrawResizePreview(TargetCanvas:TCanvas;const TargetRect:TRect);
+    function ResizeWindowBounds(const Viewport:TRect):TRect;
     procedure MoveImage(Sender: TObject; Button: TMouseButton; Shift:TShiftState; X,Y:Integer);
     procedure PaintMove(Sender:TObject; Shift:TShiftState; X,Y:Integer);
     procedure PaintUp(Sender:TObject; Button:TMouseButton; Shift:TShiftState; X,Y:Integer);

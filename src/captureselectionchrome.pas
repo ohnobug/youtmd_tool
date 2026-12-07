@@ -9,6 +9,7 @@ function ResizeCaptureROI(const Start,Area:TRect;Index,DX,DY:Integer):TRect;
 function CaptureInspectorBounds(const Pointer:TPoint;const Selection,Area:TRect;W,H:Integer):TRect;
 procedure DrawCaptureSelection(Canvas:TCanvas;const R:TRect;DPI:Integer);
 procedure DrawCaptureSize(Canvas:TCanvas;const R,Area:TRect;PixelWidth,PixelHeight,DPI:Integer);
+function CaptureSelectionPaintBounds(Canvas:TCanvas;const R,Area:TRect;PixelWidth,PixelHeight,DPI:Integer):TRect;
 implementation
 uses Math,SysUtils;
 function CaptureHandlePoint(const R:TRect;Index:Integer):TPoint;
@@ -61,14 +62,25 @@ begin
  Canvas.Pen.Width:=1;Canvas.Brush.Style:=bsSolid;Canvas.Brush.Color:=clRed;Canvas.Pen.Color:=clWhite;Radius:=Max(3,MulDiv(4,DPI,96));
  for I:=1 to 8 do begin P:=CaptureHandlePoint(R,I);Canvas.Rectangle(P.X-Radius,P.Y-Radius,P.X+Radius+1,P.Y+Radius+1);end;
 end;
-procedure DrawCaptureSize(Canvas:TCanvas;const R,Area:TRect;PixelWidth,PixelHeight,DPI:Integer);
-var S:string;Box:TRect;W,H,Pad:Integer;
+function CaptureSizeBounds(Canvas:TCanvas;const R,Area:TRect;PixelWidth,PixelHeight,DPI:Integer):TRect;
+var S:string;W,H,Pad:Integer;
 begin
  S:=Format('%d × %d',[PixelWidth,PixelHeight]);Canvas.Font.Name:='Segoe UI';Canvas.Font.Height:=-Max(10,MulDiv(12,DPI,96));
  Canvas.Font.Color:=clWhite;Canvas.Font.Style:=[];Pad:=Max(3,MulDiv(5,DPI,96));W:=Canvas.TextWidth(S)+Pad*2;H:=Canvas.TextHeight(S)+Pad*2;
- Box.Left:=EnsureRange(R.Left,Area.Left,Max(Area.Left,Area.Right-W));Box.Top:=R.Top-H-MulDiv(8,DPI,96);
- if Box.Top<Area.Top then Box.Top:=R.Top+MulDiv(8,DPI,96);
- Box.Top:=EnsureRange(Box.Top,Area.Top,Max(Area.Top,Area.Bottom-H));Box.Right:=Box.Left+W;Box.Bottom:=Box.Top+H;
+ Result.Left:=EnsureRange(R.Left,Area.Left,Max(Area.Left,Area.Right-W));Result.Top:=R.Top-H-MulDiv(8,DPI,96);
+ if Result.Top<Area.Top then Result.Top:=R.Top+MulDiv(8,DPI,96);
+ Result.Top:=EnsureRange(Result.Top,Area.Top,Max(Area.Top,Area.Bottom-H));Result.Right:=Result.Left+W;Result.Bottom:=Result.Top+H;
+end;
+function CaptureSelectionPaintBounds(Canvas:TCanvas;const R,Area:TRect;PixelWidth,PixelHeight,DPI:Integer):TRect;
+var Box,Border:TRect;Radius:Integer;
+begin
+ Border:=R;Radius:=Max(3,MulDiv(4,DPI,96))+2;InflateRect(Border,Radius,Radius);
+ Box:=CaptureSizeBounds(Canvas,R,Area,PixelWidth,PixelHeight,DPI);UnionRect(Result,Border,Box);IntersectRect(Result,Result,Area);
+end;
+procedure DrawCaptureSize(Canvas:TCanvas;const R,Area:TRect;PixelWidth,PixelHeight,DPI:Integer);
+var S:string;Box:TRect;Pad:Integer;
+begin
+ Box:=CaptureSizeBounds(Canvas,R,Area,PixelWidth,PixelHeight,DPI);S:=Format('%d × %d',[PixelWidth,PixelHeight]);Pad:=Max(3,MulDiv(5,DPI,96));
  Canvas.Pen.Width:=1;Canvas.Pen.Color:=$00534B44;Canvas.Brush.Style:=bsSolid;Canvas.Brush.Color:=$00251B11;Canvas.RoundRect(Box,6,6);Canvas.TextOut(Box.Left+Pad,Box.Top+Pad,S);
 end;
 end.
