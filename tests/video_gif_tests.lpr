@@ -55,6 +55,34 @@ end;
 function UniqueColors(const Frame:TNativeVideoFrame):Integer;
 var List:TStringList;I:Integer;Color:DWORD;
 begin List:=TStringList.Create;try List.Sorted:=True;List.Duplicates:=dupIgnore;for I:=0 to Frame.Width*Frame.Height-1 do begin Move(Frame.Pixels[I*4],Color,4);List.Add(IntToHex(Color,8));end;Result:=List.Count;finally List.Free;end;end;
+function HasInfiniteLoopBlock(const Path:string):Boolean;
+var S:TFileStream;Data,Block:RawByteString;
+begin
+ S:=TFileStream.Create(Path,fmOpenRead or fmShareDenyNone);
+ try SetLength(Data,S.Size);if Length(Data)>0 then S.ReadBuffer(Data[1],Length(Data));finally S.Free;end;
+ // Complete application extension, including the block length, sub-block
+ // marker, zero loop count and terminating zero; not just its metadata name.
+ Block:=#$21#$FF#$0B+'NETSCAPE2.0'+#$03#$01#$00#$00#$00;Result:=Pos(Block,Data)>0;
+end;
+procedure CheckMotion(const Path:string);
+var Factory:IWICImagingFactory;Decoder:IWICBitmapDecoder;Frame:IWICBitmapFrameDecode;
+ Converter:IWICFormatConverter;FrameCount,Index,W,H:UINT;Pixel:array[0..3]of Byte;Rect:TWICRect;FirstPixel:DWORD;
+begin
+ Factory:=CreateWICFactory;MFCheck(Factory.CreateDecoderFromFilename(PWideChar(UTF8Decode(Path)),nil,GENERIC_READ,0,Decoder),'WIC open cross-transition GIF');
+ MFCheck(Decoder.GetFrameCount(FrameCount),'WIC count cross-transition frames');Check(FrameCount=4,'cross-transition GIF contains four actual 100ms frames');
+ Rect.X:=10;Rect.Y:=10;Rect.Width:=1;Rect.Height:=1;FirstPixel:=0;
+ for Index:=0 to FrameCount-1 do begin
+  MFCheck(Decoder.GetFrame(Index,Frame),'WIC open changing animation frame');MFCheck(Frame.GetSize(W,H),'WIC changing animation dimensions');
+  if(W<>80)or(H<>48)then raise Exception.Create('changing GIF frame dimensions are inconsistent');
+  MFCheck(Factory.CreateFormatConverter(Converter),'WIC create per-frame BGRA converter');MFCheck(Converter.Initialize(Frame,WICPixelBGRA,0,nil,0.0,0),'WIC convert changing frame');
+  MFCheck(Converter.CopyPixels(@Rect,4,4,@Pixel[0]),'WIC decode changing frame pixel');
+  if Index<2 then Check((Pixel[2]>170)and(Pixel[1]<80)and(Pixel[0]<80),'animation frame '+IntToStr(Index)+' retains the earlier red source content')
+  else Check((Pixel[1]>170)and(Pixel[2]<80)and(Pixel[0]<80),'animation frame '+IntToStr(Index)+' advances to the later green source content');
+  if Index=0 then Move(Pixel[0],FirstPixel,4);
+  if Index=FrameCount-1 then Check(not CompareMem(@FirstPixel,@Pixel[0],4),'first and final GIF frames decode to different real pixels');
+  Converter:=nil;Frame:=nil;
+ end;
+end;
 begin
  Job:=nil;Second:=nil;Reader:=nil;Writer:=nil;CancelNow:=nil;
  try
@@ -103,13 +131,17 @@ begin
    Check((Status.Progress=100)and(Status.FramesDone=6)and(Status.FramesTotal=6)and(Status.OutputPath=Base+'\截取 动画.gif'),'finished job reports real progress, frame count and published path');
    Facts:=ReadGIF(Status.OutputPath);Check((Facts.Frames=6)and(Facts.Width=80)and(Facts.Height=48),'independent Windows GIF decoder finds all six resized animation frames');
    Check((Facts.DelayCS=60)and Facts.Loop,'actual GIF delays total the selected 600ms and looping metadata exists');
+   Check(HasInfiniteLoopBlock(Status.OutputPath),'raw GIF contains the exact NETSCAPE2.0 infinite-loop block 03 01 00 00 00');
    Check(Facts.Colors<=64,'encoded GIF really uses the selected reduced color palette');
    Check((Facts.First[1]>170)and(Facts.First[2]<80)and(Facts.First[0]<80),'export starts inside the requested later green segment rather than at video zero');
    Check((Facts.First[40*80*4]<80)and(Facts.First[40*80*4+1]>170)and(Facts.First[40*80*4+2]>170),'exported lower band retains yellow and correct image orientation');
    FreeAndNil(Job);Check(NoParts,'successful atomic publication leaves no partial files');
+   Bad:=Options;Bad.StartMS:=800;Bad.EndMS:=1200;Bad.FPS:=10;Job:=TVideoGIFJob.Create(Source,Base+'\changing-frames.gif',Bad);Job.Start;Status:=WaitJob(Job);
+   Check(Status.State=gsSucceeded,'a clip spanning the real source color transition exports successfully');CheckMotion(Status.OutputPath);
+   Facts:=ReadGIF(Status.OutputPath);Check(Facts.DelayCS=40,'changing animation keeps the complete selected 400ms timeline');FreeAndNil(Job);
    Bad:=Options;Bad.FPS:=50;Bad.EndMS:=1600;Job:=TVideoGIFJob.Create(Source,Base+'\fifty.gif',Bad);Job.Start;Status:=WaitJob(Job);Check(Status.State=gsSucceeded,'50 FPS GIF boundary exports using the system encoder');Facts:=ReadGIF(Status.OutputPath);Check((Facts.Frames=20)and(Facts.DelayCS=40),'50 FPS GIF contains twenty real 20ms frames over the selected 400ms');FreeAndNil(Job);
    Bad:=Options;Bad.FPS:=1;Job:=TVideoGIFJob.Create(Source,Base+'\one.gif',Bad);Job.Start;Status:=WaitJob(Job);Check(Status.State=gsSucceeded,'one FPS short clip exports at least one frame');Facts:=ReadGIF(Status.OutputPath);Check((Facts.Frames=1)and(Facts.DelayCS=60),'one-frame short GIF keeps the full clip duration');FreeAndNil(Job);
-   Bad:=Options;Bad.Loop:=False;Bad.FPS:=12;Bad.EndMS:=1830;Job:=TVideoGIFJob.Create(Source,Base+'\non-loop.gif',Bad);Job.Start;Status:=WaitJob(Job);Check(Status.State=gsSucceeded,'non-integer GIF time division can export');Facts:=ReadGIF(Status.OutputPath);Check((Facts.DelayCS=63)and not Facts.Loop,'centisecond delays preserve the total clip length without forced looping');FreeAndNil(Job);
+   Bad:=Options;Bad.Loop:=False;Bad.FPS:=12;Bad.EndMS:=1830;Job:=TVideoGIFJob.Create(Source,Base+'\non-loop.gif',Bad);Job.Start;Status:=WaitJob(Job);Check(Status.State=gsSucceeded,'non-integer GIF time division can export');Facts:=ReadGIF(Status.OutputPath);Check((Facts.DelayCS=63)and not Facts.Loop,'centisecond delays preserve the total clip length without forced looping');Check(not HasInfiniteLoopBlock(Status.OutputPath),'disabled looping omits the raw infinite-loop application extension');FreeAndNil(Job);
    WriteOwn(Base+'\existing.gif','existing sentinel');SentinelHash:=Hash(Base+'\existing.gif');Job:=TVideoGIFJob.Create(Source,Base+'\existing.gif',Options);Job.Start;Status:=WaitJob(Job);Check((Status.State=gsFailed)and(Status.Error<>''),'existing output is rejected with a readable error');Check(Hash(Base+'\existing.gif')=SentinelHash,'existing target survives failed conversion');FreeAndNil(Job);
    Job:=TVideoGIFJob.Create(Source,Base+'\cancel-before.gif',Options);Job.Cancel;Job.Start;Status:=WaitJob(Job);Check((Status.State=gsCancelled)and not FileExists(Base+'\cancel-before.gif')and NoParts,'cancel before start leaves no output or partial file');FreeAndNil(Job);
    Bad:=Options;Bad.StartMS:=0;Bad.EndMS:=2000;Bad.Width:=640;Bad.Height:=384;Bad.FPS:=50;Bad.Dither:=True;

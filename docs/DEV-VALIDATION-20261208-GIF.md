@@ -10,6 +10,8 @@
 git revert --no-edit 68e6ae7
 ```
 
+GIF 功能独立提交 `ac23fe5b05bfd1a5a0851eb941b1a23b20b62b0e`，仅撤销 GIF 功能和对应说明可执行 `git revert --no-edit ac23fe5b05bfd1a5a0851eb941b1a23b20b62b0e`；贴图缩放保留。
+
 不会删除用户配置、媒体、共享目录或聊天数据。正式线上仍以已验证的 1.1.0 发布包为恢复目标；本轮包使用独立的 1.1.2 文件名。
 
 ## 实现
@@ -28,7 +30,7 @@ Media Foundation 解码 MP4，WIC 完成缩放、优化色盘、抖动与真正�
 
 | 检查 | 断言数 | 实际边界 |
 | --- | ---: | --- |
-| `video_gif_tests` | 48 | 合成 MP4 真解码，WIC 反解实际 GIF 多帧、颜色、尺寸、方向、时段、1/50 FPS、延时与循环；取消、并发、无覆盖与坏输入 |
+| `video_gif_tests` | 58 | 合成 MP4 真解码，WIC 逐帧反解实际 GIF，跨时间段的前红后绿内容确有变化；检查尺寸、方向、时段、1/50 FPS、延时、原始循环扩展字节、取消、并发、无覆盖与坏输入 |
 | `video_gif_dialog_tests` | 288 | 真实后台预览和导出；1 FPS 预览不冒充高帧率；异步关闭、参数联动、既存文件、顶层 owner、七语和 DPI |
 | `video_gif_config_tests` | 12 | 同一个 JSON 的完整偏好、Unicode 目录、参数拒绝和其它配置保留 |
 | `video_gif_i18n_tests` | 224 | 七语文案及实际后端验证错误，保留错误码和 HRESULT |
