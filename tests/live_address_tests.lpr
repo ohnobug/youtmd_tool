@@ -18,6 +18,11 @@ begin
    Check(ResolveLiveURL(URLs,Interfaces,'127.0.0.1','')=URLs[1],'an explicit loopback interface selects its own live viewing URL');
    Check(ResolveLiveURL(URLs,Interfaces,'172.20.2.1','')='http://172.20.2.1:18765/Team.Key~_-/','a newly available NIC reuses the actual live port and current public key without restarting');
    Check(ResolveLiveURL(URLs,Interfaces,'192.168.99.99',URLs[2])='','unavailable selected NIC never falls back to copying the old IP');
+   Check(LivePreviewURL(Interfaces,'0.0.0.0',8765,'stable-key')='http://192.168.20.9:8765/stable-key/','a wildcard preview uses the assigned preferred NIC without a running publisher');
+   Interfaces.CommaText:='0.0.0.0,127.0.0.1';
+   Check(ResolveLiveURL(URLs,Interfaces,'0.0.0.0',URLs[2])='','losing all real NICs never revives the previous publisher IP');
+   Check(LivePreviewURL(Interfaces,'',8765,'stable-key')='','automatic preview cannot pretend loopback is phone-reachable');
+   Check(LivePreviewURL(Interfaces,'127.0.0.1',8765,'stable-key')='http://127.0.0.1:8765/stable-key/','an explicitly selected loopback remains available for local previews');
    Check(LiveURLAddress('javascript:alert(1)')='','non-HTTP addresses are never viewing links');
    Check(LiveURLAddress('http://user:pass@192.168.1.1/key/')='','viewing addresses with credentials are rejected');
    Check(LiveURLAddress('http://192.168.1.1/'+#10+'x')='','control characters cannot enter copied live URLs');
@@ -26,7 +31,7 @@ begin
    Key:=RandomLiveAccessKey;Check((Length(Key)=32)and ValidLiveAccessKey(Key,False),'random key is a 32-character GUID hex path');
    Check(DecodeLiveAccessKey('Team.Key%7E_-')='Team.Key~_-','browser URLSearchParams encoding of tilde resolves to the exact public key');
    Check(DecodeLiveAccessKey('%2fescape')='','encoded separators never bypass public-key validation');
-   C:=LoadToolsConfig;Check((C.LiveAddress='')and(C.LiveAccessKey=''),'old configurations default to automatic NIC and a per-session random key');
+   C:=LoadToolsConfig;Check((C.LiveAddress='')and(C.LiveAccessKey=''),'default configuration defers stable key generation until an actual preview or start');
    C.LiveAddress:='172.20.2.1';C.LiveAccessKey:='Team.Key~_-';SaveToolsConfig(C);C:=LoadToolsConfig;
    Check((C.LiveAddress='172.20.2.1')and(C.LiveAccessKey='Team.Key~_-'),'network interface and custom next-session key persist in the existing config JSON');
    C.LiveAccessKey:='bad/key';Check(not ValidateToolsConfig(C,Error),'the production configuration validator rejects a non-path-safe custom key');

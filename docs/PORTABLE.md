@@ -2,9 +2,9 @@
 
 官方网站：[https://youtmd.com](https://youtmd.com) · 作者 ohnobug · [项目源码](https://github.com/ohnobug/youtmd_tool)
 
-当前版本 **1.1.1**。主程序采用 Lazarus 原生界面，不需要 WebView2、Electron 或系统 Python。完整解压便携 ZIP 后运行 **`妮挺萌哒.exe`**，截屏、贴图、二维码、录屏、时钟、光标和 IM文件共享可以直接使用。
+当前版本 **1.1.2**。主程序采用 Lazarus 原生界面，不需要 WebView2、Electron 或系统 Python。完整解压便携 ZIP 后运行 **`妮挺萌哒.exe`**，截屏、贴图、二维码、录屏、时钟、光标和 IM文件共享可以直接使用。
 
-[轻量版下载](https://youtmd.com/downloads/youtmd-tool-1.1.1-windows-x64.zip) · [含完整 OCR 版下载](https://youtmd.com/downloads/youtmd-tool-1.1.1-windows-x64-ocr.zip) · [SHA256 校验](https://youtmd.com/downloads/SHA256SUMS.txt)
+[轻量版下载](https://youtmd.com/downloads/youtmd-tool-1.1.2-windows-x64.zip) · [含完整 OCR 版下载](https://youtmd.com/downloads/youtmd-tool-1.1.2-windows-x64-ocr.zip) · [SHA256 校验](https://youtmd.com/downloads/SHA256SUMS.txt)
 
 单击托盘图标打开同一个“妮挺萌哒”窗口，默认进入录像列表。左侧选择列表或配置，右侧切换内容。托盘右键菜单为“设置”“截屏”“录屏”“桌面直播”“退出”；功能旁显示当前保存的快捷键，停用时不显示。快捷键页与功能页用同步下拉框选择六项全局动作。
 

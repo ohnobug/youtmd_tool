@@ -15,7 +15,7 @@ const root=path.resolve(__dirname,".."),{chromium}=require(path.join(root,"lib/r
   page.on("websocket",ws=>{console.log("WS",ws.url());ws.on("framereceived",event=>console.log("WSFRAME",String(event.payload).slice(0,150)));ws.on("socketerror",error=>console.log("WSERROR",error));ws.on("close",()=>console.log("WSCLOSE"));});
   page.on("console",m=>{if(m.type()==="error")console.log("CONSOLE",m.text());});await page.goto(url);
   await page.evaluate(async()=>{reader.close();const c=document.createElement("canvas");c.width=1000;c.height=600;c.getContext("2d").fillRect(0,0,1000,600);video.srcObject=c.captureStream(10);await video.play();});
-  await page.waitForFunction(()=>!document.getElementById("control").disabled);await page.click("#control");await page.waitForFunction(()=>document.getElementById("control").getAttribute("aria-pressed")==="true");
+  await page.waitForFunction(()=>!document.getElementById("control").disabled);await page.click("#control");await page.waitForFunction(()=>document.getElementById("control").getAttribute("aria-checked")==="true");
   const second=await page.evaluate(()=>new Promise((resolve,reject)=>{const ws=new WebSocket(new URL("control",location.href));let sent=false;ws.onmessage=e=>{const s=JSON.parse(e.data);if(!sent){sent=true;ws.send(JSON.stringify({type:"claim"}));}else{ws.close();resolve(s);}};ws.onerror=()=>reject(Error("second connection"));}));
   assert.equal(second.busy,true);assert.equal(second.owned,false);
   const r=await page.locator("#video").boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);await page.keyboard.type("Hi");await page.keyboard.press("Control+a");await page.mouse.wheel(0,120);
@@ -28,7 +28,7 @@ const root=path.resolve(__dirname,".."),{chromium}=require(path.join(root,"lib/r
   assert.ok(events.some(e=>e.kind===4&&e.text==="中文输入"),"browser text composer preserves Chinese: "+JSON.stringify(events.filter(e=>e.kind===4)));
   await page.click("#video");await page.keyboard.down("Control");child.stdin.write("disable\n");
   await page.waitForFunction(()=>document.getElementById("control").disabled);assert.ok(events.some(e=>e.kind===3&&e.value===162&&!e.down),"host revocation releases modifiers");
-  child.stdin.write("enable\n");await page.waitForFunction(()=>!document.getElementById("control").disabled);await page.click("#control");await page.waitForFunction(()=>document.getElementById("control").getAttribute("aria-pressed")==="true");
+  child.stdin.write("enable\n");await page.waitForFunction(()=>!document.getElementById("control").disabled);await page.click("#control");await page.waitForFunction(()=>document.getElementById("control").getAttribute("aria-checked")==="true");
   child.stdin.write("stop\n");await page.waitForFunction(()=>document.getElementById("control").disabled);
   const bad=await page.request.get(url.replace("0123456789abcdef0123456789abcdef","ffffffffffffffffffffffffffffffff"));assert.equal(bad.status(),404);
   assert.deepEqual(pageErrors,[]);assert.deepEqual(errors,[]);await page.screenshot({path:path.join(root,"lib/remote-control/browser.png")});

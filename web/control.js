@@ -71,9 +71,10 @@
     applyStatus(value) {
       const wasOwned = this.owned; this.owned = Boolean(value.owned && value.allowed);
       this.button.disabled = !value.allowed || (value.busy && !this.owned);
-      this.button.textContent = this.owned ? "结束控制" : value.busy ? "其他设备控制中" : "控制桌面";
+      const label = this.button.querySelector?.(".control-label") || this.button;
+      label.textContent = this.owned ? "网页反控：开" : value.busy ? "其他设备控制中" : "网页反控：关";
       this.button.title = value.allowed ? "控制当前直播区域" : "请在本机直播设置中启用“允许网页控制”";
-      this.button.setAttribute("aria-pressed", String(this.owned));
+      this.button.setAttribute("aria-checked", String(this.owned));
       this.video.controls = !this.owned; this.video.classList.toggle("remote-active", this.owned);
       this.textButton.hidden = !this.owned;
       this.status.textContent = this.owned ? "正在控制 · 点击画面操作" : value.allowed ? "可申请控制" : "仅观看";

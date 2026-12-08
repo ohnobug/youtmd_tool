@@ -6,7 +6,7 @@ type
   TDesktopToolsConfig = record
     ScreenshotKey, RecordKey, RecordStopKey,RecordPauseKey,LiveKey,LiveStopKey,ScreenshotDir,RecordDir,LiveAddress,LiveAccessKey: string;
     RecordFPS, LiveFPS, LivePort, LiveQuality, LiveMaxViewers: Integer;
-    RecordCursor,SaveScreenshotHistory,LiveRemoteControl: Boolean;
+    RecordCursor,SaveScreenshotHistory,LiveRemoteControl,LivePasteAllowed: Boolean;
   end;
 function LoadToolsConfig: TDesktopToolsConfig;
 procedure SaveToolsConfig(const C: TDesktopToolsConfig);
@@ -134,6 +134,7 @@ begin
     if (Result.LiveQuality < 30) or (Result.LiveQuality > 95) then Result.LiveQuality := 75;
     Result.LiveMaxViewers:=I.ReadInteger('Live','MaxViewers',10);
     Result.LiveRemoteControl:=I.ReadBool('Live','RemoteControl',False);
+    Result.LivePasteAllowed:=I.ReadBool('Live','PasteAllowed',False);
     Result.LiveAddress:=I.ReadString('Live','Address','');
     Result.LiveAccessKey:=I.ReadString('Live','AccessKey','');
     if (Result.LiveMaxViewers<1)or(Result.LiveMaxViewers>100) then Result.LiveMaxViewers:=10;
@@ -166,6 +167,7 @@ begin
     I.WriteInteger('Live','Quality',C.LiveQuality);
     I.WriteInteger('Live','MaxViewers',C.LiveMaxViewers);
     I.WriteBool('Live','RemoteControl',C.LiveRemoteControl);
+    I.WriteBool('Live','PasteAllowed',C.LivePasteAllowed);
     I.WriteString('Live','Address',C.LiveAddress);
     I.WriteString('Live','AccessKey',C.LiveAccessKey);
     I.UpdateFile;

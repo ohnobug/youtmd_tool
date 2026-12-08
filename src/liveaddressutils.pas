@@ -7,6 +7,7 @@ function RandomLiveAccessKey:string;
 function DecodeLiveAccessKey(const Value:string):string;
 function LiveURLAddress(const URL:string):string;
 function ResolveLiveURL(URLs,Interfaces:TStrings;const Selected,Previous:string):string;
+function LivePreviewURL(Interfaces:TStrings;const Selected:string;Port:Integer;const AccessKey:string):string;
 implementation
 uses URIParser;
 function ValidLiveAccessKey(const Value:string;AllowEmpty:Boolean):Boolean;
@@ -46,25 +47,40 @@ begin
  except Result:='';end;
 end;
 function ResolveLiveURL(URLs,Interfaces:TStrings;const Selected,Previous:string):string;
-var I,J:Integer;Address,Template,Host:string;U:TURI;
- function ForAddress(const Wanted:string):string;
+var I:Integer;Address,Template,Host,Preferred:string;U:TURI;
+ function ExistingAddress(const Wanted:string):string;
  var K:Integer;
  begin Result:='';for K:=0 to URLs.Count-1 do if SameText(LiveURLAddress(URLs[K]),Wanted)then Exit(URLs[K]);end;
+ function ForAddress(const Wanted:string):string;
+ begin
+  Result:=ExistingAddress(Wanted);if Result<>''then Exit;
+  // A current assigned NIC may be absent from the publisher's startup list.
+  // Change only the host; the running session's real port/key stay intact.
+  U:=ParseURI(Template);U.Host:=Wanted;Result:=EncodeURI(U);
+ end;
 begin
  Result:='';Template:='';for I:=0 to URLs.Count-1 do if LiveURLAddress(URLs[I])<>''then begin Template:=URLs[I];Break;end;
  if Template=''then Exit;
  Address:=Trim(Selected);if(Address='')or(Address='0.0.0.0')then begin
-  for I:=0 to Interfaces.Count-1 do if Interfaces[I]<>'0.0.0.0'then begin Result:=ForAddress(Interfaces[I]);if Result<>''then Exit;end;
-  // Preserve a valid previous URL while a partial interface enumeration is
-  // unavailable. The authoritative publisher URL list remains the fallback.
-  for J:=0 to URLs.Count-1 do if(URLs[J]=Previous)and(LiveURLAddress(Previous)<>'')then Exit(Previous);
-  Exit(Template);
+  Preferred:='';
+  for I:=0 to Interfaces.Count-1 do if(Interfaces[I]<>'0.0.0.0')and
+   (Copy(Interfaces[I],1,4)<>'127.')and(LiveURLAddress('http://'+Interfaces[I]+'/')=Interfaces[I])then begin
+    if Preferred=''then Preferred:=Interfaces[I];Result:=ExistingAddress(Interfaces[I]);if Result<>''then Exit;
+   end;
+  // An absent network is not an invitation to advertise a stale startup IP
+  // or an unusable phone link to localhost. Loopback remains explicit-only.
+  if Preferred<>''then Result:=ForAddress(Preferred);Exit;
  end;
  if Interfaces.IndexOf(Address)<0 then Exit; // Never copy an unavailable saved NIC.
- Result:=ForAddress(Address);if Result<>''then Exit;
- // The HTTP listener serves all local interfaces. A newly added local NIC can
- // use the running session's actual port/key without restarting publication.
  Host:=LiveURLAddress(Template);if Host=''then Exit;
- U:=ParseURI(Template);U.Host:=Address;Result:=EncodeURI(U);
+ Result:=ForAddress(Address);
+end;
+function LivePreviewURL(Interfaces:TStrings;const Selected:string;Port:Integer;const AccessKey:string):string;
+var URLs:TStringList;
+begin
+ Result:='';if(Port<1024)or(Port>65535)or not ValidLiveAccessKey(AccessKey,False)then Exit;
+ URLs:=TStringList.Create;
+ try URLs.Add('http://127.0.0.1:'+IntToStr(Port)+'/'+AccessKey+'/');Result:=ResolveLiveURL(URLs,Interfaces,Selected,'');
+ finally URLs.Free;end;
 end;
 end.

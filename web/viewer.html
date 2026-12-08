@@ -7,19 +7,19 @@
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101820;color:#eff8f5;font:14px system-ui,"Microsoft YaHei UI",sans-serif}
 header{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid #2c4048}
 .title{font-weight:600}.status{margin-left:12px;color:#a9c2be;font-size:13px}body[data-state="playing"] .status{color:#99e7c6}
-.actions{display:flex;gap:8px;flex-shrink:0}button{font:inherit;background:#263c44;color:#eff8f5;border:1px solid #58716e;border-radius:7px;padding:7px 12px;cursor:pointer}
+.actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px}button{font:inherit;background:#263c44;color:#eff8f5;border:1px solid #58716e;border-radius:7px;padding:7px 12px;cursor:pointer}
 button:hover{background:#344e56}button:focus-visible{outline:2px solid #99e7c6;outline-offset:3px}button:disabled{opacity:.5;cursor:default}[hidden]{display:none!important}
 main{height:calc(100dvh - 66px);display:grid;place-items:center;overflow:hidden}video{display:block;max-width:100%;max-height:100%;background:#071017}
-.remote-active{cursor:crosshair;touch-action:none;outline:2px solid #7399ff;outline-offset:-2px}button[aria-pressed="true"]{background:#315fce;border-color:#7399ff}.control-status{font-size:12px;color:#bac9df;margin-left:10px}.composer{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:10px;border:1px solid #516680;border-radius:10px;background:#172332;max-width:calc(100vw - 24px);z-index:2}.composer input{min-width:0;width:320px;background:#0e1724;border:1px solid #516680;border-radius:6px;padding:8px;color:#fff;font:inherit}
+.remote-active{cursor:crosshair;touch-action:none;outline:2px solid #7399ff;outline-offset:-2px}.control-toggle{display:inline-flex;align-items:center;gap:10px;background:#172332;border-color:#516680}.switch-track{display:inline-block;position:relative;width:32px;height:19px;flex-shrink:0;border-radius:12px;background:#657188;transition:background .15s}.switch-track::after{content:"";position:absolute;top:3px;left:3px;width:13px;height:13px;background:#fff;border-radius:50%;transition:transform .15s}.control-toggle[aria-checked="true"] .switch-track{background:#477dff}.control-toggle[aria-checked="true"] .switch-track::after{transform:translateX(13px)}.control-status{font-size:12px;color:#bac9df;margin-left:10px}.composer{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:10px;border:1px solid #516680;border-radius:10px;background:#172332;max-width:calc(100vw - 24px);z-index:2}.composer textarea{resize:vertical;min-width:0;width:320px;max-height:180px;background:#0e1724;border:1px solid #516680;border-radius:6px;padding:8px;color:#fff;font:inherit}
 @media(max-width:520px){header{padding:10px 12px;align-items:flex-start}.status{display:block;margin:4px 0 0}.actions{gap:5px}button{padding:7px 9px}main{height:calc(100dvh - 82px)}}
 </style>
 </head>
 <body data-state="connecting">
 <header><div><span class="title">桌面直播</span><span class="status" id="status" role="status" aria-live="polite">正在连接…</span></div>
-<div class="actions"><button id="retry" type="button" hidden>重新连接</button><button id="control" type="button" disabled aria-pressed="false">控制桌面</button><button id="textEntry" type="button" hidden>输入文字</button><button id="fullscreen" type="button">全屏观看</button></div></header>
+<div class="actions"><button id="retry" type="button" hidden>重新连接</button><button id="control" class="control-toggle" type="button" role="switch" disabled aria-checked="false" aria-label="网页反控"><span class="control-label">网页反控</span><span class="switch-track" aria-hidden="true"></span></button><button id="textEntry" type="button" hidden>输入 / 粘贴文字</button><button id="fullscreen" type="button">全屏观看</button></div></header>
 <main><video id="video" autoplay muted playsinline controls aria-label="桌面直播画面"></video></main>
 <span id="controlStatus" class="control-status" role="status" aria-live="polite" style="position:fixed;bottom:7px;left:5px">仅观看</span>
-<form id="remoteComposer" class="composer" hidden><input id="remoteText" aria-label="发送到远程电脑的文字" placeholder="输入文字" maxlength="512" autocomplete="off"><button type="submit">发送</button></form>
+<form id="remoteComposer" class="composer" hidden><textarea id="remoteText" aria-label="发送到远程电脑的文字" placeholder="输入或长按粘贴文字" maxlength="512" rows="2" autocomplete="off"></textarea><button type="submit">发送</button></form>
 <script src="reader.js"></script>
 <script src="control.js"></script>
 <script>

@@ -63,6 +63,7 @@ type
 function HTMLSafe(const S:string):string;
 function URLSafe(const S:string):string;
 function SafeSharePath(const Root,Relative:string; out Full:string):Boolean;
+function DefaultShareRoot:string;
 procedure ShareAddresses(List:TStrings);
 // Stable private-LAN priority; the input may be an injected OS enumeration.
 procedure OrderShareAddresses(List:TStrings);
@@ -70,7 +71,9 @@ function PreferredShareAddress(Addresses:TStrings):string;
 function ShareAccessURL(const Address:string;Port:Integer;const AccessKey:string=''):string;
 function ValidShareAccessKey(const Value:string):Boolean;
 implementation
-uses SharePage,ShareQREncoder;
+uses SharePage,ShareQREncoder,ToolsConfig;
+function DefaultShareRoot:string;
+begin Result:=IncludeTrailingPathDelimiter(ToolsRoot)+'share_data';end;
 function ValidShareAccessKey(const Value:string):Boolean;
 var C:Char;
 begin
@@ -423,6 +426,7 @@ begin
   try RecoverUploads;except on E:Exception do FError:=Tr('无法恢复上传记录：')+E.Message;end;
   O:=LoadState('share'); try
     FConfig.Root:=ReadPortablePath(O.Get('root',''));
+    if Trim(FConfig.Root)=''then FConfig.Root:=DefaultShareRoot;
     if O.Find('address')<>nil then FConfig.Address:=O.Get('address','0.0.0.0')
     else begin
       Addresses:=TStringList.Create;
@@ -487,8 +491,9 @@ procedure TNativeShare.Configure(const C:TShareConfig);
 var Candidate:TShareConfig;
 begin
   CheckShareAccessKey(C.AccessKey);
+  Candidate:=C;if Trim(Candidate.Root)=''then Candidate.Root:=DefaultShareRoot;
   if Running then begin
-    if SameText(ExpandFileName(Trim(C.Root)),FConfig.Root)and(Trim(C.Address)=FConfig.Address)and(C.Port=FConfig.Port)then begin
+    if SameText(ExpandFileName(Trim(Candidate.Root)),FConfig.Root)and(Trim(C.Address)=FConfig.Address)and(C.Port=FConfig.Port)then begin
       FPermissionGuard.Acquire;
       try
         Candidate:=FConfig;Candidate.Upload:=C.Upload;Candidate.AccessKey:=C.AccessKey;Candidate.Enabled:=True;
@@ -498,8 +503,8 @@ begin
         FConfig:=Candidate;
       finally FPermissionGuard.Release;end;
     end
-    else Start(C);
-  end else begin Candidate:=C;Candidate.Enabled:=False;SaveConfig(Candidate);FConfig:=Candidate;end;
+    else Start(Candidate);
+  end else begin Candidate.Enabled:=False;SaveConfig(Candidate);FConfig:=Candidate;end;
 end;
 function TNativeShare.UploadAllowed:Boolean;
 begin FPermissionGuard.Acquire;try Result:=FConfig.Upload;finally FPermissionGuard.Release;end;end;
@@ -539,9 +544,10 @@ begin
   // Prepare every fallible operation while the existing listener and clients
   // still see their original immutable configuration. Reuse our own bound
   // socket for same-endpoint edits instead of preflighting against ourselves.
-  Candidate:=C;CheckShareAccessKey(Candidate.AccessKey);if Trim(Candidate.Root)=''then raise Exception.Create(Tr('请先选择共享文件夹'));
+  Candidate:=C;CheckShareAccessKey(Candidate.AccessKey);if Trim(Candidate.Root)=''then Candidate.Root:=DefaultShareRoot;
   Candidate.Root:=ExpandFileName(Trim(Candidate.Root));
-  if not DirectoryExists(Candidate.Root)or not SafeSharePath(Candidate.Root,'',P)then raise Exception.Create(Tr('请选择普通文件夹，不能包含目录链接'));
+  if not SafeSharePath(Candidate.Root,'',P)then raise Exception.Create(Tr('请选择普通文件夹，不能包含目录链接'));
+  if not DirectoryExists(Candidate.Root)and not SameText(Candidate.Root,DefaultShareRoot)then raise Exception.Create(Tr('请选择普通文件夹，不能包含目录链接'));
   if(Candidate.Port<1024)or(Candidate.Port>65535)then raise Exception.Create(Tr('端口范围 1024–65535'));
   Parts:=TStringList.Create;
   try
@@ -554,6 +560,13 @@ begin
     end;
   finally Parts.Free;end;
   if Candidate.Address='255.255.255.255'then raise Exception.Create(Tr('监听地址应为本机 IPv4 地址'));
+  if not DirectoryExists(Candidate.Root)then begin
+    // Only the default single leaf is created, after validating an explicit
+    // Start request. Settings construction must never create user folders.
+    if not DirectoryExists(ToolsRoot)or not SafeSharePath(ToolsRoot,'',P)then raise Exception.Create(Tr('请选择普通文件夹，不能包含目录链接'));
+    if not CreateDirectoryW(PWideChar(UTF8Decode(Candidate.Root)),nil)and not DirectoryExists(Candidate.Root)then RaiseLastOSError;
+    if not SafeSharePath(Candidate.Root,'',P)then raise Exception.Create(Tr('请选择普通文件夹，不能包含目录链接'));
+  end;
   Candidate.Enabled:=True;NewSocket:=INVALID_SOCKET;NewThread:=nil;NewWinsock:=False;
   ReuseSocket:=Running and(FConfig.Port=Candidate.Port)and(FConfig.Address=Candidate.Address);
   Overlap:=Running and(FConfig.Port=Candidate.Port)and not ReuseSocket and((FConfig.Address='0.0.0.0')or(Candidate.Address='0.0.0.0'));

@@ -194,7 +194,7 @@ begin
         Before:=S.Config;OriginalURL:=S.URL;OriginalDisk:=Disk;
         Check(S.Running and S.Config.Enabled,'start commits running configuration');
         C:=Before;C.Port:=80;InvalidStart(C,'invalid port preserves active URL and disk');
-        C:=Before;C.Root:='';InvalidStart(C,'empty folder never shares current directory');
+        C:=Before;C.Root:=Base+'\missing-handpicked';InvalidStart(C,'a missing handpicked folder is never created or shared as the current directory');
         C:=Before;C.Root:=Base+'\missing';InvalidStart(C,'missing folder preserves active listener');
         C:=Before;C.Address:='not-an-ip';InvalidStart(C,'invalid IPv4 preserves active listener');
         Busy:=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);

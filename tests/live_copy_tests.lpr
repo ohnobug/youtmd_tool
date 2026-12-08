@@ -136,9 +136,10 @@ begin
    Check(Tools.Publishing and(CopyButton<>nil)and CopyButton.Enabled and(Address.Text=URL),'closing and reopening settings preserves the ongoing stream address');
    Before:=Tools.Attempts;NativeCopy;Check((Tools.Attempts=Before+1)and(Tools.Copied=URL),'the newly recreated settings copy command stays connected to the live controller');
    StopButton.HandleNeeded;SendMessageW(StopButton.Handle,BM_CLICK,0,0);
-   Check(not Tools.Publishing and(Tools.CurrentLiveURL='')and(Address.Text='')and not CopyButton.Enabled,'explicit stop clears the session address and disables copying');
-   Before:=Tools.Attempts;Check(not Tools.CopyLiveURL and(Tools.Attempts=Before),'a stopped stream never writes a stale clipboard value');
-   Check(Pos('复制失败',Feedback.Caption)>0,'an unavailable address reports a clear failure instead of silently doing nothing');
+   URL:=Tools.CurrentLiveURL;
+   Check(not Tools.Publishing and(URL='http://172.20.2.1:'+IntToStr(LoadToolsConfig.LivePort)+'/'+LoadToolsConfig.LiveAccessKey+'/')and(Address.Text=URL)and CopyButton.Enabled,'explicit stop restores the persisted next-session preview and enables copying');
+   Before:=Tools.Attempts;Check(Tools.CopyLiveURL and(Tools.Attempts=Before+1)and(Tools.Copied=URL),'a stopped stream copies its next preview rather than the previous session port and path');
+   Check(Pos('已复制',Feedback.Caption)>0,'copying an idle preview reports successful feedback');
    Tools.Publishing:=True;Tools.Snapshot(1);
    Check((Tools.CurrentLiveURL='')and not CopyButton.Enabled,'a fresh session without readiness cannot reuse the previous session address');
    Check(not Workspace.Visible and TestApplicationWindowIsolated and TestDesktopWidgetsMatch,'all windows and services remain in the isolated fixture');

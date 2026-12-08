@@ -123,10 +123,10 @@ begin
    for I:=0 to 5 do Check(Available(Keys[I]),'test routing cleanup releases chord '+IntToStr(I));
    Config.LiveAddress:='192.168.10.20';SaveToolsConfig(Config);
    Flow:=TWorkflow.Create(Owner,nil);Check(not LegacyLivePopupExists,'no redundant live control popup is created');Workspace:=Flow.SettingsWorkspace;Workspace.SelectToolPage(4);StartButton:=FindButton(Workspace,'开始直播');CopyButton:=FindButton(Workspace,'复制');
-   Check((StartButton<>nil)and(CopyButton<>nil),'live page exposes actual start and copy controls');Check(not CopyButton.Enabled,'idle live page copy is disabled');
+   Check((StartButton<>nil)and(CopyButton<>nil),'live page exposes actual start and copy controls');Check(CopyButton.Enabled and(Flow.CurrentLiveURL<>''),'idle live page copy exposes a stable preview without starting publication');
    Draft:=nil;for I:=0 to Workspace.ComponentCount-1 do if(Workspace.Components[I]is TEdit)and(TEdit(Workspace.Components[I]).Text=Config.ScreenshotDir)then Draft:=TEdit(Workspace.Components[I]);Check(Draft<>nil,'unrelated screenshot directory draft exists');Draft.Text:=Base+'\unsaved-other-page';
    StartButton.Click;Check((Flow.LivePicker<>nil)and(Flow.Starts=0),'settings start opens real prepared frame without pretending publisher is running');Check(StartButton.Caption='显示直播框','settings reflects prepared frame state');Saved:=LoadToolsConfig;Check(Saved.ScreenshotDir=Config.ScreenshotDir,'live-specific save does not commit unrelated page draft');
-   FrameCopy:=FrameButton(Flow.LivePicker,-1,20);Check((FrameCopy<>nil)and(FrameCopy.Caption='复制直播地址')and not FrameCopy.Enabled,'frame has separate disabled copy URL command before readiness');
+   FrameCopy:=FrameButton(Flow.LivePicker,-1,20);Check((FrameCopy<>nil)and(FrameCopy.Caption='复制直播地址')and FrameCopy.Enabled,'prepared frame exposes the same stable preview copy command before publication');
    Before:=Flow.LivePicker.Region;Flow.LivePicker.Start;Check((Flow.Starts=1)and Flow.LivePicker.Active,'frame start invokes publisher adapter and enters starting state');Check((StartButton.Caption='停止直播')and not CopyButton.Enabled,'starting state offers real stop but no premature copy');
    Check(not LegacyLivePopupExists,'starting a stream keeps controls on the frame and settings page');
    Flow.Status(False);Check((Flow.CurrentLiveURL='')and not FrameCopy.Enabled and not CopyButton.Enabled,'empty readiness event cannot enable address copying');
@@ -143,8 +143,8 @@ begin
    OpenMenuOffscreen(Alpha,Flow.LivePicker);FrameCopy.Click;Check(not Flow.LivePicker.MenuCanvas.Visible,'toolbar action dismisses menu before dispatch');
    OpenMenuOffscreen(Alpha,Flow.LivePicker);Flow.LivePicker.MenuCanvas.Perform(WM_CANCELMODE,0,0);Check(not Flow.LivePicker.MenuCanvas.Visible,'Windows cancel mode closes menu without touching publisher');
    Flow.Failures:=Flow.CopyAttempts+4;I:=Flow.CopyAttempts;Check(not Flow.CopyLiveURL and(Flow.CopyAttempts=I+4),'permanently busy clipboard reports failure after bounded retries');Flow.Failures:=0;
-   StartButton.Click;Check((Flow.Stops=1)and not Flow.Publishing and(Flow.CurrentLiveURL='')and not CopyButton.Enabled and not FrameCopy.Enabled,'explicit settings stop clears publisher and address states');
-   I:=Flow.CopyAttempts;Check(not Flow.CopyLiveURL and(Flow.CopyAttempts=I),'stopped session never writes clipboard');
+   StartButton.Click;Check((Flow.Stops=1)and not Flow.Publishing and(Flow.CurrentLiveURL<>'')and CopyButton.Enabled and FrameCopy.Enabled,'explicit settings stop restores a copyable next-session preview without restarting publication');
+   I:=Flow.CopyAttempts;Check(Flow.CopyLiveURL and(Flow.CopyAttempts=I+1)and(Flow.Copied=Flow.CurrentLiveURL),'stopped session copies the stable upcoming preview through the mock clipboard');
    R:=FitFrameToArea(Types.Rect(-9999,-9999,-9359,-9639),Types.Rect(-1920,0,0,1080),640,360);Check((R.Left=-1920)and(R.Top=0)and(R.Right=-1280),'remembered region clamps correctly to negative monitor coordinates');
    R:=FitFrameToArea(Types.Rect(0,0,0,0),Types.Rect(0,0,1920,1080),640,360);Check((R.Right-R.Left=640)and(R.Bottom-R.Top=360),'first live frame uses useful default dimensions');
    Flow.LivePicker.SetRegion(Types.Rect(220,160,860,520));Flow.Free;Flow:=nil;O:=LoadState('live-frame');try Check((O.Get('left',-1)=220)and(O.Get('top',-1)=160)and(O.Get('width',0)=640)and(O.Get('height',0)=360),'live region persists all four geometry fields on discrete close');finally O.Free;end;

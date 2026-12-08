@@ -7,6 +7,7 @@ procedure Live_Stop; stdcall;
 function Live_Poll:LongInt; stdcall;
 function Live_GetInfo(Buffer:PWideChar; Capacity:LongWord):LongWord; stdcall;
 procedure Live_SetControlAllowed(Allowed:LongBool);stdcall;
+procedure Live_SetPasteAllowed(Allowed:LongBool);stdcall;
 implementation
 uses Classes, SysUtils, Process, fpjson, jsonparser, fphttpclient, SyncObjs, Winsock, NativeLivePublisher, Types, SRSBridge,LiveAddressUtils;
 type
@@ -33,7 +34,7 @@ type
     FRoot,FSession,FToken,FPublicAccessKey,FPublishSecret,FAPISecret,FError:string;
     FState,FPort,FRTMPPort,FAPIPort,FUDPPort,FTCPPort,FViewers:Integer;
     FX,FY,FW,FH,FFPS,FQuality,FMaxViewers:Integer;
-    FStarted,FNextProbe:QWord;FControlAllowed:Boolean;
+    FStarted,FNextProbe:QWord;FControlAllowed,FPasteAllowed:Boolean;
     FURLs:TStringList;
     procedure Launch(Index:Integer; const Exe:string; Args:TStrings);
     procedure StartPublisher;
@@ -216,6 +217,7 @@ begin
       O:=TJSONObject(Data); FRoot:=O.Get('root',''); FSession:=O.Get('session','');
       FX:=O.Get('left',0); FY:=O.Get('top',0); FW:=O.Get('width',0); FH:=O.Get('height',0);
       FFPS:=O.Get('fps',15); FQuality:=O.Get('quality',75); FPort:=O.Get('port',8765); FMaxViewers:=O.Get('maxViewers',10);FControlAllowed:=O.Get('remoteControl',False);
+      FPasteAllowed:=O.Get('allowPasteFiles',False);
       FPublicAccessKey:=O.Get('accessKey','');
     finally Data.Free; end;
     if (FW<2)or(FH<2)or(Int64(FW)*FH>100000000)or(FFPS<1)or(FFPS>30)or
@@ -235,6 +237,7 @@ begin
     for I:=0 to 2 do FLogs[I]:='';
     FBridge:=TSRSBridge.Create(FAPIPort,FMaxViewers,FToken,FPublishSecret,FAPISecret,FPort,FRoot+'\web',nil,FPublicAccessKey);
     FBridge.Remote.Configure(Types.Rect(FX,FY,FX+FW,FY+FH),FControlAllowed);
+    FBridge.Remote.SetPasteAllowed(FPasteAllowed);
     CreateConfigs;
     Args:=TStringList.Create;
     try
@@ -315,7 +318,7 @@ begin
   try
     O.Add('state',FState); O.Add('error',FError); O.Add('viewers',FViewers); O.Add('maxViewers',FMaxViewers);
     O.Add('port',FPort); O.Add('mediaUDPPort',FUDPPort); O.Add('mediaTCPPort',FTCPPort);
-    O.Add('encoder','Windows Media Foundation');O.Add('server','SRS');O.Add('httpServer','Free Pascal native');O.Add('remoteControlAllowed',FControlAllowed);O.Add('captureSource',NativeLiveCaptureSource);
+    O.Add('encoder','Windows Media Foundation');O.Add('server','SRS');O.Add('httpServer','Free Pascal native');O.Add('remoteControlAllowed',FControlAllowed);O.Add('pasteFilesAllowed',FPasteAllowed);O.Add('captureSource',NativeLiveCaptureSource);
     {$ifdef OWC_SYNTHETIC_CAPTURE}
     O.Add('testDiagnostics',StringReplace(StringReplace(LogText,FPublishSecret,'[redacted]',[rfReplaceAll]),FAPISecret,'[redacted]',[rfReplaceAll]));
     {$endif}
@@ -338,6 +341,8 @@ procedure Live_Stop; stdcall;
 begin Guard.Acquire; try Host.Stop; if WSAActive then begin WSACleanup; WSAActive:=False; end; finally Guard.Release; end; end;
 procedure Live_SetControlAllowed(Allowed:LongBool);stdcall;
 begin Guard.Acquire;try Host.FControlAllowed:=Allowed;if Host.FBridge<>nil then Host.FBridge.Remote.SetAllowed(Allowed);finally Guard.Release;end;end;
+procedure Live_SetPasteAllowed(Allowed:LongBool);stdcall;
+begin Guard.Acquire;try Host.FPasteAllowed:=Allowed;if Host.FBridge<>nil then Host.FBridge.Remote.SetPasteAllowed(Allowed);finally Guard.Release;end;end;
 function Live_Poll:LongInt; stdcall;
 begin
   Guard.Acquire;

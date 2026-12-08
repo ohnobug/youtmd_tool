@@ -72,6 +72,8 @@ type
     procedure PollOCR;
     procedure PollLive;
     procedure SyncLiveUI(State:TLivePageState;const Status:string);
+    procedure EnsureLiveAccessKey(var Config:TDesktopToolsConfig);
+    function PreviewLiveURL:string;
     procedure ReselectLiveRegion;
     function MakeBar(const Title:string; Height:Integer):TForm;
   protected
@@ -125,7 +127,7 @@ type
   end;
 const HK_CAPTURE=31001;HK_RECORD=31002;HK_LIVE=31003;HK_RECORD_STOP=31004;HK_RECORD_PAUSE=31005;HK_LIVE_STOP=31006;
 implementation
-uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics;
+uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics,ConfigStore;
 function NativeSetWindowDisplayAffinity(Wnd:HWND; Affinity:DWORD):BOOL;
   stdcall; external 'user32.dll' name 'SetWindowDisplayAffinity';
 procedure SavePNG(Image:TBitmap; const Path:string);
@@ -208,7 +210,7 @@ procedure TDesktopTools.SetHotkeyInputActive(Value:Boolean);
 begin FHotkeyInputActive:=Value;if not FClosing then RegisterKeys;end;
 procedure TDesktopTools.Reload;
 var S:string;
-begin FConfig:=LoadToolsConfig;FLive.SetControlAllowed(FConfig.LiveRemoteControl); S:=RegisterKeys; if S<>'' then Notify(S); end;
+begin FConfig:=LoadToolsConfig;FLive.SetControlAllowed(FConfig.LiveRemoteControl);FLive.SetPasteAllowed(FConfig.LivePasteAllowed); S:=RegisterKeys; if S<>'' then Notify(S);SyncLiveUI(FLivePageState,FLiveStatusText); end;
 procedure TDesktopTools.HandleHotkey(ID:PtrInt);
 var Actions:TGlobalActions;
 begin
@@ -542,6 +544,10 @@ begin
   Result:=False;if FClosing then Exit;Result:=FWorkspace<>nil;if Result or FCreatingWorkspace then Exit;
   FCreatingWorkspace:=True;Created:=nil;
   try
+  // A newly constructed settings form reads its key fields immediately.
+  // Prepare the same stable address first, rather than generating its key
+  // only after those controls have already captured an empty configuration.
+  if not LivePublisherActive then CurrentLiveURL;
   Created:=CreateWorkspace;
   if FClosing then Exit;
   FWorkspace:=Created;Created:=nil;
@@ -621,22 +627,51 @@ begin
   lpcPrepare:begin Reload;if Assigned(FOnSettingsChanged)then FOnSettingsChanged(Self);LiveVideo(Sender);end;
   lpcStop:StopLiveClicked(Sender);lpcCopy:CopyURL(Sender);
   lpcInterface:begin
-   C:=LoadToolsConfig;FConfig.LiveAddress:=C.LiveAddress;FConfig.LiveAccessKey:=C.LiveAccessKey;GetLiveInterfaces(FLiveInterfaces);Status:=FLiveStatusText;
+   C:=LoadToolsConfig;FConfig.LiveAddress:=C.LiveAddress;FConfig.LiveAccessKey:=C.LiveAccessKey;FConfig.LivePort:=C.LivePort;GetLiveInterfaces(FLiveInterfaces);Status:=FLiveStatusText;
    if FLiveReady and(CurrentLiveURL='')then Status:=Tr('所选网络接口当前不可用，请选择其他接口');
    SyncLiveUI(FLivePageState,Status);
   end;
  end;
 end;
 procedure TDesktopTools.SyncLiveUI(State:TLivePageState;const Status:string);
+var URL:string;
 begin
  FLivePageState:=State;FLiveStatusText:=Status;
- if FLivePicker<>nil then begin if State=lpsRunning then FLivePicker.SetLiveURL(CurrentLiveURL)else FLivePicker.SetLiveURL('');end;
- if FWorkspace<>nil then FWorkspace.UpdateLiveState(State,CurrentLiveURL,Status);
+ URL:='';if(FLivePicker<>nil)or(FWorkspace<>nil)then URL:=CurrentLiveURL;
+ if FLivePicker<>nil then FLivePicker.SetLiveURL(URL);
+ if FWorkspace<>nil then FWorkspace.UpdateLiveState(State,URL,Status);
+end;
+procedure TDesktopTools.EnsureLiveAccessKey(var Config:TDesktopToolsConfig);
+var Store:TJsonSettings;Key:string;
+begin
+ Store:=TJsonSettings.Create('tools');
+ try
+  Key:=Store.ReadString('Live','AccessKey','');
+  if not ValidLiveAccessKey(Key)then raise EConvertError.Create(Tr('访问密钥须为 1–64 位字母、数字或 - _ . ~，留空则随机生成'));
+  if Key=''then begin Key:=RandomLiveAccessKey;Store.WriteString('Live','AccessKey',Key);Store.UpdateFile;end;
+  Config.LiveAccessKey:=Key;
+ finally Store.Free;end;
+end;
+function TDesktopTools.PreviewLiveURL:string;
+var Config:TDesktopToolsConfig;
+begin
+ Result:='';if FClosing then Exit;
+ Config:=LoadToolsConfig;
+ // A real assigned interface must exist before a getter generates/persists
+ // a new public key. Merely loading defaults or opening another tool is inert.
+ if LivePreviewURL(FLiveInterfaces,Config.LiveAddress,Config.LivePort,'preview')=''then Exit;
+ EnsureLiveAccessKey(Config);
+ FConfig.LiveAddress:=Config.LiveAddress;FConfig.LiveAccessKey:=Config.LiveAccessKey;FConfig.LivePort:=Config.LivePort;
+ Result:=LivePreviewURL(FLiveInterfaces,Config.LiveAddress,Config.LivePort,Config.LiveAccessKey);
 end;
 procedure TDesktopTools.StartLive(const Bounds:TRect);
+var Config:TDesktopToolsConfig;
 begin
+ Config:=LoadToolsConfig;EnsureLiveAccessKey(Config);
+ FConfig.LiveAddress:=Config.LiveAddress;FConfig.LiveAccessKey:=Config.LiveAccessKey;FConfig.LivePort:=Config.LivePort;
  FLiveReady:=False;FLiveURL:='';FLiveURLs.Clear;GetLiveInterfaces(FLiveInterfaces);SyncLiveUI(lpsStarting,'');
  try StartLivePublisher(Bounds);except on E:Exception do begin SyncLiveUI(lpsFailed,E.Message);raise;end;end;
+ SyncLiveUI(lpsStarting,'');
  if Assigned(FLivePicker)then FLivePicker.UpdateSession(Tr('正在启动'),'',False,True);
 end;
 procedure TDesktopTools.PollLive;
@@ -732,15 +767,18 @@ begin
 end;
 function TDesktopTools.CurrentLiveURL:string;
 begin
- Result:='';if not FLiveReady or not LivePublisherActive then Exit;
- Result:=ResolveLiveURL(FLiveURLs,FLiveInterfaces,FConfig.LiveAddress,FLiveURL);
+ Result:='';if FClosing then Exit;GetLiveInterfaces(FLiveInterfaces);
+ if LivePublisherActive then begin
+  if FLiveReady then Result:=ResolveLiveURL(FLiveURLs,FLiveInterfaces,FConfig.LiveAddress,FLiveURL);
+ end else Result:=PreviewLiveURL;
 end;
 function TDesktopTools.CopyLiveURL:Boolean;
 var URL,Error:string;I:Integer;
 begin
  Result:=False;URL:=CurrentLiveURL;
  if URL=''then begin
-  Error:=Tr('直播观看地址尚未就绪，请在直播启动后重试');
+  if LivePublisherActive then Error:=Tr('直播观看地址尚未就绪，请在直播启动后重试')
+  else Error:=Tr('所选网络接口当前不可用，请选择其他接口');
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(False,Error);
   Notify(Tr('复制失败：')+Error);Exit;
  end;
@@ -751,7 +789,7 @@ begin
   if Result then Break;if I<4 then Sleep(20);
  end;
  if Result then begin
-  SyncLiveUI(lpsRunning,FLiveStatusText);
+  SyncLiveUI(FLivePageState,FLiveStatusText);
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(True);
  end else begin
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(False,Error);

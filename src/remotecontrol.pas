@@ -10,7 +10,7 @@ type
  TDesktopRemoteControl=class
  private
   FGuard:TCriticalSection;FSink:TRemoteInputSink;FBounds:TRect;
-  FAllowed,FRunning:Boolean;FOwner:string;FExpires:QWord;
+  FAllowed,FRunning,FPasteAllowed:Boolean;FOwner:string;FExpires:QWord;
   FKeys:array[0..255]of Boolean;FButtons:array[0..2]of Boolean;
   procedure ReleaseInputs;
   procedure Expire;
@@ -20,6 +20,7 @@ type
   destructor Destroy;override;
   procedure Configure(const Bounds:TRect;Allowed:Boolean);
   procedure SetAllowed(Value:Boolean);
+  procedure SetPasteAllowed(Value:Boolean);
   procedure SetRunning(Value:Boolean);
   function Claim(const ID:string):Boolean;
   procedure Release(const ID:string);
@@ -85,7 +86,7 @@ begin
 end;
 constructor TDesktopRemoteControl.Create(Sink:TRemoteInputSink);
 begin
- inherited Create;FGuard:=TCriticalSection.Create;FSink:=Sink;
+ inherited Create;FPasteAllowed:=False;FGuard:=TCriticalSection.Create;FSink:=Sink;
  if FSink=nil then {$ifdef OWC_SYNTHETIC_CAPTURE}FSink:=TNullInputSink.Create{$else}FSink:=TWindowsInputSink.Create{$endif};
 end;
 destructor TDesktopRemoteControl.Destroy;
@@ -107,6 +108,8 @@ begin
 end;
 procedure TDesktopRemoteControl.SetAllowed(Value:Boolean);
 begin FGuard.Acquire;try FAllowed:=Value;if not Value then ReleaseInputs;finally FGuard.Release;end;end;
+procedure TDesktopRemoteControl.SetPasteAllowed(Value:Boolean);
+begin FGuard.Acquire;try FPasteAllowed:=Value;finally FGuard.Release;end;end;
 procedure TDesktopRemoteControl.SetRunning(Value:Boolean);
 begin FGuard.Acquire;try FRunning:=Value;if not Value then ReleaseInputs;finally FGuard.Release;end;end;
 function TDesktopRemoteControl.Claim(const ID:string):Boolean;
@@ -120,7 +123,7 @@ function TDesktopRemoteControl.Status(const ID:string):string;
 var O:TJSONObject;
 begin
  FGuard.Acquire;try Expire;O:=TJSONObject.Create;try
-  O.Add('type','status');O.Add('allowed',FAllowed and FRunning);O.Add('busy',FOwner<>'');O.Add('owned',(FOwner<>'')and(FOwner=ID));Result:=O.AsJSON;
+  O.Add('type','status');O.Add('allowed',FAllowed and FRunning);O.Add('pasteAllowed',FAllowed and FPasteAllowed and FRunning);O.Add('busy',FOwner<>'');O.Add('owned',(FOwner<>'')and(FOwner=ID));Result:=O.AsJSON;
  finally O.Free;end;finally FGuard.Release;end;
 end;
 function TDesktopRemoteControl.Accept(const ID:string;Data:TJSONObject):Boolean;

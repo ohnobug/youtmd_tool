@@ -6207,6 +6207,14 @@
     "ja": "選択終了",
     "ar": "تم"
   },
+  "允许粘贴文件": {
+    "zh-TW": "允許貼上檔案",
+    "en": "Allow pasting files",
+    "ru": "Разрешить вставку файлов",
+    "es": "Permitir pegar archivos",
+    "ja": "ファイルの貼り付けを許可",
+    "ar": "السماح بلصق الملفات"
+  },
   "允许网页控制": {
     "zh-TW": "允許網頁控制",
     "en": "Allow browser control",
