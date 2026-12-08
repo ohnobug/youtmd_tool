@@ -171,11 +171,14 @@ Begin
   Font.Height := -13;
 End;
 Function TNativePage.L(Const S:String;X,Y:Integer;P:TWinControl): TLabel;
+var Source:string;
 Begin
+  Source:=UITranslationSource(S,CurrentLanguage);
   If P=Nil Then P := Self;
   Result := TLabel.Create(Self);
   Result.Parent := P;
   Result.Caption := Tr(S);
+  TrackUITranslation(Result,'Caption',Source);
   Result.SetBounds(X,Y,180,20);
   Result.Font.Color := V16Text;
 End;
@@ -185,11 +188,14 @@ Begin
   Result := V16Edit(Self,P,S,X,Y,W);
 End;
 Function TNativePage.B(Const S:String;X,Y,W:Integer;Handler:TNotifyEvent;P:TWinControl): TButton;
+var Source:string;
 Begin
+  Source:=UITranslationSource(S,CurrentLanguage);
   If P=Nil Then P := Self;
   Result := TV16Button.Create(Self);
   Result.Parent := P;
   Result.Caption := Tr(S);
+  TrackUITranslation(Result,'Caption',Source);
   Result.SetBounds(X,Y,W,31);
   Result.OnClick := Handler;
 End;
@@ -199,15 +205,20 @@ Begin
   Result:=V16Spin(Self,P,V,Min,Max,X,Y,W);
 End;
 Function TNativePage.CB(Const S:String;X,Y:Integer;P:TWinControl): TCheckBox;
+var Source:string;
 Begin
+  Source:=UITranslationSource(S,CurrentLanguage);
   If P=Nil Then P := Self;
   Result := TV16CheckBox.Create(Self);
   Result.Parent := P;
   Result.Caption := Tr(S);
+  TrackUITranslation(Result,'Caption',Source);
   Result.SetBounds(X,Y,160,24);
 End;
 Function TNativePage.Combo(Const Items:String;X,Y,W:Integer;P:TWinControl): TComboBox;
+var Source:string;
 Begin
+  Source:=UITranslationSource(Items,CurrentLanguage);
   If P=Nil Then P := Self;
   Result := TV16Combo.Create(Self);
   Result.Parent := P;
@@ -216,6 +227,7 @@ Begin
   Result.Items.Delimiter := '|';
   Result.Items.StrictDelimiter := True;
   Result.Items.DelimitedText := Tr(Items);
+  TrackUIStrings(Result,'Items',Source,Result.Items);
   Result.ItemIndex := 0;
 End;
 constructor TSharePage.Create(AOwner:TComponent);
@@ -766,6 +778,7 @@ begin
   FGrid.DisableAlign;try while FGrid.ControlCount>0 do FGrid.Controls[0].Free;J:=0;RowY:=0;RowH:=0;CountEnabled:=0;
     for I:=0 to FWorking.Count-1 do if FWorking.Item(I).Enabled then Inc(CountEnabled);
     FEnabledCount.Caption:=Tr('已启用 ')+IntToStr(CountEnabled)+Tr(' 个');
+    TrackUITranslation(FEnabledCount,'Caption','已启用 '+IntToStr(CountEnabled)+' 个');
     FAdjust.Enabled:=CountEnabled>0;
     for I:=0 to 35 do AddTile(I,I,BaseModel(I));
     for I:=0 to FWorking.Count-1 do begin M:=FWorking.Item(I);if M<>BaseModel(M.TemplateIndex)then AddTile(1000+I,M.TemplateIndex,M);end;

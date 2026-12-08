@@ -26,6 +26,7 @@ type
     FEditing, FBoot, FQuitting, FSettingsOpen: Boolean;
     FNextHealthCheck, FNextTrayUpdate: QWord;
     FLastTrayClick:QWord;
+    FUILanguage:TAppLanguage;
     procedure TrayClicked(Sender:TObject);
   private
     FEditOpacity: Integer;
@@ -79,7 +80,7 @@ type
 var CountdownForm: TCountdownForm;
 
 implementation
-uses ActionShortcuts;
+uses ActionShortcuts,I18nUI;
 
 const
   CBackground = $00251B11;
@@ -92,6 +93,7 @@ constructor TCountdownForm.Create(AOwner: TComponent);
 var PanelTitle: TLabel; CloseButton: TSpeedButton;
 begin
   inherited CreateNew(AOwner);
+  FUILanguage:=CurrentLanguage;
   Caption := ProductName;
   BorderStyle := bsNone;
   ShowInTaskBar := stNever;
@@ -561,7 +563,14 @@ begin
   FAdjustPanel.Hide; FTools.ShowSettings(Sender);
 end;
 procedure TCountdownForm.SettingsApplied(Sender:TObject);
-begin FConfig:=LoadConfig; UpdateMenuCaptions(nil); end;
+begin
+ FConfig:=LoadConfig;
+ if FUILanguage<>CurrentLanguage then begin
+  RelocalizeUI(Self,FUILanguage);FUILanguage:=CurrentLanguage;
+  Caption:=ProductName;FTray.Hint:=Tr('单击打开截图与录像 · 右键设置');FTray.BalloonTitle:=ProductName;FNextTrayUpdate:=0;
+ end;
+ UpdateMenuCaptions(nil);
+end;
 
 procedure TCountdownForm.TrayMessage(const AText: string);
 begin

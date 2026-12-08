@@ -63,7 +63,7 @@ procedure ShowScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreensh
 procedure EditScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;ShowNow:Boolean=True);overload;
 procedure EditScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;ShowNow:Boolean;DesktopSource:TBitmap;const DesktopOrigin:TPoint);overload;
 implementation
-uses LMessages, Buttons, Dialogs, Menus, ImageEditor, ImageShadow, PixelInspector, CaptureIcons,ActionShortcuts,ImageToolbarPlacement,V16Style,CaptureEditOverlay,AnnotationCursor,CaptureSelectionChrome,ScreenshotQRDialog,OCRTextLayer;
+uses LMessages, Buttons, Dialogs, Menus, ImageEditor, ImageShadow, PixelInspector, CaptureIcons,ActionShortcuts,ImageToolbarPlacement,V16Style,CaptureEditOverlay,AnnotationCursor,CaptureSelectionChrome,ScreenshotQRDialog,OCRTextLayer,I18nUI;
 
 const CaptureToolbarWidth=456;CaptureToolbarHeight=112;
 type

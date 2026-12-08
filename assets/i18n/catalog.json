@@ -6326,5 +6326,13 @@
     "es": "Ocultar barra: desactivado",
     "ja": "自動非表示：オフ",
     "ar": "الإخفاء التلقائي: متوقف"
+  },
+  "保存后立即生效": {
+    "zh-TW": "儲存後立即生效",
+    "en": "Applies immediately after saving",
+    "ru": "Применяется сразу после сохранения",
+    "es": "Se aplica al guardar",
+    "ja": "保存後すぐに適用",
+    "ar": "يسري فور الحفظ"
   }
 }

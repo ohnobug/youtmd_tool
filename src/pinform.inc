@@ -363,7 +363,8 @@ var Sub:TMenuItem; I:Integer;
 const Zooms:array[0..6]of Integer=(25,50,75,100,150,200,400);
       Opacities:array[0..4]of Integer=(100,90,75,50,25);
   function Item(Parent:TMenuItem; const Text:string; Tag:Integer):TMenuItem;
-  begin Result:=TMenuItem.Create(Self); Result.Caption:=Text; Result.Tag:=Tag; Result.OnClick:=@Command; Parent.Add(Result); end;
+  var Source:string;
+  begin Source:=UITranslationSource(Text,CurrentLanguage);Result:=TMenuItem.Create(Self); Result.Caption:=Text;TrackUITranslation(Result,'Caption',Source); Result.Tag:=Tag; Result.OnClick:=@Command; Parent.Add(Result); end;
 begin
   FMenu:=TPopupMenu.Create(Self); FMenu.OnPopup:=@PrepareMenu;
   FPinMenu:=Item(FMenu.Items,Tr('贴到屏幕'),8);FPinMenu.Visible:=FEditing;

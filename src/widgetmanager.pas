@@ -56,6 +56,7 @@ Type
         Procedure Save;
         Procedure MoveToMonitor(C:TClockInstance;Index,Corner:Integer);
         Procedure Configure(C:TClockInstance);
+        procedure RefreshLanguage(SourceLanguage:TAppLanguage);
         Function WindowFor(C:TClockInstance): HWND;
         Procedure Adjust(C:TClockInstance);
         procedure DeleteInstance(C:TClockInstance);
@@ -66,7 +67,7 @@ Type
     End;
 
     Implementation
-    uses V16DesktopPreview;
+    uses V16DesktopPreview,I18nUI;
     Function MonitorDPI(M:HMONITOR;Kind:Integer;out X,Y:UINT): HRESULT;
     stdcall;
     external 'shcore.dll' name 'GetDpiForMonitor';
@@ -277,7 +278,7 @@ Type
       For I:=0 To High(Names) Do
         Begin
           MI := TMenuItem.Create(FMenu);
-          MI.Caption := Names[I];
+          MI.Caption := Tr(Names[I]);
           MI.Tag := I;
           MI.OnClick := @MenuClick;
           FMenu.Items.Add(MI);
@@ -489,6 +490,8 @@ Begin
   FSelected := C;
   If Assigned(FOnConfigure)Then FOnConfigure(Self);
 End;
+procedure TWidgetManager.RefreshLanguage(SourceLanguage:TAppLanguage);
+begin RelocalizeMenu(FMenu.Items,SourceLanguage);end;
 Procedure TWidgetManager.Popup(W:TDesktopWidget);
 
 Var P: TPoint;I:Integer;

@@ -12,6 +12,7 @@ Type
   TLivePageState=(lpsIdle,lpsPreparing,lpsStarting,lpsRunning,lpsFailed);
   TLivePageCommand=(lpcPrepare,lpcStop,lpcCopy,lpcInterface);
   TLivePageEvent=procedure(Sender:TObject;Command:TLivePageCommand)of object;
+  TApplicationLanguageEvent=procedure(Sender:TObject;SourceLanguage:TAppLanguage)of object;
   TClockSettingsForm = Class(TForm)
     Private
       FValue: TClockConfig;
@@ -69,6 +70,7 @@ Type
       FAboutBack:TButton;
       FAutoStart:TV16CheckBox;FAutoStartOriginal:Boolean;
       FLanguage:TComboBox;FLanguageOriginal:string;
+      FOnLanguageChanged:TApplicationLanguageEvent;
       procedure SelectLanguageChoice(const Preference:string);
     private
       FLiveAction,FLiveCopy:TButton;FLiveURL:TEdit;FLiveStatus:TLabel;
@@ -134,6 +136,8 @@ Type
       function LiveValue:TDesktopToolsConfig;
       procedure UpdateLiveState(State:TLivePageState;const URL,Status:string);
       procedure ReportLiveCopyResult(Success:Boolean;const Detail:string='');
+      procedure RefreshLanguage(SourceLanguage:TAppLanguage);
+      property OnLanguageChanged:TApplicationLanguageEvent read FOnLanguageChanged write FOnLanguageChanged;
       procedure ShowRestored;
       Function MediaList: TRecordingListForm;
       Function IsFileView: Boolean;
@@ -227,10 +231,13 @@ begin
   finally EnableAlign;EnableAutoSizing;Children.Free;end;
 end;
 Function TClockSettingsForm.LabelAt(P:TWinControl;Const S:String;X,Y:Integer): TLabel;
+var Source:string;
 Begin
+  Source:=UITranslationSource(S,CurrentLanguage);
   Result := TLabel.Create(Self);
   Result.Parent := P;
   Result.Caption := Tr(S);
+  TrackUITranslation(Result,'Caption',Source);
   if P is TV16Card then Inc(X);
   Result.SetBounds(X,Y,300,20);
   Result.Font.Color := V16Text;
@@ -255,10 +262,13 @@ Begin
 End;
 Function TClockSettingsForm.ButtonAt(P:TWinControl;Const S:String;X,Y,W:Integer;Handler:TNotifyEvent;ATag:
                                      Integer): TButton;
+var Source:string;
 Begin
+  Source:=UITranslationSource(S,CurrentLanguage);
   Result := TV16Button.Create(Self);
   Result.Parent := P;
   Result.Caption := Tr(S);
+  TrackUITranslation(Result,'Caption',Source);
   if P is TV16Card then Inc(X);
   Result.SetBounds(X,Y,W,31);
   Result.Tag := ATag;
@@ -288,6 +298,7 @@ begin
   try for BindingAction:=Low(TEditorAction)to High(TEditorAction)do if FEditorCombos[BindingAction]<>nil then begin
     FEditorKeys.Choices(BindingAction,FEditorCombos[BindingAction].Items);Choice:=FEditorKeys.Binding(BindingAction);FEditorCombos[BindingAction].ItemIndex:=0;
     for I:=0 to FEditorCombos[BindingAction].Items.Count-1 do if EditorChoiceID(BindingAction,I)=Choice then FEditorCombos[BindingAction].ItemIndex:=I;
+    if FEditorCombos[BindingAction].ItemIndex>=0 then FEditorCombos[BindingAction].Text:=FEditorCombos[BindingAction].Items[FEditorCombos[BindingAction].ItemIndex];
     FEditorCombos[BindingAction].Enabled:=not(BindingAction in[eaColorFormat,eaColorCopy])or(FEditorKeys.Binding(eaInspectorHold)<>'None');
   end;finally FEditorLoading:=False;end;
   UpdateEditorKeyError;
@@ -428,7 +439,7 @@ begin
   FLanguage:=TV16Combo.Create(Self);FLanguage.Name:='ApplicationLanguage';FLanguage.Parent:=Options;FLanguage.Style:=csDropDownList;FLanguage.SetBounds(269,35,274,31);
   FLanguage.Items.Add(Tr('跟随系统'));for Language:=Low(TAppLanguage)to High(TAppLanguage)do FLanguage.Items.Add(LanguageNames[Language]);
   FLanguageOriginal:=SavedLanguagePreference;SelectLanguageChoice(FLanguageOriginal);
-  Small(Options,Tr('重启软件后生效'),12,80);
+  Small(Options,Tr('保存后立即生效'),12,80);
   FFooter:=TPanel.Create(Self);FFooter.Parent:=Self;FFooter.SetBounds(127,491,593,49);FFooter.BevelOuter:=bvNone;FFooter.Color:=clWhite;FFooter.ParentBackground:=False;
   FError:=LabelAt(FFooter,'',10,16);FError.Name:='SettingsStatus';FError.AutoSize:=False;FError.Width:=350;FError.Font.Color:=V16Muted;
   FCancel:=ButtonAt(FFooter,Tr('取消'),484,9,46,@Cancel);FSave:=ButtonAt(FFooter,Tr('保存'),536,9,46,@Accept);FSave.Name:='SettingsSave';FCancel.Name:='SettingsCancel';TV16Button(FSave).Primary:=True;FSave.Default:=True;FCancel.Cancel:=True;
@@ -450,6 +461,19 @@ procedure TClockSettingsForm.SelectLanguageChoice(const Preference:string);
 var L:TAppLanguage;
 begin
  FLanguage.ItemIndex:=0;for L:=Low(TAppLanguage)to High(TAppLanguage)do if LanguageCodes[L]=Preference then FLanguage.ItemIndex:=Ord(L)+1;
+end;
+procedure TClockSettingsForm.RefreshLanguage(SourceLanguage:TAppLanguage);
+const Navs:array[0..9]of string=('录像列表','截屏列表','截屏设置','录屏设置','桌面直播','IM文件共享','鼠标样式','桌面时钟','快捷键','帮助与关于');
+var I,Selected:Integer;
+begin
+ RelocalizeUI(Self,SourceLanguage);
+ Selected:=FNavigation.ItemIndex;FNavigation.OnSelectionChange:=nil;
+ try for I:=0 to High(Navs)do FNavigation.Items[I]:=Tr(Navs[I]);FNavigation.ItemIndex:=Selected;
+ finally FNavigation.OnSelectionChange:=@NavigationChanged;end;
+ if FNavigation.ItemIndex>=0 then FTitle.Caption:=FNavigation.Items[FNavigation.ItemIndex];
+ if FMedia<>nil then FMedia.RefreshLanguage(SourceLanguage);
+ RefreshEditorKeys;
+ FNavigation.Invalidate;Invalidate;
 end;
 procedure TClockSettingsForm.DiscardOnClose(Sender:TObject;var CanClose:Boolean);
   begin SetHotkeyEditing(False);FCursors.CancelChanges;FClocks.CancelChanges;DiscardEditorKeys;FAutoStart.Checked:=FAutoStartOriginal;SelectLanguageChoice(FLanguageOriginal);CanClose:=True;end;
@@ -779,7 +803,7 @@ end;
 Procedure TClockSettingsForm.Accept(Sender:TObject);
 
 Var C: TDesktopToolsConfig;
-  Err,LanguagePreference:string;LanguageChanged:Boolean;
+  Err,LanguagePreference:string;LanguageChanged:Boolean;SourceLanguage:TAppLanguage;
 Begin
   Try
     C := ToolsValue;
@@ -797,8 +821,13 @@ Begin
     Else SaveToolsConfig(C);
     LanguagePreference:='system';if(FLanguage.ItemIndex>=1)and(FLanguage.ItemIndex<=Length(LanguageCodes))then LanguagePreference:=LanguageCodes[TAppLanguage(FLanguage.ItemIndex-1)];
     LanguageChanged:=LanguagePreference<>FLanguageOriginal;
-    if LanguageChanged then begin SaveLanguagePreference(LanguagePreference);FLanguageOriginal:=LanguagePreference;end;
-    if LanguageChanged then FError.Caption:=Tr('语言已保存，请重新启动软件')else FError.Caption := Tr('已保存');
+    if LanguageChanged then begin
+      SaveLanguagePreference(LanguagePreference);FLanguageOriginal:=LanguagePreference;SourceLanguage:=CurrentLanguage;
+      SelectApplicationLanguage(LanguagePreference);InitializeDialogLanguage;
+      RelocalizeApplicationUI(SourceLanguage);RefreshLanguage(SourceLanguage);
+      if Assigned(FOnLanguageChanged)then FOnLanguageChanged(Self,SourceLanguage);
+    end;
+    FError.Caption := Tr('已保存');
     FError.Hint:=FError.Caption;FError.ShowHint:=True;
   Except
     on E: Exception Do

@@ -64,6 +64,7 @@ type
     procedure AttachChrome(Head,Footer:TWinControl);
     procedure ShowChrome(Value:Boolean);
     procedure RefreshViewport;
+    procedure RefreshLanguage(SourceLanguage:TAppLanguage);
     property CountCaption:string read FCountCaption;
     property OnCountChanged:TNotifyEvent read FOnCountChanged write FOnCountChanged;
     property CurrentFile:string read SelectedFile;
@@ -71,7 +72,7 @@ type
     property ScanCount:Integer read FScanCount;
   end;
 implementation
-uses AppConfig, ToolsConfig,CommCtrl,MediaShellActions;
+uses AppConfig, ToolsConfig,CommCtrl,MediaShellActions,I18nUI;
 type
   TMediaHitTest=function(const P:TPoint):Boolean of object;
   TMediaListView=class(TV16ListView)
@@ -212,11 +213,24 @@ procedure TRecordingListForm.ShowChrome(Value:Boolean);
 begin FBottom.Visible:=Value;end;
 procedure TRecordingListForm.RefreshViewport;
 begin Realign;EnsureColumns(nil);end;
+procedure TRecordingListForm.RefreshLanguage(SourceLanguage:TAppLanguage);
+begin
+ RelocalizeUI(Self,SourceLanguage);
+ FCountCaption:=IntToStr(FList.Items.Count)+Tr(' 个文件');
+ if FTabs.TabIndex=0 then begin
+  FEmpty.Caption:=Tr('暂无截屏文件');FPlay.Caption:=Tr('打开图片');
+  FSubtitle.Caption:=Format(Tr('%d 张截图  ·  %s'),[FList.Items.Count,LoadToolsConfig.ScreenshotDir]);
+ end else begin
+  FEmpty.Caption:=Tr('暂无录像文件');FPlay.Caption:=Tr('播放录像');
+  FSubtitle.Caption:=Format(Tr('%d 个录像  ·  %s'),[FList.Items.Count,FFolder]);
+ end;
+ if Assigned(FOnCountChanged)then FOnCountChanged(Self);FTableHeader.Invalidate;FList.Invalidate;
+end;
 procedure TRecordingListForm.PaintTableHeader(Sender:TObject);
 var I,X,W:Integer;R:TRect;C:TCanvas;
 begin
   EnsureColumns(nil);
-  C:=FTableHeader.Canvas;C.Brush.Color:=$FCF9F8;C.FillRect(FTableHeader.ClientRect);C.Font.Name:='Microsoft YaHei UI';C.Font.Height:=-Scale96ToForm(12);C.Font.Color:=$978377;X:=0;
+  C:=FTableHeader.Canvas;C.Brush.Color:=$FCF9F8;C.FillRect(FTableHeader.ClientRect);C.Font.Name:=UIFontName;C.Font.Height:=-Scale96ToForm(12);C.Font.Color:=$978377;X:=0;
   for I:=0 to FList.ColumnCount-1 do begin W:=FList.Column[I].Width;R:=Types.Rect(X+Scale96ToForm(10),0,X+W-5,FTableHeader.Height);V16TextOut(C,FList.Column[I].Caption,R,DT_LEFT or DT_VCENTER or DT_SINGLELINE);Inc(X,W);end;
   C.Pen.Color:=$F5F0ED;C.Line(0,FTableHeader.Height-1,FTableHeader.Width,FTableHeader.Height-1);
 end;

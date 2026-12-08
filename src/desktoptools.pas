@@ -32,6 +32,7 @@ type
     procedure ScreenshotShown(Sender:TObject);
     function EnsureWorkspace:Boolean;
     procedure WorkspaceApplied(Sender:TObject);
+    procedure WorkspaceLanguageChanged(Sender:TObject;SourceLanguage:TAppLanguage);
     procedure WorkspaceCancelled(Sender:TObject);
     procedure WorkspaceClosed(Sender:TObject; var CloseAction:TCloseAction);
     procedure WorkspacePageChanged(Sender:TObject);
@@ -123,7 +124,7 @@ type
   end;
 const HK_CAPTURE=31001;HK_RECORD=31002;HK_LIVE=31003;HK_RECORD_STOP=31004;HK_RECORD_PAUSE=31005;HK_LIVE_STOP=31006;
 implementation
-uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils;
+uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI;
 function NativeSetWindowDisplayAffinity(Wnd:HWND; Affinity:DWORD):BOOL;
   stdcall; external 'user32.dll' name 'SetWindowDisplayAffinity';
 procedure SavePNG(Image:TBitmap; const Path:string);
@@ -538,6 +539,7 @@ begin
   if FClosing then Exit;
   FWorkspace:=Created;Created:=nil;
   FWorkspace.OnApply:=@WorkspaceApplied; FWorkspace.OnCancel:=@WorkspaceCancelled;
+  FWorkspace.OnLanguageChanged:=@WorkspaceLanguageChanged;
   FWorkspace.OnAdjust:=@WorkspaceAdjust; FWorkspace.OnPageChanged:=@WorkspacePageChanged;
   FWorkspace.OnHotkeyEditingChanged:=@WorkspaceHotkeyEditingChanged;FWorkspace.OnLiveCommand:=@WorkspaceLiveCommand;
   FWorkspace.OnClose:=@WorkspaceClosed;
@@ -550,6 +552,18 @@ begin
   SaveConfig(FWorkspace.Value); SaveToolsConfig(FWorkspace.ToolsValue); Reload;
   if Assigned(FOnSettingsChanged) then FOnSettingsChanged(Self);
   WorkspacePageChanged(nil);
+end;
+procedure TDesktopTools.WorkspaceLanguageChanged(Sender:TObject;SourceLanguage:TAppLanguage);
+begin
+ // All services and cached forms stay alive. Only display text/fonts change.
+ FLiveStatusText:=TrFrom(FLiveStatusText,SourceLanguage);
+ if FRecordPicker<>nil then FRecordPicker.RefreshLanguage(SourceLanguage);
+ if FLivePicker<>nil then FLivePicker.RefreshLanguage(SourceLanguage);
+ Services.Clocks.RefreshLanguage(SourceLanguage);
+ // Do not call a picker session/layout update here: a language refresh must
+ // not reveal a toolbar that the user hid or that is temporarily suspended.
+ if FWorkspace<>nil then FWorkspace.UpdateLiveState(FLivePageState,CurrentLiveURL,FLiveStatusText);
+ if Assigned(FOnSettingsChanged)then FOnSettingsChanged(Self);
 end;
 procedure TDesktopTools.WorkspaceCancelled(Sender:TObject);
 begin FWorkspace.Close; end;

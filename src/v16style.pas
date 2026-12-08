@@ -114,7 +114,7 @@ function V16Number(Owner:TComponent;Parent:TWinControl;Value,MinValue,MaxValue,X
 function V16Edit(Owner:TComponent;Parent:TWinControl;const Value:string;X,Y,W:Integer):TEdit;
 procedure V16TextOut(C:TCanvas;const S:string;var R:TRect;Flags:Cardinal);
 implementation
-uses V16IconAssets;
+uses V16IconAssets,I18nUI;
 type TWheelControlAccess=class(TWinControl);
 procedure ForwardSettingsWheel(Control:TControl;WP:WPARAM;LP:LPARAM);
 var P:TWinControl;Shift:TShiftState;Pos:TPoint;
@@ -412,8 +412,8 @@ begin Canvas.Brush.Color:=ParentInk(Self);Canvas.FillRect(ClientRect);Canvas.Pen
 procedure TV16Card.FieldEnter(Sender:TObject);begin FSelected:=True;Invalidate;end;
 procedure TV16Card.FieldExit(Sender:TObject);begin FSelected:=False;Invalidate;end;
 function V16Card(Owner:TComponent;Parent:TWinControl;const Bounds:TRect;const Title:string):TV16Card;
-var L:TLabel;
-begin Result:=TV16Card.Create(Owner);Result.Parent:=Parent;Result.SetBounds(Bounds.Left,Bounds.Top,Bounds.Right-Bounds.Left,Bounds.Bottom-Bounds.Top);if Title<>''then begin L:=TLabel.Create(Owner);L.Parent:=Result;L.Caption:=Tr(Title);L.SetBounds(13,11,Bounds.Right-Bounds.Left-24,20);L.Font.Style:=[fsBold];L.Font.Color:=V16Text;end;end;
+var L:TLabel;Source:string;
+begin Source:=UITranslationSource(Title,CurrentLanguage);Result:=TV16Card.Create(Owner);Result.Parent:=Parent;Result.SetBounds(Bounds.Left,Bounds.Top,Bounds.Right-Bounds.Left,Bounds.Bottom-Bounds.Top);if Title<>''then begin L:=TLabel.Create(Owner);L.Parent:=Result;L.Caption:=Tr(Title);TrackUITranslation(L,'Caption',Source);L.SetBounds(13,11,Bounds.Right-Bounds.Left-24,20);L.Font.Style:=[fsBold];L.Font.Color:=V16Text;end;end;
 procedure V16Rule(Owner:TComponent;Parent:TWinControl;Y,Width:Integer);
 var Line:TShape;
 begin Line:=TShape.Create(Owner);Line.Parent:=Parent;Line.SetBounds(12,Y,Width-24,1);Line.Brush.Color:=$F5F2F0;Line.Pen.Style:=psClear;end;

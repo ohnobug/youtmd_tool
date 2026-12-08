@@ -20,6 +20,10 @@ function RightToLeftLanguage:Boolean;
 function IsRTLText(const Value:string):Boolean;
 function UIFontName:string;
 function Tr(const Source:string):string;
+// Translate existing UI text from a known previous language. Data fields must
+// not call this; they retain the user's original text.
+function TrFrom(const Value:string;SourceLanguage:TAppLanguage):string;
+function UITranslationSource(const Value:string;SourceLanguage:TAppLanguage):string;
 function TrFormat(const Source:string;const Args:array of const):string;
 function TranslationCount:Integer;
 implementation
@@ -27,6 +31,9 @@ uses ConfigStore,fpjson;
 type TTranslationRow=record Source:string;Values:array[1..6]of string;end;
 {$I translations.inc}
 var ActiveLanguage:TAppLanguage=alSimplifiedChinese;PreferenceValue:string='system';Keys:TStringList;
+threadvar RecentUISource,RecentUIValue:string;
+procedure EnsureKeys;forward;
+function TranslateBetween(const Value:string;SourceLanguage,TargetLanguage:TAppLanguage):string;forward;
 function NativeUserUILanguage:LANGID;stdcall;external 'kernel32.dll' name 'GetUserDefaultUILanguage';
 function NormalizeLanguagePreference(const Value:string):string;
 var L:TAppLanguage;S,Base:string;Separator:Integer;
@@ -60,7 +67,11 @@ begin
  try N:=O.IndexOfName('language');if N>=0 then O.Delete(N);O.Add('language',NormalizeLanguagePreference(Value));SaveConfigValue('application',O);finally O.Free;end;
 end;
 procedure SelectApplicationLanguage(const Preference:string);
-begin PreferenceValue:=NormalizeLanguagePreference(Preference);ActiveLanguage:=ResolveLanguage(PreferenceValue,NativeUserUILanguage);end;
+begin
+ // Publish a language only after the immutable dictionary is ready. Native
+ // HTTP workers can also call Tr while the UI changes language at runtime.
+ EnsureKeys;PreferenceValue:=NormalizeLanguagePreference(Preference);ActiveLanguage:=ResolveLanguage(PreferenceValue,NativeUserUILanguage);
+end;
 procedure InitializeApplicationLanguage;
 begin SelectApplicationLanguage(SavedLanguagePreference);end;
 function CurrentLanguage:TAppLanguage;begin Result:=ActiveLanguage;end;
@@ -84,11 +95,112 @@ end;
 function Tr(const Source:string):string;
 var I,Row:Integer;
 begin
+ try
  Result:=Source;if(ActiveLanguage=alSimplifiedChinese)or(Source='')then Exit;EnsureKeys;I:=Keys.IndexOf(Source);if I<0 then Exit;
  Row:=PtrUInt(Keys.Objects[I])-1;Result:=TranslationRows[Row].Values[Ord(ActiveLanguage)];if Result=''then Result:=Source;
+ finally RecentUISource:=Source;RecentUIValue:=Result;end;
 end;
+function UITranslationSource(const Value:string;SourceLanguage:TAppLanguage):string;
+var I,J:Integer;Parts,Originals:TStringList;OldText:string;
+begin
+ if Value=RecentUIValue then Exit(RecentUISource);Result:=Value;if SourceLanguage=alSimplifiedChinese then Exit;
+ Parts:=TStringList.Create;Originals:=TStringList.Create;
+ try
+  Parts.StrictDelimiter:=True;Parts.Delimiter:='|';Originals.StrictDelimiter:=True;Originals.Delimiter:='|';
+  for I:=Low(TranslationRows)to High(TranslationRows)do begin
+   OldText:=TranslationRows[I].Values[Ord(SourceLanguage)];if OldText=''then OldText:=TranslationRows[I].Source;
+   if Value=OldText then Exit(TranslationRows[I].Source);
+   if Pos('|',TranslationRows[I].Source)>0 then begin Parts.DelimitedText:=OldText;Originals.DelimitedText:=TranslationRows[I].Source;
+    if Parts.Count=Originals.Count then for J:=0 to Parts.Count-1 do if Value=Parts[J]then Exit(Originals[J]);end;
+  end;
+ finally Parts.Free;Originals.Free;end;
+ Result:=TranslateBetween(Value,SourceLanguage,alSimplifiedChinese);
+end;
+function TranslateBetween(const Value:string;SourceLanguage,TargetLanguage:TAppLanguage):string;
+var I,J,N:Integer;OldText,NewText,BestOld,BestNew:string;OldParts,NewParts:TStringList;ASCIIOnly:Boolean;
+ function TextFor(Row:Integer;Language:TAppLanguage):string;
+ begin if Language=alSimplifiedChinese then Result:=TranslationRows[Row].Source
+  else begin Result:=TranslationRows[Row].Values[Ord(Language)];if Result=''then Result:=TranslationRows[Row].Source;end;end;
+ function Formatted(const Pattern,Target,Text:string;out Answer:string):Boolean;
+ var Parts,Args:TStringList;Specs:string;P,K,Start,Count,AtPos,NextAt,LiteralSize:Integer;Literal,Argument:string;Number:Int64;Spec:Char;
+  function Token(const S:string;var At:Integer;out Kind:Char):Boolean;
+  begin
+   Inc(At);while(At<=Length(S))and(S[At]in['0'..'9','-','.'])do Inc(At);
+   Result:=(At<=Length(S))and(S[At]in['d','u','s']);if Result then begin Kind:=S[At];Inc(At);end;
+  end;
+ begin
+  Result:=False;if(Pos('%',Pattern)=0)or(Length(Text)>8192)then Exit;
+  Parts:=TStringList.Create;Args:=TStringList.Create;
+  try
+   P:=1;Literal:='';Specs:='';LiteralSize:=0;
+   while P<=Length(Pattern)do begin
+    if Pattern[P]<>'%'then begin Literal:=Literal+Pattern[P];Inc(P);Continue;end;
+    if(P<Length(Pattern))and(Pattern[P+1]='%')then begin Literal:=Literal+'%';Inc(P,2);Continue;end;
+    if not Token(Pattern,P,Spec)then Exit;Parts.Add(Literal);Inc(LiteralSize,Length(Literal));Literal:='';Specs:=Specs+Spec;
+   end;
+   Parts.Add(Literal);Inc(LiteralSize,Length(Literal));Count:=Length(Specs);if(Count=0)or(Count>12)or(LiteralSize<3)then Exit;
+   AtPos:=1;
+   for K:=0 to Count-1 do begin
+    Literal:=Parts[K];if Copy(Text,AtPos,Length(Literal))<>Literal then Exit;Inc(AtPos,Length(Literal));
+    Start:=AtPos;Literal:=Parts[K+1];
+    if Literal=''then begin if K<>Count-1 then Exit;NextAt:=Length(Text)+1;end
+    else begin NextAt:=Pos(Literal,Copy(Text,AtPos,MaxInt));if NextAt=0 then Exit;Inc(NextAt,AtPos-1);end;
+    Argument:=Copy(Text,Start,NextAt-Start);if(Specs[K+1]in['d','u'])and not TryStrToInt64(Argument,Number)then Exit;
+    Args.Add(Argument);AtPos:=NextAt;
+   end;
+   if Copy(Text,AtPos,MaxInt)<>Parts[Count]then Exit;
+   Answer:='';P:=1;K:=0;
+   while P<=Length(Target)do begin
+    if Target[P]<>'%'then begin Answer:=Answer+Target[P];Inc(P);Continue;end;
+    if(P<Length(Target))and(Target[P+1]='%')then begin Answer:=Answer+'%';Inc(P,2);Continue;end;
+    if not Token(Target,P,Spec)or(K>=Args.Count)then Exit;Answer:=Answer+Args[K];Inc(K);
+   end;
+   Result:=K=Args.Count;
+  finally Parts.Free;Args.Free;end;
+ end;
+begin
+ Result:=Value;if(Value='')or(SourceLanguage=TargetLanguage)then Exit;
+ if(Value='妮挺萌哒')or(Value='YOUTMD')then begin if TargetLanguage in[alSimplifiedChinese,alTraditionalChinese]then Exit('妮挺萌哒')else Exit('YOUTMD');end;
+ if SourceLanguage=alSimplifiedChinese then begin
+  EnsureKeys;I:=Keys.IndexOf(Value);if I>=0 then Exit(TextFor(PtrUInt(Keys.Objects[I])-1,TargetLanguage));
+  // Raw hotkeys, addresses and numeric readouts have no Chinese source text.
+  ASCIIOnly:=True;for I:=1 to Length(Value)do if Ord(Value[I])>=128 then begin ASCIIOnly:=False;Break;end;
+  if ASCIIOnly then Exit;
+ end;
+ // Exact messages and individual items from catalog entries such as A|B|C.
+ OldParts:=TStringList.Create;NewParts:=TStringList.Create;
+ try
+  OldParts.StrictDelimiter:=True;OldParts.Delimiter:='|';NewParts.StrictDelimiter:=True;NewParts.Delimiter:='|';
+  for I:=Low(TranslationRows)to High(TranslationRows)do begin
+   OldText:=TextFor(I,SourceLanguage);NewText:=TextFor(I,TargetLanguage);
+   if Value=OldText then Exit(NewText);
+   if Pos('|',TranslationRows[I].Source)>0 then begin
+    OldParts.DelimitedText:=OldText;NewParts.DelimitedText:=NewText;
+    if OldParts.Count=NewParts.Count then for J:=0 to OldParts.Count-1 do if Value=OldParts[J]then Exit(NewParts[J]);
+   end;
+  end;
+  for I:=Low(TranslationRows)to High(TranslationRows)do
+   if Formatted(TextFor(I,SourceLanguage),TextFor(I,TargetLanguage),Value,NewText)then Exit(NewText);
+  // Composite hints and counters concatenate translated fragments with data.
+  // Only explicit separator-ending prefixes qualify; never rewrite user text.
+  BestOld:='';BestNew:='';
+  for I:=Low(TranslationRows)to High(TranslationRows)do begin
+   OldText:=TextFor(I,SourceLanguage);N:=Length(OldText);
+   if(N>Length(BestOld))and(N<Length(Value))and(N>1)and
+    ((OldText[N]in[' ',':',#10])or((N>=3)and(Copy(OldText,N-2,3)='：'))or(Value[N+1]in[' ',#9,#10,#13]))and(Copy(Value,1,N)=OldText)then begin BestOld:=OldText;BestNew:=TextFor(I,TargetLanguage);end;
+  end;
+  if BestOld<>''then Exit(BestNew+TranslateBetween(Copy(Value,Length(BestOld)+1,MaxInt),SourceLanguage,TargetLanguage));
+  for I:=Low(TranslationRows)to High(TranslationRows)do begin
+   OldText:=TextFor(I,SourceLanguage);N:=Length(OldText);
+   if(N>Length(BestOld))and(N<Length(Value))and(N>1)and(OldText[1]in[' ',#10])and(Copy(Value,Length(Value)-N+1,MaxInt)=OldText)then begin BestOld:=OldText;BestNew:=TextFor(I,TargetLanguage);end;
+  end;
+  if BestOld<>''then Result:=TranslateBetween(Copy(Value,1,Length(Value)-Length(BestOld)),SourceLanguage,TargetLanguage)+BestNew;
+ finally OldParts.Free;NewParts.Free;end;
+end;
+function TrFrom(const Value:string;SourceLanguage:TAppLanguage):string;
+begin Result:=TranslateBetween(Value,SourceLanguage,CurrentLanguage);end;
 function TrFormat(const Source:string;const Args:array of const):string;
-begin Result:=Format(Tr(Source),Args);end;
+begin Result:=Format(Tr(Source),Args);RecentUIValue:=Result;RecentUISource:=Format(Source,Args);end;
 finalization
  Keys.Free;
 end.

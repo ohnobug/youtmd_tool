@@ -25,7 +25,7 @@ Type
       FCanvasMenu:TForm;
       FStartItem,FStopItem,FResizeItem,FTopItem,FSizeItem,FShowItem,FHideItem,FDelayItem,FAdjustItem: TMenuItem;
       FActive,FIsLive,FPaused,FHeaderHidden,FHideWorkspace,FStartRequested,FOffscreenPreview: Boolean;
-      FGeometryUpdating,FInputSuspended:Boolean;
+      FGeometryUpdating,FInputSuspended,FRefreshingLanguage:Boolean;
       FLiveAutoHide,FLiveToolbarCollapsed,FLiveButtonHeld,FSessionVisible,FLiveRunning:Boolean;
       FLiveLastInside,FLiveSuppressButtonsUntil:QWord;
       FLiveAutoHideTimer:TTimer;
@@ -100,6 +100,7 @@ Type
       procedure SetLiveURL(const URL:string);
       Procedure Start;
       Procedure UpdateSession(Const StatusText,ActionCaption:String;ActionEnabled,StopEnabled:Boolean);
+      procedure RefreshLanguage(SourceLanguage:TAppLanguage);
       property Active: Boolean read FActive;
       property LiveAutoHide:Boolean read FLiveAutoHide write SetLiveAutoHide;
       property LiveToolbarCollapsed:Boolean read FLiveToolbarCollapsed;
@@ -122,7 +123,7 @@ function InitialRecordingFrameRegion:TRect;
 
 Implementation
 
-Uses DesktopHost,V16Storage,fpjson,MultiMon,ActionShortcuts;
+Uses DesktopHost,V16Storage,fpjson,MultiMon,ActionShortcuts,I18nUI;
 type
   TLiveToolbarButton=class(TCaptureIconButton)
   private
@@ -557,7 +558,7 @@ begin
  FSize.Hint:=FSize.Caption+' '+FStatus;
  FRegionButton.Enabled:=not FActive and not FStartRequested;
  FPresetButton.Enabled:=FRegionButton.Enabled;FFullButton.Enabled:=FRegionButton.Enabled;
- if FOverlay<>nil then begin FOverlay.Place(FRegion,BarY);if FOverlay.Tools.Visible then FOverlay.Tools.BringToFront;end;
+ if FOverlay<>nil then begin FOverlay.Place(FRegion,BarY);if FOverlay.Tools.Visible and not FRefreshingLanguage then FOverlay.Tools.BringToFront;end;
 end;
 procedure TRegionPicker.SuppressLiveButtons;
 begin
@@ -668,7 +669,60 @@ begin
   if R<L then FSize.Visible:=False;
   FSize.Hint:=FSize.Caption+' '+FStatus;
   FRegionButton.Enabled:=not FActive and not FStartRequested;FPresetButton.Enabled:=FRegionButton.Enabled;FFullButton.Enabled:=FRegionButton.Enabled;
-    if FOverlay<>nil then begin FOverlay.Place(FRegion,BarY);if FOverlay.Tools.Visible then FOverlay.Tools.BringToFront;end;
+    if FOverlay<>nil then begin FOverlay.Place(FRegion,BarY);if FOverlay.Tools.Visible and not FRefreshingLanguage then FOverlay.Tools.BringToFront;end;
+end;
+procedure TRegionPicker.RefreshLanguage(SourceLanguage:TAppLanguage);
+var P,I:Integer;Suffix,Prefix:string;Remaining,NowTick:QWord;TimeSuffix:Boolean;
+  procedure RefreshMenu(Root:TMenuItem);
+  var N:Integer;
+  begin
+   // Countdown menu entries are generated values, not dictionary keys.
+   for N:=0 to Root.Count-1 do begin
+    if Root[N].Tag in[201..210]then Root[N].Caption:=IntToStr(Root[N].Tag-200)+Tr(' 秒');
+    if Root[N].Count>0 then RefreshMenu(Root[N]);
+   end;
+  end;
+  procedure RepaintPopup(Popup:TRecordingMenuWindow);
+  begin if Popup=nil then Exit;Popup.Invalidate;RepaintPopup(Popup.FChild);end;
+begin
+ // Relabel existing controls only. Do not call ShowPicker/UpdateSession or
+ // recreate any HWND: a recording, drawing gesture and hidden bar stay intact.
+ Caption:=Tr('区域框');FStartCaption:=TrFrom(FStartCaption,SourceLanguage);
+ RelocalizeUI(FHeader,SourceLanguage);RelocalizeUI(FGrip,SourceLanguage);
+ RelocalizeMenu(FMenu.Items,SourceLanguage);RelocalizeMenu(FSizeMenu.Items,SourceLanguage);RelocalizeMenu(FAlphaMenu.Items,SourceLanguage);
+ RefreshMenu(FMenu.Items);RefreshMenu(FSizeMenu.Items);RefreshMenu(FAlphaMenu.Items);
+ P:=LastDelimiter(' ',FStatus);TimeSuffix:=P>0;
+ Suffix:=Copy(FStatus,P+1,MaxInt);
+ if Pos(':',Suffix)=0 then TimeSuffix:=False;
+ for I:=1 to Length(Suffix)do if not(Suffix[I]in['0'..'9',':'])then TimeSuffix:=False;
+ if TimeSuffix then begin Prefix:=Copy(FStatus,1,P-1);FStatus:=TrFrom(Prefix,SourceLanguage)+' '+Suffix;end
+ else FStatus:=TrFrom(FStatus,SourceLanguage);
+ FMenuButton.Hint:=Tr('菜单');FRegionButton.Hint:=Tr('重新选择区域');
+ FPresetButton.Hint:=Tr('尺寸');FAlphaButton.Hint:=Tr('工具条不透明度');
+ FFullButton.Caption:=Tr('全屏幕');FFullButton.Hint:=Tr('全屏幕');
+ FStartButton.Hint:=Tr('开始 / 停止');
+ if FPaused then FStopButton.Hint:=Tr('继续')else FStopButton.Hint:=Tr('暂停');
+ FLiveCopyButton.Caption:=Tr('复制直播地址');FLiveCopyButton.Hint:=Tr('复制直播地址');
+ FShotButton.Hint:=Tr('截取当前区域');FDrawButton.Hint:=Tr('绘制模式 Ctrl+Alt+D');FCancelButton.Hint:=Tr('关闭选框');
+ if FLiveAutoHideButton<>nil then begin
+  if FLiveAutoHide then FLiveAutoHideButton.Hint:=Tr('自动隐藏工具条：已开启')
+  else FLiveAutoHideButton.Hint:=Tr('自动隐藏工具条：已关闭');
+ end;
+ if FCountdown>0 then begin
+  NowTick:=GetTickCount64;Remaining:=0;if FCountdown>NowTick then Remaining:=(FCountdown-NowTick+999)div 1000;
+  FStartButton.Caption:=IntToStr(Remaining)+Tr(' 秒');
+ end else if FIsLive then begin
+  if FActive then FStartButton.Caption:=Tr('停止直播')else FStartButton.Caption:=Tr('开始推流');
+ end else if not FActive then FStartButton.Caption:='REC';
+ if FActive then begin
+  if FIsLive then FStartItem.Caption:=Tr('停止直播')
+  else if FPaused then FStartItem.Caption:=Tr('继续')else FStartItem.Caption:=Tr('暂停');
+ end else FStartItem.Caption:=FStartCaption;
+ if FOverlay<>nil then begin RelocalizeUI(FOverlay,SourceLanguage);RelocalizeUI(FOverlay.Tools,SourceLanguage);end;
+ FRefreshingLanguage:=True;
+ try LayoutBar;finally FRefreshingLanguage:=False;end;
+ FHeader.Invalidate;Invalidate;
+ if FCanvasMenu<>nil then RepaintPopup(TRecordingMenuWindow(FCanvasMenu));
 end;
 Procedure TRegionPicker.ShowPicker;
 Begin
