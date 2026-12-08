@@ -59,6 +59,7 @@ type
   end;
 
 implementation
+uses V16Scrollbars;
 
 const
   ScrollProperty='OWC.V16.ScrollBox';
@@ -203,20 +204,10 @@ begin
 end;
 
 procedure TV16ScrollBox.DrawScrollbar(DC:HDC);
-var C:TCanvas;Bar,Track,Thumb:TRect;W,X:Integer;
+var Bar,Track,Thumb:TRect;
 begin
   if not ScrollbarGeometry(Bar,Track,Thumb)then Exit;
-  C:=TCanvas.Create;
-  try
-    C.Handle:=DC;C.Brush.Color:=Color;C.Pen.Style:=psClear;C.FillRect(Bar);
-    // Only the visible thumb is slimmed; the full native track remains an
-    // accessible hit target for dragging and page clicks.
-    W:=Max(2,D(4));if FHover or FDragging then W:=Max(2,D(6));W:=Min(W,Bar.Right-Bar.Left-2);
-    X:=(Bar.Left+Bar.Right-W)div 2;Thumb.Left:=X;Thumb.Right:=X+W;
-    C.Brush.Color:=$DACEc5;if FHover then C.Brush.Color:=$BFAA9D;if FDragging then C.Brush.Color:=$AF917E;
-    C.RoundRect(Thumb.Left,Thumb.Top,Thumb.Right,Thumb.Bottom,W,W);
-    C.Handle:=0;
-  finally C.Free;end;
+  DrawV16Scrollbar(DC,Bar,Thumb,Color,D(96),FHover,FDragging);
 end;
 
 procedure TV16ScrollBox.PaintScrollbar;

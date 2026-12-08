@@ -503,6 +503,11 @@ begin
   SendMessageW(Clock.Handle,WM_PRINTCLIENT,WPARAM(Bitmap.Canvas.Handle),PRF_CLIENT or PRF_ERASEBKGND);
   Check(Bitmap.Canvas.Pixels[MulDiv(200,PPI,96),MulDiv(42,PPI,96)]=V16Background,
     'clock enabled-count row matches the workspace background under native themes at '+IntToStr(PPI));
+  Bitmap.SetSize(Nav.Parent.ClientWidth,Nav.Parent.ClientHeight);
+  Bitmap.Canvas.Brush.Color:=clFuchsia;Bitmap.Canvas.FillRect(Nav.Parent.ClientRect);
+  SendMessageW(Nav.Parent.Handle,WM_PRINTCLIENT,WPARAM(Bitmap.Canvas.Handle),PRF_CLIENT or PRF_ERASEBKGND);
+  Check(Bitmap.Canvas.Pixels[MulDiv(20,PPI,96),Bitmap.Height-MulDiv(18,PPI,96)]=V16Sidebar,
+    'sidebar bottom matches its navigation background at '+IntToStr(PPI));
 end;
 function SystemCursorSignature:QWord;
 var K,I:Integer;Info:TIconInfo;BI:TBitmapInfo;B:Windows.BITMAP;DC:HDC;Data:array of Byte;H:HCURSOR;

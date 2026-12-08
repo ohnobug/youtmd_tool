@@ -338,13 +338,13 @@ var Side,Titlebar:TPanel;RecBody,LiveBody,KeysBody:TScrollBox;Logo:TPaintBox;Sho
 begin
   inherited CreateNew(AOwner);FInitializing:=True;FMediaDirty:=True;FValue:=Config;FTools:=LoadToolsConfig;FMediaFolder:=FTools.RecordDir;Caption:=ProductName;BorderStyle:=bsNone;ShowInTaskbar:=stAlways;Position:=poScreenCenter;
   Font.Name:='Microsoft YaHei UI';Font.Height:=-13;Font.Color:=V16Text;Color:=V16Background;ClientWidth:=720;ClientHeight:=540;DoubleBuffered:=True;OnCloseQuery:=@DiscardOnClose;
-  Titlebar:=TPanel.Create(Self);Titlebar.Parent:=Self;Titlebar.SetBounds(0,0,720,31);Titlebar.BevelOuter:=bvNone;Titlebar.Color:=clWhite;Titlebar.OnMouseDown:=@MoveTitle;
+  Titlebar:=TPanel.Create(Self);Titlebar.Parent:=Self;Titlebar.SetBounds(0,0,720,31);Titlebar.BevelOuter:=bvNone;Titlebar.Color:=clWhite;Titlebar.ParentBackground:=False;Titlebar.OnMouseDown:=@MoveTitle;
   with LabelAt(Titlebar,ProductName,12,7)do begin Font.Height:=-12;OnMouseDown:=@MoveTitle;end;
   BorderIcons:=[biSystemMenu,biMinimize];
   with TV16Button(ButtonAt(Titlebar,Tr('最小化'),638,1,40,@Minimize))do begin Name:='WindowMinimize';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgMinimize;Hint:=Tr('最小化');ShowHint:=True;end;
   with TV16Button(ButtonAt(Titlebar,Tr('关闭'),678,1,40,@Cancel))do begin Name:='WindowClose';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgClose;Hint:=Tr('关闭窗口');ShowHint:=True;end;
 
-  Side:=TPanel.Create(Self);Side.Parent:=Self;Side.SetBounds(0,31,127,509);Side.BevelOuter:=bvNone;Side.Color:=V16Sidebar;
+  Side:=TPanel.Create(Self);Side.Parent:=Self;Side.SetBounds(0,31,127,509);Side.BevelOuter:=bvNone;Side.Color:=V16Sidebar;Side.ParentBackground:=False;
   Logo:=TPaintBox.Create(Self);Logo.Parent:=Side;Logo.SetBounds(9,8,27,27);Logo.OnPaint:=@PaintLogo;
   with LabelAt(Side,ProductName,41,14)do begin Font.Height:=-14;Font.Style:=[fsBold];end;
   FNavigation:=TListBox.Create(Self);FNavigation.Parent:=Side;FNavigation.SetBounds(5,51,116,411);FNavigation.BorderStyle:=bsNone;FNavigation.Color:=Side.Color;
@@ -353,7 +353,7 @@ begin
   for I:=0 to 9 do FNavigation.Items.Add(Tr(Navs[I]));
   FTitle:=LabelAt(Self,Tr('录像列表'),137,43);FTitle.Font.Height:=-20;FTitle.Font.Style:=[fsBold];
   FHeadCount:=LabelAt(Self,'',235,49);FHeadCount.Font.Height:=-12;FHeadCount.Font.Color:=V16Muted;
-  FHeadActions:=TPanel.Create(Self);FHeadActions.Parent:=Self;FHeadActions.SetBounds(527,40,182,32);FHeadActions.BevelOuter:=bvNone;FHeadActions.Color:=V16Background;
+  FHeadActions:=TPanel.Create(Self);FHeadActions.Parent:=Self;FHeadActions.SetBounds(527,40,182,32);FHeadActions.BevelOuter:=bvNone;FHeadActions.Color:=V16Background;FHeadActions.ParentBackground:=False;
   FPages:=TV16PageControl.Create(Self);FPages.Parent:=Self;FPages.SetBounds(133,78,580,413);FPages.ShowTabs:=False;FPages.Style:=tsFlatButtons;
   FMediaPage:=Page(Tr('文件'));Shot:=Page(Tr('截屏'));Rec:=Page(Tr('录屏'));Live:=Page(Tr('直播'));Share:=Page(Tr('共享'));Cur:=Page(Tr('鼠标'));Clock:=Page(Tr('时钟'));Keys:=Page(Tr('快捷键'));About:=Page(Tr('关于'));
   LiveBody:=TV16ScrollBox.Create(Self);LiveBody.Parent:=Live;LiveBody.Align:=alClient;LiveBody.BorderStyle:=bsNone;LiveBody.Color:=V16Background;LiveBody.HorzScrollBar.Visible:=False;
@@ -421,7 +421,7 @@ begin
   FLanguage.Items.Add(Tr('跟随系统'));for Language:=Low(TAppLanguage)to High(TAppLanguage)do FLanguage.Items.Add(LanguageNames[Language]);
   FLanguageOriginal:=SavedLanguagePreference;SelectLanguageChoice(FLanguageOriginal);
   Small(Options,Tr('重启软件后生效'),12,80);
-  FFooter:=TPanel.Create(Self);FFooter.Parent:=Self;FFooter.SetBounds(127,491,593,49);FFooter.BevelOuter:=bvNone;FFooter.Color:=clWhite;
+  FFooter:=TPanel.Create(Self);FFooter.Parent:=Self;FFooter.SetBounds(127,491,593,49);FFooter.BevelOuter:=bvNone;FFooter.Color:=clWhite;FFooter.ParentBackground:=False;
   FError:=LabelAt(FFooter,'',10,16);FError.Name:='SettingsStatus';FError.AutoSize:=False;FError.Width:=350;FError.Font.Color:=V16Muted;
   FCancel:=ButtonAt(FFooter,Tr('取消'),484,9,46,@Cancel);FSave:=ButtonAt(FFooter,Tr('保存'),536,9,46,@Accept);FSave.Name:='SettingsSave';FCancel.Name:='SettingsCancel';TV16Button(FSave).Primary:=True;FSave.Default:=True;FCancel.Cancel:=True;
   FAboutBack:=ButtonAt(FFooter,Tr('返回录像列表'),10,9,98,@BackToFiles);

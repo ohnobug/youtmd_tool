@@ -1,7 +1,7 @@
 unit V16Style;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses AppLanguage, Classes,SysUtils,Types,Math,Windows,Graphics,Controls,StdCtrls,ExtCtrls,LMessages,LCLType,Forms,Spin,CommCtrl,ComCtrls;
+uses AppLanguage, Classes,SysUtils,Types,Math,Windows,Graphics,Controls,StdCtrls,ExtCtrls,LMessages,LCLType,Forms,Spin,CommCtrl,ComCtrls,V16Scrollbars;
 const
   V16Background=TColor($FBF8F6);V16Sidebar=TColor($F8F3F0);
   V16Border=TColor($EFE8E3);V16InputBorder=TColor($E9E1DB);
@@ -20,9 +20,11 @@ type
   public property Value:Integer read GetValue;
   end;
   TV16ListView=class(TListView)
-  private FOldProc:Pointer;
+  private FOldProc:Pointer;FScrollbar:TV16NativeScrollbar;
+    function GetScrollbarDragging:Boolean;
     procedure DrawBackground(DC:HDC);
   protected procedure CreateWnd;override;procedure DestroyWnd;override;
+  public property ScrollbarDragging:Boolean read GetScrollbarDragging;
   end;
   TV16PageControl=class(TPageControl)
   private FOldProc:Pointer;procedure Draw(DC:HDC);procedure DrawFrame(DC:HDC);
@@ -182,12 +184,16 @@ begin
   FOldProc:=Pointer(SetWindowLongPtrW(Handle,GWLP_WNDPROC,PtrInt(@StyledProc)));
   SendMessageW(Handle,LVM_SETBKCOLOR,0,ColorToRGB(Color));
   SendMessageW(Handle,LVM_SETTEXTBKCOLOR,0,ColorToRGB(Color));
+  FScrollbar:=TV16NativeScrollbar.Create(Self);
 end;
 procedure TV16ListView.DestroyWnd;
 begin
+  FreeAndNil(FScrollbar);
   if HandleAllocated then begin SetWindowLongPtrW(Handle,GWLP_WNDPROC,PtrInt(FOldProc));RemovePropW(Handle,'OWC.V16.Style');end;
   FOldProc:=nil;inherited;
 end;
+function TV16ListView.GetScrollbarDragging:Boolean;
+begin Result:=(FScrollbar<>nil)and FScrollbar.Dragging;end;
 procedure TV16ListView.DrawBackground(DC:HDC);
 var R:TRect;B:HBRUSH;
 begin

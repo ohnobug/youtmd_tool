@@ -1,8 +1,8 @@
 program MediaActionsTests;
 {$mode objfpc}{$H+}{$codepage utf8}
 {$R ../app.res}
-uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,StdCtrls,ComCtrls,Menus,CommCtrl,
- RecordingListForm,RecordingLibrary,ToolsConfig,AppConfig,TestWindowIsolation;
+uses Interfaces,Forms,Classes,SysUtils,Math,Types,Windows,Graphics,Controls,StdCtrls,ComCtrls,Menus,CommCtrl,
+ RecordingListForm,RecordingLibrary,ToolsConfig,AppConfig,TestWindowIsolation,V16Scrollbars;
 type
  TMediaFixture=class(TRecordingListForm)
  public Confirmed,RecycleFails:Boolean;ConfirmCalls,RecycleCalls,OpenCalls,PropertyCalls,Errors:Integer;
@@ -14,7 +14,7 @@ type
  end;
 var F:TMediaFixture;List:TListView;OpenItem,DeleteItem,PropertiesItem:TMenuItem;Search:TEdit;
  Base,Previous,ShotA,ShotB,MovieA,MovieB,Neighbor:string;Config:TDesktopToolsConfig;I,J,PPI,Checks,Before,Rows,Total:Integer;
- P:TPoint;R,Overlap:TRect;Handled:Boolean;Key:Word;Hook:HHOOK;Kind:TMediaKind;L:TRecordingLibrary;
+ P:TPoint;R,Overlap,Bar,Track,Thumb:TRect;Handled:Boolean;Key:Word;Hook:HHOOK;Kind:TMediaKind;L:TRecordingLibrary;Skin:TV16NativeScrollbar;
 procedure Check(OK:Boolean;const S:string);
 begin Inc(Checks);if not OK then raise Exception.Create(S);WriteLn('PASS ',S);Flush(Output);end;
 function NoActivate(Code:Integer;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
@@ -83,6 +83,22 @@ begin
    F.AutoAdjustLayout(lapAutoAdjustForDPI,F.PixelsPerInch,96,1,1);F.SelectKind(mkScreenshot);F.Reload(Config.RecordDir,'',ShotA);Application.ProcessMessages;Rows:=List.Items.Count;Neighbor:=TRecordingEntry(List.Items[1].Data).FileName;F.Confirmed:=True;Before:=F.OpenCalls;ClickDelete(List.Items[0]);
    Check((List.Items.Count=Rows-1)and not FileExists(F.Recycled)and not IndexHas(F.Recycled),'per-row delete removes the real fixture and its single-JSON entry');Check(F.CurrentFile=Neighbor,'successful delete selects the adjacent surviving row');List.OnDblClick(List);Check(F.OpenCalls=Before,'delete mouse sequence cannot accidentally open an image');
    F.SelectKind(mkRecording);F.Reload(Config.RecordDir,MovieB,MovieA);Check(RowFor(MovieB)=nil,'currently recording output is absent from actionable rows');ContextOn(RowFor(MovieA));F.Confirmed:=True;DeleteItem.Click;Check(not FileExists(MovieA)and not IndexHas(MovieA),'recording context Delete uses the same real file/index pipeline');
+   for I:=0 to 24 do CreateMedia(Config.RecordDir+'\scroll-fixture-'+IntToStr(I)+'.png');
+   F.SelectKind(mkScreenshot);F.Reload(Config.RecordDir,'','');F.RefreshViewport;
+   SendMessageW(List.Handle,LVM_ENSUREVISIBLE,0,0);Application.ProcessMessages;
+   Skin:=TV16NativeScrollbar(GetPropW(List.Handle,'OWC.V16.ScrollSkin'));
+   Check((Skin<>nil)and Skin.Geometry(Bar,Track,Thumb),'the actual owner-drawn media list uses the capsule scrollbar');
+   GetWindowRect(List.Handle,R);Before:=F.ConfirmCalls;Rows:=List.TopItem.Index;
+   SendMessageW(List.Handle,WM_NCLBUTTONDOWN,HTVSCROLL,
+     LPARAM(Word(R.Left+(Bar.Left+Bar.Right)div 2))or(LPARAM(Word(R.Top+(Thumb.Top+Thumb.Bottom)div 2))shl 16));
+   Check(Skin.Dragging,'media action subclass passes the native thumb press to scrolling');
+   // Cross a real Delete cell while the thumb owns capture. Its row handlers
+   // must not intercept the move or treat the release as a delete gesture.
+   P:=ActionPoint(List.Items[Min(List.Items.Count-1,8)]);
+   SendMessageW(List.Handle,WM_MOUSEMOVE,MK_LBUTTON,LPARAM(Word(P.X))or(LPARAM(Word(P.Y))shl 16));
+   SendMessageW(List.Handle,WM_LBUTTONUP,0,LPARAM(Word(P.X))or(LPARAM(Word(P.Y))shl 16));
+   Check(not Skin.Dragging and(List.TopItem.Index>Rows),'media scrollbar drag moves rows even across the Delete column');
+   Check(F.ConfirmCalls=Before,'scrollbar drag and release never invoke deletion');
    Check(TestApplicationWindowIsolated and TestDesktopWidgetsMatch,'all desktop services and application proxy remain isolated');WriteLn('PASS ',Checks,' native media action, confirmation, file/index and DPI checks');
   finally F.Free;UnhookWindowsHookEx(Hook);HideTestApplicationWindow;StopTestDesktopServices;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));end;
  except on E:Exception do begin WriteLn('FAIL ',E.Message);DumpExceptionBackTrace(Output);Halt(1);end;end;

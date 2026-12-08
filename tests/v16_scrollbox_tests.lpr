@@ -45,11 +45,11 @@ begin
  PrintBox(C,'scroll-idle-'+IntToStr(DPI)+'.png');
  Y:=(Thumb.Top+Thumb.Bottom)div 2;Ink:=0;
  for X:=Bar.Left to Bar.Right-1 do if Bitmap.Canvas.Pixels[X,Y]<>C.Color then Inc(Ink);
- Check((Ink>0)and(Ink<=MulDiv(4,DPI,96)),'idle thumb stays within four logical pixels at '+IntToStr(DPI));
+ Check((Ink>0)and(Ink<=MulDiv(3,DPI,96)),'idle thumb stays within three logical pixels at '+IntToStr(DPI));
  SendMessageW(C.Handle,WM_NCMOUSEMOVE,HTVSCROLL,PointParam(Bounds.Left+(Bar.Left+Bar.Right)div 2,Bounds.Top+Y));
  PrintBox(C,'scroll-hover-'+IntToStr(DPI)+'.png');Ink:=0;
  for X:=Bar.Left to Bar.Right-1 do if Bitmap.Canvas.Pixels[X,Y]<>C.Color then Inc(Ink);
- Check((Ink>0)and(Ink<=MulDiv(6,DPI,96)),'hover thumb stays within six logical pixels at '+IntToStr(DPI));
+ Check((Ink>0)and(Ink<=MulDiv(5,DPI,96)),'hover thumb stays within five logical pixels at '+IntToStr(DPI));
  for X:=Bar.Left to Bar.Right-1 do
   Check((Bitmap.Canvas.Pixels[X,Bar.Top]=C.Color)and(Bitmap.Canvas.Pixels[X,Bar.Bottom-1]=C.Color),
    'track ends retain page color without native arrows at '+IntToStr(DPI));

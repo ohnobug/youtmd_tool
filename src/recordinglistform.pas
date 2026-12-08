@@ -83,6 +83,7 @@ function MediaListProcedure(Wnd:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM):LRESULT;stdca
 var View:TMediaListView;P:TPoint;Hit:Boolean;Root:HWND;
 begin
  View:=TMediaListView(GetPropW(Wnd,'OWC.MediaActionList'));if View=nil then Exit(DefWindowProcW(Wnd,Msg,WP,LP));
+ if View.ScrollbarDragging then Exit(CallWindowProcW(View.NativeProcedure,Wnd,Msg,WP,LP));
  P:=Types.Point(SmallInt(Word(LP and $FFFF)),SmallInt(Word((LP shr 16)and $FFFF)));
  Hit:=False;if(Msg=WM_LBUTTONDOWN)or(Msg=WM_LBUTTONUP)or(Msg=WM_LBUTTONDBLCLK)or(Msg=WM_MOUSEMOVE)then if Assigned(View.OnActionHit)then Hit:=View.OnActionHit(P);
  if(Msg=WM_LBUTTONDOWN)and Hit then begin
@@ -127,13 +128,13 @@ begin
   ClientWidth:=840; ClientHeight:=520; Color:=V16Background; Font.Name:='Microsoft YaHei UI'; Font.Size:=10;
   Constraints.MinWidth:=720; Constraints.MinHeight:=400; OnClose:=@CloseList;
   FLibrary:=TRecordingLibrary.Create(ConfigFileName);
-  Panel:=TPanel.Create(Self); Panel.Parent:=Self; Panel.Align:=alTop; Panel.Height:=100; Panel.BevelOuter:=bvNone;
+  Panel:=TPanel.Create(Self); Panel.Parent:=Self; Panel.Align:=alTop; Panel.Height:=100; Panel.BevelOuter:=bvNone;Panel.ParentBackground:=False;
   FHeader:=Panel;
   L:=TLabel.Create(Self); L.Parent:=Panel; L.Caption:=Tr('截图与录像'); L.Font.Size:=20; L.Font.Style:=[fsBold]; L.SetBounds(24,16,280,32);
   FSubtitle:=TLabel.Create(Self); FSubtitle.Parent:=Panel; FSubtitle.SetBounds(24,60,680,24); FSubtitle.Font.Color:=$00675B51; FSubtitle.AutoSize:=False;
-  FSearchPanel:=TPanel.Create(Self);FSearchPanel.Parent:=Self;FSearchPanel.Align:=alTop;FSearchPanel.Height:=38;FSearchPanel.BevelOuter:=bvNone;
+  FSearchPanel:=TPanel.Create(Self);FSearchPanel.Parent:=Self;FSearchPanel.Align:=alTop;FSearchPanel.Height:=38;FSearchPanel.BevelOuter:=bvNone;FSearchPanel.ParentBackground:=False;
   FSearch:=V16Edit(Self,FSearchPanel,'',8,4,290);FSearch.TextHint:=Tr('搜索文件名');FSearch.OnChange:=@SearchChanged;
-  Panel:=TPanel.Create(Self); Panel.Parent:=Self; Panel.Align:=alBottom; Panel.Height:=48; Panel.BevelOuter:=bvNone;FBottom:=Panel;Panel.Color:=clWhite;
+  Panel:=TPanel.Create(Self); Panel.Parent:=Self; Panel.Align:=alBottom; Panel.Height:=48; Panel.BevelOuter:=bvNone;FBottom:=Panel;Panel.Color:=clWhite;Panel.ParentBackground:=False;
   FPlay:=TV16Button.Create(Self); FPlay.Parent:=Panel; FPlay.Caption:=Tr('播放录像'); FPlay.SetBounds(510,9,72,31); FPlay.OnClick:=@PlayClicked;TV16Button(FPlay).Primary:=True;
   FShowFile:=TV16Button.Create(Self); FShowFile.Parent:=Panel; FShowFile.Caption:=Tr('在文件夹中显示'); FShowFile.SetBounds(393,9,111,31); FShowFile.OnClick:=@ShowFileClicked;
   B:=TV16Button.Create(Self); B.Parent:=Panel; B.Caption:=Tr('刷新'); B.SetBounds(258,10,51,31); B.OnClick:=@RefreshClicked;FRefresh:=B;
