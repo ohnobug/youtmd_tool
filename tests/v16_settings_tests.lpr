@@ -497,6 +497,12 @@ begin
   Bitmap.Canvas.Brush.Color:=clFuchsia;Bitmap.Canvas.FillRect(R);
   SendMessageW(Pages.Handle,WM_PRINTCLIENT,WPARAM(Bitmap.Canvas.Handle),PRF_CLIENT);
   Check((Bitmap.Canvas.Pixels[R.Right-2,R.Bottom div 2]=V16Background)and(Bitmap.Canvas.Pixels[R.Right div 2,R.Bottom-2]=V16Background),'full native page surface has no gray right/bottom gutter at '+IntToStr(PPI));
+  F.SelectToolPage(7);Application.ProcessMessages;
+  Bitmap.SetSize(Clock.ClientWidth,Clock.ClientHeight);
+  Bitmap.Canvas.Brush.Color:=clFuchsia;Bitmap.Canvas.FillRect(Clock.ClientRect);
+  SendMessageW(Clock.Handle,WM_PRINTCLIENT,WPARAM(Bitmap.Canvas.Handle),PRF_CLIENT or PRF_ERASEBKGND);
+  Check(Bitmap.Canvas.Pixels[MulDiv(200,PPI,96),MulDiv(42,PPI,96)]=V16Background,
+    'clock enabled-count row matches the workspace background under native themes at '+IntToStr(PPI));
 end;
 function SystemCursorSignature:QWord;
 var K,I:Integer;Info:TIconInfo;BI:TBitmapInfo;B:Windows.BITMAP;DC:HDC;Data:array of Byte;H:HCURSOR;

@@ -163,6 +163,9 @@ Begin
   inherited Create(AOwner);
   BevelOuter := bvNone;
   Color := V16Background;
+  // Paint the page color directly; themed tab parents otherwise supply a
+  // system-gray surface between the cards during normal window painting.
+  ParentBackground := False;
   Font.Name := 'Microsoft YaHei UI';
   Font.Height := -13;
 End;

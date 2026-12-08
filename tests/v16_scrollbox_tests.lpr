@@ -1,5 +1,6 @@
 program V16ScrollBoxTests;
 {$mode objfpc}{$H+}{$codepage utf8}
+{$R ../app.res}
 uses Interfaces,Forms,Classes,SysUtils,Types,Math,Windows,Controls,ExtCtrls,StdCtrls,
   Graphics,LMessages,V16ScrollBox,TestWindowIsolation;
 
@@ -35,6 +36,26 @@ begin
  PNG.Assign(Bitmap);PNG.SaveToFile('lib\scroll-ui-fix\'+Name);
 end;
 
+procedure CheckScrollbarSkin(C:TTestScrollBox;DPI:Integer);
+var Bar,Track,Thumb:TRect;Bounds:Windows.TRect;X,Y,Ink:Integer;
+begin
+ Check(C.ScrollbarGeometry(Bar,Track,Thumb),'skin fixture has scrollable content');
+ GetWindowRect(C.Handle,Bounds);
+ SendMessageW(C.Handle,$02A2,0,0);
+ PrintBox(C,'scroll-idle-'+IntToStr(DPI)+'.png');
+ Y:=(Thumb.Top+Thumb.Bottom)div 2;Ink:=0;
+ for X:=Bar.Left to Bar.Right-1 do if Bitmap.Canvas.Pixels[X,Y]<>C.Color then Inc(Ink);
+ Check((Ink>0)and(Ink<=MulDiv(4,DPI,96)),'idle thumb stays within four logical pixels at '+IntToStr(DPI));
+ SendMessageW(C.Handle,WM_NCMOUSEMOVE,HTVSCROLL,PointParam(Bounds.Left+(Bar.Left+Bar.Right)div 2,Bounds.Top+Y));
+ PrintBox(C,'scroll-hover-'+IntToStr(DPI)+'.png');Ink:=0;
+ for X:=Bar.Left to Bar.Right-1 do if Bitmap.Canvas.Pixels[X,Y]<>C.Color then Inc(Ink);
+ Check((Ink>0)and(Ink<=MulDiv(6,DPI,96)),'hover thumb stays within six logical pixels at '+IntToStr(DPI));
+ for X:=Bar.Left to Bar.Right-1 do
+  Check((Bitmap.Canvas.Pixels[X,Bar.Top]=C.Color)and(Bitmap.Canvas.Pixels[X,Bar.Bottom-1]=C.Color),
+   'track ends retain page color without native arrows at '+IntToStr(DPI));
+ SendMessageW(C.Handle,$02A2,0,0);
+end;
+
 begin
  try
   Application.Initialize;HideTestApplicationWindow;F:=TForm.CreateNew(nil);Bitmap:=TBitmap.Create;PNG:=TPortableNetworkGraphic.Create;
@@ -66,6 +87,7 @@ begin
    Check(Gap=16,'the real final child window leaves 16px visible at the bottom');
    Check(Box.ScrollbarGeometry(B,Track,Thumb),'overflow has a native-area custom thumb');
    Check((Thumb.Bottom=Track.Bottom)and(Thumb.Top>=Track.Top),'thumb geometry reaches the same bottom as Position');
+   CheckScrollbarSkin(Box,96);
    PrintBox(Box,'scroll-bottom-96.png');
    GetWindowRect(Box.Handle,WindowBounds);
    P:=Types.Point((B.Left+B.Right)div 2,(Thumb.Top+Thumb.Bottom)div 2);
@@ -103,6 +125,7 @@ begin
     Box.VertScrollBar.Position:=0;Box.Wheel(-120);Pump(150);Target:=MulDiv(54,PPI,96);
     Check(Box.VertScrollBar.Position=Target,'wheel distance scales at '+IntToStr(PPI)+' DPI');
     Check(Box.ScrollbarGeometry(B,Track,Thumb)and(Thumb.Bottom-Thumb.Top>=MulDiv(24,PPI,96)),'thumb minimum hit size scales at '+IntToStr(PPI)+' DPI');
+    CheckScrollbarSkin(Box,PPI);
     PrintBox(Box,'scroll-middle-'+IntToStr(PPI)+'.png');
    end;
    F.AutoAdjustLayout(lapAutoAdjustForDPI,F.PixelsPerInch,96,1,1);Pump(20);Box.RefreshScrollMetrics;Box.VertScrollBar.Position:=0;

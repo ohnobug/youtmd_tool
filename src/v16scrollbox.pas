@@ -77,7 +77,7 @@ begin
   Old:=C.FOldProc;
   if C.NativeMessage(Msg,WP,LP,Result)then Exit;
   Result:=CallWindowProcW(WNDPROC(Old),Wnd,Msg,WP,LP);
-  if(Msg=WM_NCPAINT)or(Msg=WM_PAINT)or(Msg=WM_STYLECHANGED)then begin
+  if(Msg=WM_NCPAINT)or(Msg=WM_PAINT)or(Msg=WM_NCACTIVATE)or(Msg=WM_STYLECHANGED)then begin
     C.PaintScrollbar;
     { Painting must never schedule another layout pass. In particular,
       UpdateScrollbars can itself invalidate the nonclient scrollbar. }
@@ -209,9 +209,11 @@ begin
   C:=TCanvas.Create;
   try
     C.Handle:=DC;C.Brush.Color:=Color;C.Pen.Style:=psClear;C.FillRect(Bar);
-    W:=Max(2,D(6));if FHover or FDragging then W:=Max(2,D(8));W:=Min(W,Bar.Right-Bar.Left-2);
+    // Only the visible thumb is slimmed; the full native track remains an
+    // accessible hit target for dragging and page clicks.
+    W:=Max(2,D(4));if FHover or FDragging then W:=Max(2,D(6));W:=Min(W,Bar.Right-Bar.Left-2);
     X:=(Bar.Left+Bar.Right-W)div 2;Thumb.Left:=X;Thumb.Right:=X+W;
-    C.Brush.Color:=$D4D0CC;if FHover then C.Brush.Color:=$BAB4AE;if FDragging then C.Brush.Color:=$A39B93;
+    C.Brush.Color:=$DACEc5;if FHover then C.Brush.Color:=$BFAA9D;if FDragging then C.Brush.Color:=$AF917E;
     C.RoundRect(Thumb.Left,Thumb.Top,Thumb.Right,Thumb.Bottom,W,W);
     C.Handle:=0;
   finally C.Free;end;
@@ -313,7 +315,13 @@ begin
     WM_NCHITTEST:begin P:=WindowPoint(LP,False);if ScrollbarGeometry(Bar,Track,Thumb)and PtInRect(Bar,P)then ResultValue:=HTVSCROLL else Result:=False;end;
     WM_NCLBUTTONDOWN,WM_NCLBUTTONDBLCLK:begin P:=WindowPoint(LP,False);if ScrollbarGeometry(Bar,Track,Thumb)and PtInRect(Bar,P)then PointerDown(P)else Result:=False;end;
     WM_NCMOUSEMOVE:begin
-      P:=WindowPoint(LP,False);PointerMove(P);FillChar(Event,SizeOf(Event),0);Event.cbSize:=SizeOf(Event);Event.dwFlags:=TME_LEAVE or $10;Event.hwndTrack:=Handle;TrackMouseEvent(Event);Result:=False;
+      P:=WindowPoint(LP,False);PointerMove(P);
+      if ScrollbarGeometry(Bar,Track,Thumb)and PtInRect(Bar,P)then begin
+        FillChar(Event,SizeOf(Event),0);Event.cbSize:=SizeOf(Event);
+        Event.dwFlags:=TME_LEAVE or $10;Event.hwndTrack:=Handle;TrackMouseEvent(Event);
+        // DefWindowProc paints its themed scrollbar on hover. The custom
+        // track owns this region, so do not let native arrows paint over it.
+      end else Result:=False;
     end;
     NonClientLeave:begin SetHover(False);end;
     WM_MOUSEMOVE:if FDragging then PointerMove(WindowPoint(LP,True))else Result:=False;
