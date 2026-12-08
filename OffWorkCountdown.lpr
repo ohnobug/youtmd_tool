@@ -4,7 +4,7 @@ program OffWorkCountdown;
 {$R app.res}
 
 uses
-  Interfaces, Forms, Windows, SysUtils, MainForm,AppLanguage,I18nUI;
+  Interfaces, Forms, Windows, SysUtils, MainForm,AppLanguage,I18nUI,AppDiagnostics;
 
 var Instance, RequestEvent: THandle; PreviewMode: Boolean;
 begin
@@ -28,6 +28,7 @@ begin
   end;
   Application.Scaled := True;
   Application.Initialize;
+  InstallApplicationDiagnostics;
   InitializeApplicationLanguage;
   Application.Title := ProductName;
 

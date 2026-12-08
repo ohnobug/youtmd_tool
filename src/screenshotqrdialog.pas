@@ -73,7 +73,7 @@ begin
  FCopy:=TV16Button.Create(Self);FCopy.Parent:=Footer;FCopy.Name:='QRCodeCopy';FCopy.Caption:=Tr('复制');FCopy.SetBounds(12,9,88,30);FCopy.Enabled:=False;FCopy.OnClick:=@CopyResult;
  FOpen:=TV16Button.Create(Self);FOpen.Parent:=Footer;FOpen.Name:='QRCodeOpenURL';FOpen.Caption:=Tr('打开链接');FOpen.SetBounds(108,9,96,30);FOpen.Enabled:=False;FOpen.OnClick:=@OpenResult;
  CloseButton:=TV16Button.Create(Self);CloseButton.Parent:=Footer;CloseButton.Caption:=Tr('关闭');CloseButton.SetBounds(360,9,88,30);CloseButton.Anchors:=[akTop,akRight];CloseButton.OnClick:=@CloseResult;CloseButton.Cancel:=True;
- FText:=TMemo.Create(Self);FText.Parent:=Self;FText.Name:='QRCodeText';FText.Align:=alClient;FText.BorderSpacing.Left:=12;FText.BorderSpacing.Right:=12;FText.BorderSpacing.Bottom:=4;FText.ReadOnly:=True;FText.ScrollBars:=ssAutoBoth;FText.WordWrap:=True;
+ FText:=TMemo.Create(Self);FText.Parent:=Self;FText.Name:='QRCodeText';FText.Text:='';FText.Align:=alClient;FText.BorderSpacing.Left:=12;FText.BorderSpacing.Right:=12;FText.BorderSpacing.Bottom:=4;FText.ReadOnly:=True;FText.ScrollBars:=ssAutoBoth;FText.WordWrap:=True;
  OnClose:=@Closing;
  try
   Worker:=TQRDecodeThread.Create(True);FWorker:=Worker;Worker.FreeOnTerminate:=False;Worker.Pixels:=SnapshotPixels(Image);Worker.Width:=Image.Width;Worker.Height:=Image.Height;

@@ -57,7 +57,7 @@
     <Target><Filename Value="bin/妮挺萌哒"/></Target>
     <SearchPaths><OtherUnitFiles Value="src"/><UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/></SearchPaths>
     <Parsing><SyntaxOptions><SyntaxMode Value="ObjFPC"/></SyntaxOptions></Parsing>
-    <CodeGeneration><Optimizations><OptimizationLevel Value="2"/></Optimizations></CodeGeneration>
+    <CodeGeneration><Optimizations><OptimizationLevel Value="1"/></Optimizations></CodeGeneration>
     <Linking><Debugging><GenerateDebugInfo Value="False"/></Debugging><LinkSmart Value="True"/><Options><Win32><GraphicApplication Value="True"/></Win32></Options></Linking>
   </CompilerOptions>
 </CONFIG>

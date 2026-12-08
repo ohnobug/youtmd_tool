@@ -195,12 +195,16 @@ begin
   Result.Bottom := Result.Top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
 end;
 function CaptureRectangle(const Bounds: TRect): TBitmap;
-var DC: HDC;
+var DC: HDC;W,H:Int64;
 begin
+  Result:=nil;W:=Int64(Bounds.Right)-Bounds.Left;H:=Int64(Bounds.Bottom)-Bounds.Top;
+  // A changing display configuration can briefly report an empty desktop.
+  // Skip capture before allocating a bitmap or requesting a screen DC.
+  if(W<=0)or(H<=0)or(W>MaxInt)or(H>MaxInt)or(W*H>MaxInt div 4)then Exit;
   Result := TBitmap.Create;
   try
     Result.PixelFormat := pf32bit;
-    Result.SetSize(Bounds.Right-Bounds.Left, Bounds.Bottom-Bounds.Top);
+    Result.SetSize(W,H);
     DC := GetDC(0);
     try
       if not BitBlt(Result.Canvas.Handle,0,0,Result.Width,Result.Height,DC,
@@ -218,7 +222,12 @@ begin
   PopupMode:=pmExplicit;PopupParent:=nil;
   FMode := Mode; FAction := caNone;
   if Source=nil then begin FBounds:=DesktopBounds;FDesktop:=CaptureRectangle(FBounds);end
-  else begin FBounds:=Types.Rect(SourceX,SourceY,SourceX+Source.Width,SourceY+Source.Height);FDesktop:=TBitmap.Create;FDesktop.Assign(Source);end;
+  else begin
+   FBounds:=Types.Rect(SourceX,SourceY,SourceX+Source.Width,SourceY+Source.Height);
+   if(Source.Width<=0)or(Source.Height<=0)then Exit;
+   FDesktop:=TBitmap.Create;FDesktop.Assign(Source);
+  end;
+  if(FDesktop=nil)or(FDesktop.Width<=0)or(FDesktop.Height<=0)then Exit;
   FDimmed:=CreateSelectionShade(FDesktop);
   BorderStyle := bsNone; ShowInTaskbar := stNever; FormStyle := fsStayOnTop;
   Scaled := False; Position := poDesigned; KeyPreview := True; DoubleBuffered := True;
@@ -435,12 +444,14 @@ begin
 end;
 function TScreenSelector.Execute(out Bounds:TRect; out Image:TBitmap):TCaptureAction;
 begin
-  Image:=nil; Result:=caNone;
+  Image:=nil;Bounds:=Types.Rect(0,0,0,0);Result:=caNone;
+  if(FDesktop=nil)or(FDesktop.Width<=0)or(FDesktop.Height<=0)or(FInspectorTimer=nil)then Exit;
   FInspectorTimer.Enabled:=FMode=smScreenshot;
   try
     if ShowModal<>mrOK then Exit;
   finally FInspectorTimer.Enabled:=False; end;
   Hide;
+  if(FSelection.Right<=FSelection.Left)or(FSelection.Bottom<=FSelection.Top)then Exit;
   Bounds:=FSelection; OffsetRect(Bounds,FBounds.Left,FBounds.Top);
   Result:=FAction;
   if FMode=smScreenshot then

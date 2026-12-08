@@ -14,7 +14,10 @@ type
   protected procedure WndProc(var M:TLMessage);override;
     procedure CreateWnd;override;procedure DestroyWnd;override;
   end;
-  TV16NumberEdit=class(TEdit)
+  TV16Edit=class(TEdit)
+  public constructor Create(AOwner:TComponent);override;
+  end;
+  TV16NumberEdit=class(TV16Edit)
   private FMinimum,FMaximum:Integer;
     function GetValue:Integer;
   public property Value:Integer read GetValue;
@@ -433,11 +436,18 @@ procedure TV16SpinEdit.CreateWnd;
 begin inherited;SetPropW(Handle,'OWC.V16.Style',THandle(Self));FOldProc:=Pointer(SetWindowLongPtrW(Handle,GWLP_WNDPROC,PtrInt(@StyledProc)));end;
 procedure TV16SpinEdit.DestroyWnd;
 begin if HandleAllocated then begin SetWindowLongPtrW(Handle,GWLP_WNDPROC,PtrInt(FOldProc));RemovePropW(Handle,'OWC.V16.Style');end;FOldProc:=nil;inherited;end;
+constructor TV16Edit.Create(AOwner:TComponent);
+begin
+ inherited Create(AOwner);
+ // An edit holds user data, never the component identifier. LCL's default
+ // csSetCaption copies Name into Text whenever both previous values are empty.
+ ControlStyle:=ControlStyle-[csSetCaption];
+end;
 function V16Edit(Owner:TComponent;Parent:TWinControl;const Value:string;X,Y,W:Integer):TEdit;
 var Frame:TV16Card;
 begin
   Frame:=TV16Card.Create(Owner);Frame.Parent:=Parent;Frame.InputFrame:=True;Frame.Radius:=5;Frame.SetBounds(X,Y,W,31);
-  Result:=TEdit.Create(Owner);Result.Parent:=Frame;Result.BorderStyle:=bsNone;Result.AutoSize:=False;Result.SetBounds(9,6,W-18,19);Result.Text:=Value;Result.Color:=clWhite;Result.OnEnter:=@Frame.FieldEnter;Result.OnExit:=@Frame.FieldExit;
+  Result:=TV16Edit.Create(Owner);Result.Parent:=Frame;Result.BorderStyle:=bsNone;Result.AutoSize:=False;Result.SetBounds(9,6,W-18,19);Result.Text:=Value;Result.Color:=clWhite;Result.OnEnter:=@Frame.FieldEnter;Result.OnExit:=@Frame.FieldExit;
 end;
 function TV16NumberEdit.GetValue:Integer;
 begin

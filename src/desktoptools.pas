@@ -15,6 +15,7 @@ type
     FRecorder:TScreenRecorder;
     FSelecting:Boolean;
     FHotkeyInputActive:Boolean;
+    FRegisteredHotkeyOwner:HWND;
     FCaptureRecordVisible,FCaptureLiveVisible:Boolean;
     FPreviousSelectorShow:TNotifyEvent;
     FHotkeyRoutes:array[0..5]of TGlobalActions;
@@ -124,7 +125,7 @@ type
   end;
 const HK_CAPTURE=31001;HK_RECORD=31002;HK_LIVE=31003;HK_RECORD_STOP=31004;HK_RECORD_PAUSE=31005;HK_LIVE_STOP=31006;
 implementation
-uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI;
+uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics;
 function NativeSetWindowDisplayAffinity(Wnd:HWND; Affinity:DWORD):BOOL;
   stdcall; external 'user32.dll' name 'SetWindowDisplayAffinity';
 procedure SavePNG(Image:TBitmap; const Path:string);
@@ -152,7 +153,7 @@ begin
   FOcrWindow.Font.Name:='Microsoft YaHei UI'; FOcrWindow.OnClose:=@CloseBar;
   Panel:=TPanel.Create(FOcrWindow); Panel.Parent:=FOcrWindow; Panel.Align:=alBottom; Panel.Height:=46;
   B:=TButton.Create(FOcrWindow); B.Parent:=Panel; B.Caption:=Tr('复制全部文本'); B.SetBounds(12,8,140,30); B.OnClick:=@CopyText;
-  FOcrMemo:=TMemo.Create(FOcrWindow); FOcrMemo.Name:='OCRResultText'; FOcrMemo.Parent:=FOcrWindow; FOcrMemo.Align:=alClient;
+  FOcrMemo:=TMemo.Create(FOcrWindow); FOcrMemo.Name:='OCRResultText';FOcrMemo.Text:=''; FOcrMemo.Parent:=FOcrWindow; FOcrMemo.Align:=alClient;
   FOcrMemo.ScrollBars:=ssAutoBoth; FOcrMemo.Font.Size:=11;
   if not FindCmdLineSwitch('preview')then Services.Clocks.OnConfigure:=@ConfigureClock;
 end;
@@ -179,11 +180,16 @@ procedure TDesktopTools.Notify(const S:string);
 begin if not FClosing and Assigned(FNotice) then FNotice(S); end;
 procedure TDesktopTools.UnregisterKeys;
 var I:Integer;
-begin for I:=HK_CAPTURE to HK_LIVE_STOP do Windows.UnregisterHotKey(FOwner.Handle,I);end;
+begin
+ if FRegisteredHotkeyOwner=0 then Exit;
+ for I:=HK_CAPTURE to HK_LIVE_STOP do Windows.UnregisterHotKey(FRegisteredHotkeyOwner,I);
+ FRegisteredHotkeyOwner:=0;
+end;
 function TDesktopTools.RegisterKeys:string;
 var Keys:array[0..5]of string;I,J,Slot:Integer;M,K:UINT;Error:string;
 begin
   UnregisterKeys;Result:='';if FHotkeyInputActive then Exit;
+  FRegisteredHotkeyOwner:=FOwner.Handle;
   for I:=0 to 5 do FHotkeyRoutes[I]:=[];
   if not ValidateToolsConfig(FConfig,Error)then Exit(Error);
   Keys[0]:=FConfig.ScreenshotKey;Keys[1]:=FConfig.RecordKey;Keys[2]:=FConfig.LiveKey;
@@ -194,7 +200,7 @@ begin
     Slot:=I;for J:=0 to I-1 do if(Keys[J]<>'')and HotkeysEqual(Keys[I],Keys[J])then begin Slot:=J;Break;end;
     if Slot<>I then begin Include(FHotkeyRoutes[Slot],TGlobalAction(I));Continue;end;
     Include(FHotkeyRoutes[I],TGlobalAction(I));
-    if not ParseHotkey(Keys[I],M,K) or not Windows.RegisterHotKey(FOwner.Handle,HK_CAPTURE+I,M or $4000,K) then
+    if not ParseHotkey(Keys[I],M,K) or not Windows.RegisterHotKey(FRegisteredHotkeyOwner,HK_CAPTURE+I,M or $4000,K) then
       Result:=Result+Keys[I]+Tr(' 已被占用或无法注册；请在相应功能设置中更换。')+LineEnding;
   end;
 end;
@@ -265,7 +271,7 @@ begin
      end;
     finally Image.Free;end;
    finally Selector.Free;FPreviousSelectorShow:=nil;end;
-  except on E:Exception do Notify(Tr('截屏失败：')+E.Message);end;
+  except on E:Exception do begin RecordApplicationException('capture',E);Notify(Tr('截屏失败：')+E.Message);end;end;
  finally
   { A modal selector may hide an owned topmost popup. Restore visibility only,
     never ShowPicker: that method resets Active/countdown/stream state. }
@@ -434,10 +440,10 @@ begin
  if LivePublisherActive then begin StopLiveClicked(nil);Exit;end;
  if Assigned(FLivePicker)then begin FLivePicker.RestoreVisibility;SyncLiveUI(lpsPreparing,'');Exit;end;
  try
-  R:=InitialLiveFrameRegion;FLivePicker:=CreateLivePicker(R);
+  R:=InitialLiveFrameRegion;if(R.Right<=R.Left)or(R.Bottom<=R.Top)then Exit;FLivePicker:=CreateLivePicker(R);
   FLivePicker.OnStart:=@StartPickedLive;FLivePicker.OnCancel:=@CancelPicker;FLivePicker.OnAction:=@RegionAction;
   FLivePicker.ShowPicker;SyncLiveUI(lpsPreparing,'');
- except on E:Exception do begin SyncLiveUI(lpsFailed,E.Message);Notify(Tr('直播失败：')+E.Message);end;end;
+ except on E:Exception do begin RecordApplicationException('live-picker',E);SyncLiveUI(lpsFailed,E.Message);Notify(Tr('直播失败：')+E.Message);end;end;
 end;
 procedure TDesktopTools.ReselectLiveRegion;
 var Selector:TScreenSelector;Image:TBitmap;R:TRect;
@@ -495,6 +501,7 @@ begin
     end;
     rcSnapshot:begin
       R:=Picker.Region; Image:=CaptureRectangle(R);
+      if Image=nil then Exit;
       try
         if FConfig.SaveScreenshotHistory then ArchiveScreenshot(Image,'');
         EditScreenshotAt(Image,Types.Point(R.Left,R.Top),@ScreenshotCommand);
@@ -507,7 +514,7 @@ begin
     end;
     rcFileList:ShowLibrary(nil);
     rcSettings:begin if not EnsureWorkspace then Exit;if IsLive then FWorkspace.SelectToolPage(4)else FWorkspace.SelectToolPage(3);FWorkspace.ShowRestored;WorkspacePageChanged(nil);end;
-    rcCopyRegion:begin Image:=CaptureRectangle(Picker.Region);try Clipboard.Assign(Image);finally Image.Free;end;end;
+    rcCopyRegion:begin Image:=CaptureRectangle(Picker.Region);if Image=nil then Exit;try Clipboard.Assign(Image);finally Image.Free;end;end;
     rcHideWorkspace:begin if FWorkspace<>nil then FWorkspace.Hide;RegisterKeys;end;
   end;
 end;
@@ -665,6 +672,11 @@ end;
 procedure TDesktopTools.Poll;
 var S:string; Seconds:QWord;LibraryIndex:TRecordingLibrary;
 begin
+  // Native HWNDs can be recreated by DPI, style or language changes. Windows
+  // releases registrations with the old owner; restore them at the next tick.
+  if not FClosing and not FHotkeyInputActive and FOwner.HandleAllocated and(FRegisteredHotkeyOwner<>FOwner.Handle)then begin
+    S:=RegisterKeys;if S<>''then Notify(S);
+  end;
   FRecorder.Poll; Seconds:=FRecorder.ElapsedMS div 1000;
   case FRecorder.State of
     rsRecording:S:=Tr('● 录制中'); rsPaused:S:=Tr('已暂停'); rsPausing:S:=Tr('正在暂停…');

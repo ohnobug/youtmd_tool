@@ -34,7 +34,7 @@ try {
         }
     }
     if (!$SkipLiveDll) {
-        & (Join-Path $compilerBin 'fpc.exe') '-Mobjfpc' '-Sh' '-Fusrc' '-FUlib\live-dll' '-FEbin' 'native\DesktopLive.lpr'
+        & (Join-Path $compilerBin 'fpc.exe') '-Mobjfpc' '-Sh' '-O-' '-O1' '-Fusrc' '-FUlib\live-dll' '-FEbin' 'native\DesktopLive.lpr'
         if ($LASTEXITCODE -ne 0) { throw '直播控制 DLL 编译失败' }
     }
     & (Join-Path $compilerBin 'windres.exe') '--preprocessor' (Join-Path $compilerBin 'cpp.exe') '-i' 'app.rc' '-o' 'app.res' '-O' 'res'
@@ -42,7 +42,9 @@ try {
     # Keep release units separate from compile-time synthetic capture tests.
     $productionUnits = "lib\production\$OutputName"
     New-Item -ItemType Directory -Force -Path $productionUnits | Out-Null
-    & (Join-Path $LazarusDir 'lazbuild.exe') "--lazarusdir=$LazarusDir" '--ws=win32' '--build-mode=Release' "--opt=-FU$productionUnits -obin/$OutputName.exe" 'OffWorkCountdown.lpi'
+    # FPC 3.2.2 Win64 -O2 miscompiles live-toolbar width into an uninitialized
+    # register. Reset additive optimizer flags before O1 and rebuild all units.
+    & (Join-Path $LazarusDir 'lazbuild.exe') "--lazarusdir=$LazarusDir" '--ws=win32' '--build-all' '--build-mode=Release' "--opt=-O- -O1 -FU$productionUnits -obin/$OutputName.exe" 'OffWorkCountdown.lpi'
     if ($LASTEXITCODE -ne 0) { throw '项目编译失败' }
     if ($Test) {
         & (Join-Path $compilerBin 'fpc.exe') '-Mobjfpc' '-Sh' '-Fusrc' '-FUlib\tests' '-FElib\test-bin' 'tests\clock_tests.lpr'
@@ -65,12 +67,13 @@ try {
         if ($LASTEXITCODE -ne 0) { throw '渲染测试编译失败' }
         & '.\lib\test-bin\composition_tests.exe'
         if ($LASTEXITCODE -ne 0) { throw 'DirectComposition 渲染测试失败' }
-        $lclFlags = @('-Mobjfpc','-Sh','-Fusrc',"-Fu$LazarusDir\lcl\units\x86_64-win64", "-Fu$LazarusDir\lcl\units\x86_64-win64\win32", "-Fu$LazarusDir\components\lazutils\lib\x86_64-win64",'-FUlib\tests','-FElib\test-bin')
+        $lclFlags = @('-Mobjfpc','-Scghi','-O-','-O1','-Fusrc',"-Fu$LazarusDir\lcl\units\x86_64-win64", "-Fu$LazarusDir\lcl\units\x86_64-win64\win32", "-Fu$LazarusDir\components\lazutils\lib\x86_64-win64",'-FUlib\tests','-FElib\test-bin')
         $nativeTests = @('imageeditor_tests','selector_tests','capture_pin_flow_tests','capture_edit_overlay_tests','tools_ui_tests','workspace_tests','workspace_hotkey_tests','global_hotkey_dropdown_tests','workspace_refresh_tests','media_actions_tests','media_shell_tests','page_prewarm_tests','native_settings_controls_tests','settings_wheel_tests','native_h264_tests','nativertmp_tests','recording_frame_v5_tests','recording_frame_move_tests','live_workflow_tests','widget_drag_tests','clock_design_tests','clock_layout_tests','clock_resize_tests','clock_context_tests','cursor_isolation_tests','cursor_sidebar_tests','v16_probe','v16_settings_tests','v16_checkbox_tests','v16_scrollbox_tests','configstore_tests','config_adapter_tests','media_library_config_tests','hotkey_registration_tests','share_state_tests','nativechat_tests','share_upload_ui_tests','share_qr_tests','share_page_tests','startup_tests','action_shortcuts_tests','editor_shortcuts_ui_tests','image_toolbar_tests','tray_icon_tests')
         $nativeTests += @('qrdecoder_tests','window_capture_target_tests','capture_roi_tests','capture_drag_preview_tests','annotation_cursor_tests','capture_mask_redraw_tests','capture_history_tests','screenshot_qr_ui_tests','ocr_window_tests','media_confirm_dialog_tests','profile_state_restart_tests','recording_default_region_tests','live_copy_tests')
         $nativeTests += @('workspace_restore_paint_tests','clock_toolbar_tests','widget_transparency_tests','language_tests','language_ui_tests')
         $nativeTests += @('v16_native_scrollbar_tests')
         $nativeTests += @('native_ocr_tests','inline_ocr_tests','inline_ocr_worker_tests','remote_control_tests','native_clipboard_text_tests','live_address_tests','live_toolbar_tests','recording_toolbar_capture_tests','region_language_tests','live_language_tests')
+        $nativeTests += @('live_layout_register_tests','empty_capture_tests','empty_edit_tests','live_hotkey_lifecycle_tests')
         if ($InteractiveEffects) {
             # These legacy integration checks deliberately capture the desktop,
             # replace system cursors, or attach widgets to Explorer.
