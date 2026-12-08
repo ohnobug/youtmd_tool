@@ -6,7 +6,7 @@ Official website: [https://youtmd.com](https://youtmd.com)
 
 By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool)
 
-It uses Lazarus / Free Pascal, native LCL controls and Canvas in a compact 720 × 540 logical-pixel window. No WebView2 or Electron is required. Fully extract the ZIP and run **`妮挺萌哒.exe`**. The UI and [illustrated guide](docs/V16使用说明.md) are Chinese; [capture instructions](docs/CAPTURE.en.md) are also available in English. Both guides have offline HTML versions in the ZIP.
+It uses Lazarus / Free Pascal, native LCL controls and Canvas in a compact 720 × 540 logical-pixel window. No WebView2 or Electron is required. Fully extract the ZIP and run **`妮挺萌哒.exe`**. The UI supports Simplified Chinese, Traditional Chinese, English, Russian, Spanish, Japanese and Arabic. The [illustrated guide](docs/V16使用说明.md) is Chinese; [capture instructions](docs/CAPTURE.en.md) are also available in English. Both guides have offline HTML versions in the ZIP.
 
 Ongoing development and test updates use the `dev` branch.
 
@@ -23,6 +23,8 @@ Downloads are provided on the official website and [GitHub Releases](https://git
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
 Fully extract the archive, then run `妮挺萌哒.exe`.
+
+Right-click a completed recording and choose **Convert to GIF…** to preview the video, select a clip, preserve its aspect ratio, and choose frame rate, palette size, dithering and looping. Export runs in the background and can be cancelled; Windows Media Foundation and WIC provide decoding and GIF encoding without FFmpeg. Original videos and existing output files are preserved. Click a pinned image to show its eight resize handles; they hide when it loses focus, while copying retains the original pixels.
 
 Only one unfinished screenshot session is allowed at a time. Repeated capture shortcuts are ignored until copying, closing, cancelling or pinning ends editing. Selection dragging uses the frozen desktop image on a fixed canvas; its toolbar hides during movement and returns on release.
 

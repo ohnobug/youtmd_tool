@@ -5,14 +5,15 @@ uses Interfaces,Forms,Classes,SysUtils,Math,Types,Windows,Graphics,Controls,StdC
  RecordingListForm,RecordingLibrary,ToolsConfig,AppConfig,TestWindowIsolation,V16Scrollbars;
 type
  TMediaFixture=class(TRecordingListForm)
- public Confirmed,RecycleFails:Boolean;ConfirmCalls,RecycleCalls,OpenCalls,PropertyCalls,Errors:Integer;
+ public Confirmed,RecycleFails:Boolean;ConfirmCalls,RecycleCalls,OpenCalls,PropertyCalls,Errors,GIFCalls:Integer;
   Requested,Recycled,Opened,FailureText,Trash,AllowedRoot:string;
  protected function ConfirmDelete(const Path:string):Boolean;override;
   function RecycleFile(const Path:string;out Error:string):Boolean;override;
   function LaunchFile(const Path:string;Properties:Boolean;out Error:string):Boolean;override;
   procedure ShowActionError(const Error:string);override;
+  procedure ConvertToGIF(const Path:string);override;
  end;
-var F:TMediaFixture;List:TListView;OpenItem,DeleteItem,PropertiesItem:TMenuItem;Search:TEdit;
+var F:TMediaFixture;List:TListView;OpenItem,DeleteItem,PropertiesItem,GIFItem:TMenuItem;Search:TEdit;
  Base,Previous,ShotA,ShotB,MovieA,MovieB,Neighbor:string;Config:TDesktopToolsConfig;I,J,PPI,Checks,Before,Rows,Total:Integer;
  P:TPoint;R,Overlap,Bar,Track,Thumb:TRect;Handled:Boolean;Key:Word;Hook:HHOOK;Kind:TMediaKind;L:TRecordingLibrary;Skin:TV16NativeScrollbar;
 procedure Check(OK:Boolean;const S:string);
@@ -30,6 +31,7 @@ end;
 function TMediaFixture.LaunchFile(const Path:string;Properties:Boolean;out Error:string):Boolean;
 begin if Properties then Inc(PropertyCalls)else Inc(OpenCalls);Opened:=Path;Error:='';Result:=True;end;
 procedure TMediaFixture.ShowActionError(const Error:string);begin Inc(Errors);FailureText:=Error;end;
+procedure TMediaFixture.ConvertToGIF(const Path:string);begin Inc(GIFCalls);Opened:=Path;end;
 procedure CreateMedia(const Path:string);
 var S:TFileStream;Data:array[0..31]of Byte;
 begin FillChar(Data,SizeOf(Data),123);S:=TFileStream.Create(Path,fmCreate);try S.WriteBuffer(Data,SizeOf(Data));finally S.Free;end;F.AddCompleted(Path,125000,640,480);end;
@@ -58,6 +60,7 @@ begin
    SetWindowLongPtrW(F.Handle,GWL_EXSTYLE,(GetWindowLongPtrW(F.Handle,GWL_EXSTYLE)and not WS_EX_APPWINDOW)or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE);
    ShotA:=Config.RecordDir+'\截图甲.png';ShotB:=Config.RecordDir+'\截图乙.png';MovieA:=Config.RecordDir+'\录像甲.mp4';MovieB:=Config.RecordDir+'\录像乙.mp4';CreateMedia(ShotA);CreateMedia(ShotB);CreateMedia(MovieA);CreateMedia(MovieB);
    List:=TListView(F.FindComponent('MediaFiles'));OpenItem:=TMenuItem(F.FindComponent('MediaOpen'));DeleteItem:=TMenuItem(F.FindComponent('MediaDelete'));PropertiesItem:=TMenuItem(F.FindComponent('MediaProperties'));
+   GIFItem:=TMenuItem(F.FindComponent('MediaConvertGIF'));
    Check((List<>nil)and(OpenItem<>nil)and(DeleteItem<>nil)and(PropertiesItem<>nil),'one native media list exposes actual open/delete/properties actions');
    F.SelectKind(mkScreenshot);F.Reload(Config.RecordDir,'',ShotA);F.Visible:=True;ShowWindow(F.Handle,SW_SHOWNOACTIVATE);Application.ProcessMessages;HideTestApplicationWindow;GetWindowRect(F.Handle,R);for I:=0 to Screen.MonitorCount-1 do Check(not IntersectRect(Overlap,R,Screen.Monitors[I].BoundsRect),'native fixture stays outside monitor '+IntToStr(I));
    Check(not F.KeyPreview and Assigned(List.OnKeyDown),'Delete and Enter are scoped to the list rather than a form/global accelerator');
@@ -66,6 +69,7 @@ begin
     Check(F.ConfirmCalls=1,'queued native mouse gesture reaches the row delete confirmation');
    end;
    ContextOn(RowFor(ShotB));Check(F.CurrentFile=ShotB,'right click selects the actual clicked row');OpenItem.Click;Check((F.OpenCalls=1)and(F.Opened=ShotB),'Open dispatches the clicked file to the default-app shell abstraction');PropertiesItem.Click;Check((F.PropertyCalls=1)and(F.Opened=ShotB),'Properties dispatches the same clicked file through the native properties abstraction');
+   Check((GIFItem<>nil)and not GIFItem.Visible,'screenshot context does not offer video conversion');GIFItem.Click;Check(F.GIFCalls=0,'a hidden stale GIF command cannot convert a screenshot');
    Before:=F.ConfirmCalls;F.Confirmed:=False;Rows:=List.Items.Count;DeleteItem.Click;Check((F.ConfirmCalls=Before+1)and(F.RecycleCalls=0)and(FileExists(ShotB))and IndexHas(ShotB)and(List.Items.Count=Rows),'Cancel leaves file, index and row intact');
    ContextOn(RowFor(ShotA));Before:=F.ConfirmCalls;Handled:=False;List.OnContextPopup(List,Types.Point(20,List.ClientHeight-2),Handled);Check((F.CurrentFile='')and not DeleteItem.Enabled and not OpenItem.Enabled and not PropertiesItem.Enabled,'blank right click clears stale selection and disables file actions');DeleteItem.Click;Check(F.ConfirmCalls=Before,'blank context cannot delete the previous row');
    F.Confirmed:=True;F.RecycleFails:=True;ContextOn(RowFor(ShotB));DeleteItem.Click;Check((F.Errors=1)and(F.FailureText='synthetic recycle failure')and FileExists(ShotB)and IndexHas(ShotB)and(List.Items.Count=Rows),'failed recycling preserves file, index and row and exposes its error');
@@ -82,7 +86,10 @@ begin
    end;
    F.AutoAdjustLayout(lapAutoAdjustForDPI,F.PixelsPerInch,96,1,1);F.SelectKind(mkScreenshot);F.Reload(Config.RecordDir,'',ShotA);Application.ProcessMessages;Rows:=List.Items.Count;Neighbor:=TRecordingEntry(List.Items[1].Data).FileName;F.Confirmed:=True;Before:=F.OpenCalls;ClickDelete(List.Items[0]);
    Check((List.Items.Count=Rows-1)and not FileExists(F.Recycled)and not IndexHas(F.Recycled),'per-row delete removes the real fixture and its single-JSON entry');Check(F.CurrentFile=Neighbor,'successful delete selects the adjacent surviving row');List.OnDblClick(List);Check(F.OpenCalls=Before,'delete mouse sequence cannot accidentally open an image');
-   F.SelectKind(mkRecording);F.Reload(Config.RecordDir,MovieB,MovieA);Check(RowFor(MovieB)=nil,'currently recording output is absent from actionable rows');ContextOn(RowFor(MovieA));F.Confirmed:=True;DeleteItem.Click;Check(not FileExists(MovieA)and not IndexHas(MovieA),'recording context Delete uses the same real file/index pipeline');
+   F.SelectKind(mkRecording);F.Reload(Config.RecordDir,MovieB,MovieA);Check(RowFor(MovieB)=nil,'currently recording output is absent from actionable rows');ContextOn(RowFor(MovieA));
+   Check(GIFItem.Visible and GIFItem.Enabled,'completed recording context offers the native GIF conversion dialog');GIFItem.Click;Check((F.GIFCalls=1)and(F.Opened=MovieA),'GIF command dispatches exactly the right-clicked completed recording');
+   Handled:=False;List.OnContextPopup(List,Types.Point(20,List.ClientHeight-2),Handled);Before:=F.GIFCalls;GIFItem.Click;Check(not GIFItem.Enabled and(F.GIFCalls=Before),'blank recording context cannot convert the previous row');
+   ContextOn(RowFor(MovieA));F.Confirmed:=True;DeleteItem.Click;Check(not FileExists(MovieA)and not IndexHas(MovieA),'recording context Delete uses the same real file/index pipeline');
    for I:=0 to 24 do CreateMedia(Config.RecordDir+'\scroll-fixture-'+IntToStr(I)+'.png');
    F.SelectKind(mkScreenshot);F.Reload(Config.RecordDir,'','');F.RefreshViewport;
    SendMessageW(List.Handle,LVM_ENSUREVISIBLE,0,0);Application.ProcessMessages;

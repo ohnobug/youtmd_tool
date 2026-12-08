@@ -18,7 +18,7 @@ type
     FReloadCount,FScanCount:Integer;
     FLayoutColumns:Boolean;
     FColumnsClientWidth,FColumnsPPI:Integer;
-    FMenu:TPopupMenu;FOpenMenu,FShowFileMenu,FDeleteMenu,FPropertiesMenu:TMenuItem;
+    FMenu:TPopupMenu;FOpenMenu,FShowFileMenu,FDeleteMenu,FPropertiesMenu,FGIFMenu:TMenuItem;
     FDeletePressed:string;FDeleteHover:Integer;FLastPointer:TPoint;FSuppressOpenUntil:QWord;FDeleting:Boolean;
     function CanUseFile(const Path:string):Boolean;
     function ItemAtPoint(const P:TPoint):TListItem;
@@ -34,6 +34,7 @@ type
     procedure PrepareActions(Sender:TObject);
     procedure DeleteSelected(Sender:TObject);
     procedure PropertiesClicked(Sender:TObject);
+    procedure GIFClicked(Sender:TObject);
     procedure EnsureColumns(Sender:TObject);
     procedure LayoutColumns(Sender:TObject);
     procedure PaintTableHeader(Sender:TObject);
@@ -54,6 +55,7 @@ type
     function RecycleFile(const Path:string;out Error:string):Boolean;virtual;
     function LaunchFile(const Path:string;Properties:Boolean;out Error:string):Boolean;virtual;
     procedure ShowActionError(const Error:string);virtual;
+    procedure ConvertToGIF(const Path:string);virtual;
   public
     constructor CreateList(AOwner:TComponent=nil);
     destructor Destroy; override;
@@ -72,7 +74,7 @@ type
     property ScanCount:Integer read FScanCount;
   end;
 implementation
-uses AppConfig, ToolsConfig,CommCtrl,MediaShellActions,I18nUI;
+uses AppConfig, ToolsConfig,CommCtrl,MediaShellActions,I18nUI,VideoGIFDialog;
 type
   TMediaHitTest=function(const P:TPoint):Boolean of object;
   TMediaListView=class(TV16ListView)
@@ -151,6 +153,7 @@ begin
   FMenu:=TPopupMenu.Create(Self);FMenu.Name:='MediaActions';FMenu.OnPopup:=@PrepareActions;FList.PopupMenu:=FMenu;
   FOpenMenu:=TMenuItem.Create(Self);FOpenMenu.Name:='MediaOpen';FOpenMenu.Caption:=Tr('打开');FOpenMenu.OnClick:=@PlayClicked;FMenu.Items.Add(FOpenMenu);
   FShowFileMenu:=TMenuItem.Create(Self);FShowFileMenu.Name:='MediaShowFile';FShowFileMenu.Caption:=Tr('打开文件目录');FShowFileMenu.OnClick:=@ShowFileClicked;FMenu.Items.Add(FShowFileMenu);
+  FGIFMenu:=TMenuItem.Create(Self);FGIFMenu.Name:='MediaConvertGIF';FGIFMenu.Caption:=Tr('转换为 GIF…');FGIFMenu.OnClick:=@GIFClicked;FGIFMenu.Visible:=False;FMenu.Items.Add(FGIFMenu);
   FDeleteMenu:=TMenuItem.Create(Self);FDeleteMenu.Name:='MediaDelete';FDeleteMenu.Caption:=Tr('删除');FDeleteMenu.OnClick:=@DeleteSelected;FMenu.Items.Add(FDeleteMenu);
   FPropertiesMenu:=TMenuItem.Create(Self);FPropertiesMenu.Name:='MediaProperties';FPropertiesMenu.Caption:=Tr('属性');FPropertiesMenu.OnClick:=@PropertiesClicked;FMenu.Items.Add(FPropertiesMenu);
   Column(Tr('文件名'),285);Column(Tr('保存时间'),118);Column(Tr('大小'),78);Column(Tr('画面'),85);Column(Tr('操作'),64);FList.OnResize:=@EnsureColumns;
@@ -266,7 +269,7 @@ begin CloseAction:=caHide; end;
 procedure TRecordingListForm.AddCompleted(const Path:string; DurationMS:QWord; ImageWidth,ImageHeight:Integer);
 begin FLibrary.Add(Path,DurationMS,ImageWidth,ImageHeight); end;
 procedure TRecordingListForm.SelectKind(Kind:TMediaKind);
-begin FTabs.OnChange:=nil; FTabs.TabIndex:=Ord(Kind); FTabs.OnChange:=@TabChanged;LayoutColumns(nil);end;
+begin FTabs.OnChange:=nil; FTabs.TabIndex:=Ord(Kind); FTabs.OnChange:=@TabChanged;FGIFMenu.Visible:=Kind=mkRecording;LayoutColumns(nil);end;
 procedure TRecordingListForm.TabChanged(Sender:TObject);
 begin if FFolder<>'' then Reload(FFolder,FExcluded,''); end;
 procedure TRecordingListForm.Reload(const Folder,ExcludedFile,SelectedPath:string);
@@ -402,7 +405,20 @@ begin
 end;
 procedure TRecordingListForm.PrepareActions(Sender:TObject);
 var Allowed:Boolean;
-begin Allowed:=CanUseFile(SelectedFile);FOpenMenu.Enabled:=Allowed;FShowFileMenu.Enabled:=Allowed;FDeleteMenu.Enabled:=Allowed;FPropertiesMenu.Enabled:=Allowed;end;
+begin
+ Allowed:=CanUseFile(SelectedFile);FOpenMenu.Enabled:=Allowed;FShowFileMenu.Enabled:=Allowed;
+ FDeleteMenu.Enabled:=Allowed;FPropertiesMenu.Enabled:=Allowed;
+ FGIFMenu.Visible:=FTabs.TabIndex=Ord(mkRecording);FGIFMenu.Enabled:=Allowed and FGIFMenu.Visible;
+end;
+procedure TRecordingListForm.ConvertToGIF(const Path:string);
+begin ShowVideoGIFDialog(Self,Path);end;
+procedure TRecordingListForm.GIFClicked(Sender:TObject);
+var Path:string;
+begin
+ Path:=SelectedFile;
+ if(FTabs.TabIndex<>Ord(mkRecording))or not CanUseFile(Path)then Exit;
+ try ConvertToGIF(Path);except on E:Exception do ShowActionError(E.Message);end;
+end;
 function TRecordingListForm.ConfirmDelete(const Path:string):Boolean;
 begin
  // LCL's open-array parser accepts vtAnsiString captions, not the
