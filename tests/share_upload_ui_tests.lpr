@@ -4,7 +4,7 @@ program ShareUploadUITests;
 uses Interfaces,Forms,Classes,SysUtils,Math,Windows,WinSock,Controls,Graphics,ExtCtrls,StdCtrls,Spin,LMessages,IntfGraphics,FPImage,
  NativeShare,V16Pages,DesktopServices,V16Storage,fpjson,TestWindowIsolation,QRDecoder;
 var Base,Folder,OldProfile,OriginalURL,EditedURL:string;Owner:TForm;Page:TSharePage;
- Upload,Chat:TCheckBox;UploadLabel,ChatLabel,AddressError:TLabel;URL:TEdit;Listen:TComboBox;Port:TSpinEdit;
+ Upload,Chat:TCheckBox;UploadLabel,ChatLabel,AddressError:TLabel;URL,AccessKey:TEdit;Listen:TComboBox;Port:TSpinEdit;
  Toggle,CopyButton:TButton;QRCode:TPaintBox;QRHint:TLabel;Status:TComponent;SettingsCard,Badge:TControl;EnterKey:Word;
  C,Before:TShareConfig;W:TWSAData;K,Count,PPI,NewPort:Integer;O:TJSONObject;Reloaded:TNativeShare;
 procedure Check(OK:Boolean;const Text:string);
@@ -106,8 +106,19 @@ begin
    Check(AddressError.Visible and(Services.Share.URL=OriginalURL)and Services.Share.Running,'external host edit fails inline and preserves the running service');
    CopyButton.Click;Check(AddressError.Visible and(Services.Share.URL=OriginalURL),
      'Copy submits and rejects an invalid draft before any clipboard access');
-   URL.Text:=OriginalURL+'old-token/';SubmitAddress;
-   Check(AddressError.Visible and(Services.Share.URL=OriginalURL),'token or arbitrary path suffixes are not published');
+   AccessKey:=TEdit(Page.FindComponent('ShareAccessKey'));
+   Check((AccessKey<>nil)and(Page.FindComponent('ShareRandomAccessKey')is TButton),'IM exposes an editable key and real random generator');
+   AccessKey.Text:='team-42';SubmitAddress;
+   Check(not AddressError.Visible and(Services.Share.Config.AccessKey='team-42')and(URL.Text=OriginalURL+'team-42/'),'key submission publishes the keyed URL');
+   CheckInlineQRCode('keyed',Services.Share.URL);
+   TButton(Page.FindComponent('ShareRandomAccessKey')).Click;
+   Check((Length(AccessKey.Text)=32)and(Services.Share.Config.AccessKey='team-42'),'random generation edits the draft without silently changing active authorization');
+   SubmitAddress;Check(Services.Share.Config.AccessKey=AccessKey.Text,'Enter applies the generated key');
+   CheckInlineQRCode('random-key',Services.Share.URL);
+   AccessKey.Text:='';SubmitAddress;
+   Check((Services.Share.URL=OriginalURL)and(Services.Share.Config.AccessKey=''),'clearing key restores root access');
+   URL.Text:=OriginalURL+'path/nested/';SubmitAddress;
+   Check(AddressError.Visible and(Services.Share.URL=OriginalURL),'nested arbitrary path suffixes are not published');
    NewPort:=FreePort;EditedURL:=Format('http://127.0.0.1:%d/',[NewPort]);URL.Text:=EditedURL;EnterKey:=VK_RETURN;URL.OnKeyDown(URL,EnterKey,[]);
    Check((EnterKey=0)and(Services.Share.URL=EditedURL)and Services.Share.Running and(Port.Value=NewPort),'Enter applies a new listening port and consumes the default form key');
    CheckInlineQRCode('applied-running',Services.Share.URL);
@@ -131,8 +142,8 @@ begin
     Check((QRCode.Parent=Status)and(QRCode.Left>CopyButton.Left+CopyButton.Width)and(QRCode.Left+QRCode.Width<=QRCode.Parent.ClientWidth)and
       (QRCode.Top+QRCode.Height<=QRCode.Parent.ClientHeight),'inline QR stays separate from editing controls inside its card at DPI '+IntToStr(PPI));
     Check((Abs(SettingsCard.Height-MulDiv(166,PPI,96))<=1)and(Abs(TControl(Status).Top-MulDiv(174,PPI,96))<=1)and
-      (Abs(TControl(Status).Height-MulDiv(229,PPI,96))<=1)and(TControl(Status).Top+TControl(Status).Height<=MulDiv(409,PPI,96)),
-      'both compact cards fit the first viewport at DPI '+IntToStr(PPI));
+      (Abs(TControl(Status).Height-MulDiv(293,PPI,96))<=1)and(AccessKey.Parent.Top+AccessKey.Parent.Height<URL.Parent.Top),
+      'key and URL occupy separate rows with all actions inside their card at DPI '+IntToStr(PPI));
     Check((Badge.Top+Badge.Height<QRCode.Top)and(Badge.Left+Badge.Width<=Badge.Parent.ClientWidth),
       'compact status badge has its own clear row at DPI '+IntToStr(PPI));
     CheckInlineQRCode('dpi-'+IntToStr(PPI),Services.Share.URL);

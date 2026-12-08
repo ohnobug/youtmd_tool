@@ -49,7 +49,7 @@ async function playing(page) {
     console.log("PASS both real browser media clocks and pixels kept advancing for", duration, "ms");
     fs.mkdirSync(path.join(root, "lib/srs-host"), { recursive: true });
     await first.screenshot({ path: path.join(root, "lib/srs-host/browser-viewer-playing.png") });
-    await first.bringToFront();await first.locator("#fullscreen").click();await first.waitForFunction(() => document.fullscreenElement?.id === "video");await first.keyboard.press("Escape");
+    await first.bringToFront();await first.locator("#fullscreen").click();await first.waitForFunction(() => document.fullscreenElement === document.documentElement);await first.keyboard.press("Escape");
     let rejectedPosts = 0;third.on("request", request => { if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/whep")) ++rejectedPosts; });
     await third.goto(url);await third.waitForFunction(() => document.body.dataset.state === "error");
     assert.match(await third.locator("#status").textContent(), /人数/);

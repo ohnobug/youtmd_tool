@@ -20,12 +20,16 @@ Type
       FHeader,FGrip: TForm;
       FSize: TLabel;
       FStartButton,FCancelButton,FStopButton,FMenuButton,FRegionButton,FPresetButton,FAlphaButton,FFullButton,
-      FShotButton,FDrawButton,FLiveCopyButton: TCaptureIconButton;
+      FShotButton,FDrawButton,FLiveCopyButton,FLiveAutoHideButton: TCaptureIconButton;
       FMenu,FSizeMenu,FAlphaMenu: TPopupMenu;
       FCanvasMenu:TForm;
       FStartItem,FStopItem,FResizeItem,FTopItem,FSizeItem,FShowItem,FHideItem,FDelayItem,FAdjustItem: TMenuItem;
       FActive,FIsLive,FPaused,FHeaderHidden,FHideWorkspace,FStartRequested,FOffscreenPreview: Boolean;
       FGeometryUpdating,FInputSuspended:Boolean;
+      FLiveAutoHide,FLiveToolbarCollapsed,FLiveButtonHeld,FSessionVisible,FLiveRunning:Boolean;
+      FLiveLastInside,FLiveSuppressButtonsUntil:QWord;
+      FLiveAutoHideTimer:TTimer;
+      FRecordRevealTimer:TTimer;
       FLiveURL:string;
       FStartCaption,FStatus: string;
       FOpacity,FDelay,FDPI: Integer;
@@ -54,6 +58,15 @@ Type
       Procedure PrepareMenu(Sender:TObject);
       procedure SyncShortcuts;
       Procedure LayoutBar;
+      procedure LayoutLiveBar;
+      procedure SetLiveAutoHide(Value:Boolean);
+      procedure SetRecordToolbarHidden(Value:Boolean);
+      procedure RecordToolbarRevealTick(Sender:TObject);
+      procedure SetLiveToolbarCollapsed(Value:Boolean);
+      procedure LiveAutoHideClicked(Sender:TObject);
+      procedure LiveAutoHideTick(Sender:TObject);
+      procedure SuppressLiveButtons;
+      function LiveButtonAllowed:Boolean;
       Procedure ExecuteStart;
       Procedure CountdownTick(Sender:TObject);
       Procedure Action(Command:TRegionCommand);
@@ -65,6 +78,10 @@ Type
       Function StateName: string;
     Protected
       function PointerPosition:TPoint;virtual;
+      function PointerButtonsDown:Boolean;virtual;
+      function InteractionTick:QWord;virtual;
+      procedure CheckLiveAutoHide;
+      procedure CheckRecordToolbarReveal;
       function DesktopArea:TRect;virtual;
       procedure CapturePointer(Value:Boolean);virtual;
       function IsShortCut(var Message:TLMKey):Boolean;override;
@@ -84,6 +101,8 @@ Type
       Procedure Start;
       Procedure UpdateSession(Const StatusText,ActionCaption:String;ActionEnabled,StopEnabled:Boolean);
       property Active: Boolean read FActive;
+      property LiveAutoHide:Boolean read FLiveAutoHide write SetLiveAutoHide;
+      property LiveToolbarCollapsed:Boolean read FLiveToolbarCollapsed;
       property InputSuspended:Boolean read FInputSuspended write SetInputSuspended;
       property OnAction: TRegionActionEvent read FOnAction write FOnAction;
       property Region: TRect read FRegion;
@@ -105,6 +124,19 @@ Implementation
 
 Uses DesktopHost,V16Storage,fpjson,MultiMon,ActionShortcuts;
 type
+  TLiveToolbarButton=class(TCaptureIconButton)
+  private
+    FPicker:TRegionPicker;
+    FPressed,FMoved:Boolean;
+    FDownAt:TPoint;
+    procedure TrackPointer;
+  protected
+    procedure MouseDown(Button:TMouseButton;Shift:TShiftState;X,Y:Integer);override;
+    procedure MouseMove(Shift:TShiftState;X,Y:Integer);override;
+    procedure MouseUp(Button:TMouseButton;Shift:TShiftState;X,Y:Integer);override;
+  public
+    procedure Click;override;
+  end;
   TRegionAccessory=class(TForm)
   protected procedure WndProc(var M:TLMessage);override;
     function IsShortCut(var Message:TLMKey):Boolean;override;
@@ -159,8 +191,41 @@ Begin
   Result.Right := Result.Left+GetSystemMetrics(SM_CXVIRTUALSCREEN);
   Result.Bottom := Result.Top+GetSystemMetrics(SM_CYVIRTUALSCREEN);
 End;
+procedure TLiveToolbarButton.TrackPointer;
+var P:TPoint;
+begin
+ if not FPressed then Exit;P:=FPicker.PointerPosition;
+ if(Abs(P.X-FDownAt.X)>=Max(4,GetSystemMetrics(SM_CXDRAG)))or
+   (Abs(P.Y-FDownAt.Y)>=Max(4,GetSystemMetrics(SM_CYDRAG)))then FMoved:=True;
+ if FMoved then FPicker.SuppressLiveButtons;
+end;
+procedure TLiveToolbarButton.MouseDown(Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
+begin
+ if Button=mbLeft then begin
+  FPressed:=True;FMoved:=False;FDownAt:=FPicker.PointerPosition;
+  FPicker.FLiveButtonHeld:=True;FPicker.FLiveLastInside:=FPicker.InteractionTick;
+  if not FPicker.FDragging then FPicker.FLiveSuppressButtonsUntil:=0;
+ end;
+ inherited MouseDown(Button,Shift,X,Y);
+end;
+procedure TLiveToolbarButton.MouseMove(Shift:TShiftState;X,Y:Integer);
+begin TrackPointer;inherited MouseMove(Shift,X,Y);end;
+procedure TLiveToolbarButton.MouseUp(Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
+begin
+ if Button=mbLeft then begin
+  TrackPointer;if FMoved then FPicker.SuppressLiveButtons;
+  FPressed:=False;FPicker.FLiveButtonHeld:=False;FPicker.FLiveLastInside:=FPicker.InteractionTick;
+  if Self=FPicker.FLiveAutoHideButton then Down:=FPicker.FLiveAutoHide;
+ end;
+ inherited MouseUp(Button,Shift,X,Y);
+end;
+procedure TLiveToolbarButton.Click;
+begin if(FPicker<>nil)and not FPicker.LiveButtonAllowed then Exit;inherited Click;end;
 procedure TRegionAccessory.WndProc(var M:TLMessage);
 begin
+  if(M.Msg=WM_CANCELMODE)or(M.Msg=WM_CAPTURECHANGED)then
+    if(PopupParent is TRegionPicker)and TRegionPicker(PopupParent).FIsLive then
+      TRegionPicker(PopupParent).FLiveButtonHeld:=False;
   if(M.Msg=WM_NCHITTEST)and(PopupParent is TRegionPicker)and TRegionPicker(PopupParent).InputSuspended then begin M.Result:=HTTRANSPARENT;Exit;end;
   { All surfaces share the ROI's physical coordinates; independently accepting
     popup WM_DPICHANGED bounds would move the toolbar away from its frame. }
@@ -234,7 +299,8 @@ constructor TRegionPicker.CreatePicker(Const Bounds:TRect;Const StartCaption:Str
 Var O: TJSONObject;
 Function Icon(Kind,Tag:Integer;Const Hint:String;Handler:TNotifyEvent): TCaptureIconButton;
 Begin
-  Result := TCaptureIconButton.Create(FHeader);
+  if FIsLive then begin Result:=TLiveToolbarButton.Create(FHeader);TLiveToolbarButton(Result).FPicker:=Self;end
+  else Result := TCaptureIconButton.Create(FHeader);
   Result.Parent := FHeader;
   Result.Kind := Kind;
   Result.Tag := Tag;
@@ -265,6 +331,7 @@ Begin
     FOpacity := EnsureRange(O.Get('opacity',100),10,100);
     FDelay := EnsureRange(O.Get('delay',0),0,10);
     FHideWorkspace := O.Get('hideWorkspace',False);
+    FLiveAutoHide:=FIsLive and O.Get('autoHideToolbar',False);
     FRatio := O.Get('ratio',0.0);
     If Not O.Get('topmost',True)Then FormStyle := fsNormal;
   Finally
@@ -311,6 +378,18 @@ FStartButton.Caption := 'REC';
 If FIsLive Then FStartButton.Caption := Tr('开始推流');
 FStopButton := Icon(21,0,Tr('暂停 / 继续'),@PauseClicked);
 FLiveCopyButton:=Icon(-1,20,Tr('复制直播地址'),@CopyLiveClicked);FLiveCopyButton.TextButton:=True;FLiveCopyButton.Caption:=Tr('复制直播地址');FLiveCopyButton.Enabled:=False;FLiveCopyButton.Visible:=FIsLive;
+if FIsLive then begin
+ FLiveAutoHideButton:=Icon(25,35,Tr('自动隐藏工具条'),@LiveAutoHideClicked);
+ FLiveAutoHideButton.Name:='LiveAutoHideToolbar';FLiveAutoHideButton.GroupIndex:=71;
+ FLiveAutoHideButton.AllowAllUp:=True;FLiveAutoHideButton.Down:=FLiveAutoHide;
+ if FLiveAutoHide then FLiveAutoHideButton.Hint:=Tr('自动隐藏工具条：已开启')
+ else FLiveAutoHideButton.Hint:=Tr('自动隐藏工具条：已关闭');
+ FLiveAutoHideTimer:=TTimer.Create(Self);FLiveAutoHideTimer.Enabled:=False;
+ FLiveAutoHideTimer.Interval:=100;FLiveAutoHideTimer.OnTimer:=@LiveAutoHideTick;
+end else begin
+ FRecordRevealTimer:=TTimer.Create(Self);FRecordRevealTimer.Enabled:=False;
+ FRecordRevealTimer.Interval:=100;FRecordRevealTimer.OnTimer:=@RecordToolbarRevealTick;
+end;
 FShotButton := Icon(13,11,Tr('截取当前区域'),@MenuClicked);
 FDrawButton := Icon(4,31,Tr('绘制模式 Ctrl+Alt+D'),@MenuClicked);
 FCancelButton := Icon(24,0,Tr('关闭选框'),@CancelClicked);
@@ -328,6 +407,8 @@ End;
 destructor TRegionPicker.Destroy;
 Begin
   if FCountdownTimer<>nil then FCountdownTimer.Enabled := False;
+  if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=False;
+  if FRecordRevealTimer<>nil then FRecordRevealTimer.Enabled:=False;
   try SavePreferences;except on Exception do ;end;
   FOverlay.Free;
   FCanvasMenu.Free;
@@ -347,6 +428,7 @@ Begin
     O.Add('hideWorkspace',FHideWorkspace);
     O.Add('ratio',FRatio);
     O.Add('topmost',FormStyle=fsStayOnTop);
+    if FIsLive then O.Add('autoHideToolbar',FLiveAutoHide);
     O.Add('left',FRegion.Left);O.Add('top',FRegion.Top);O.Add('width',FRegion.Right-FRegion.Left);O.Add('height',FRegion.Bottom-FRegion.Top);
     SaveState(StateName,O);
   Finally
@@ -357,6 +439,9 @@ Procedure TRegionPicker.ApplyOpacity;
 Begin
   SetWindowLongPtr(FHeader.Handle,GWL_EXSTYLE,GetWindowLongPtr(FHeader.Handle,GWL_EXSTYLE)or WS_EX_LAYERED);
   SetLayeredWindowAttributes(FHeader.Handle,0,Round(FOpacity*255/100),LWA_ALPHA);
+  // Opacity commands may also restore the existing manual visibility state.
+  if not FIsLive and not FHeaderHidden and FSessionVisible and not FOffscreenPreview and IsWindowVisible(Handle)then
+    ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
   If FOverlay<>Nil Then
     Begin
       SetWindowLongPtr(FOverlay.Tools.Handle,GWL_EXSTYLE,GetWindowLongPtr(FOverlay.Tools.Handle,GWL_EXSTYLE)or
@@ -412,20 +497,148 @@ Begin
   FDPI := DX;
   LayoutBar;
   SetCaptureAffinity(Handle,$11);
-  SetCaptureAffinity(FHeader.Handle,$11);
+  if FIsLive then SetCaptureAffinity(FHeader.Handle,$11)
+  else SetCaptureAffinity(FHeader.Handle,0);
   FGrip.SetBounds(Min(FRegion.Right-D(5),Desktop.Right-D(10)),Min(FRegion.Bottom-D(5),Desktop.Bottom-D(10)),D(10),D(10));SetCaptureAffinity(FGrip.Handle,$11);
   ApplyOpacity;
   Invalidate;
   finally FGeometryUpdating:=False;end;
   if FActive and not FIsLive and not EqualRect(PreviousRegion,FRegion)and Assigned(FOnRegionMoved)then FOnRegionMoved(Self,FRegion);
 End;
+procedure TRegionPicker.LayoutLiveBar;
+var Area:TRect;W,H,BarW,BarH,BarX,BarY,SizeW,FullW,RecW,CopyW,CenterW,CenterX,
+    FullLeft,RightW,Required,L,Limit,CopyY,AutoX:Integer;TwoRows:Boolean;
+  procedure LeftControl(B:TCaptureIconButton;BW:Integer);
+  begin
+   B.Visible:=L+BW<=Limit;
+   if B.Visible then begin B.SetBounds(L,D(2),BW,D(26));Inc(L,BW+D(2));end;
+  end;
+begin
+ W:=FRegion.Right-FRegion.Left;H:=FRegion.Bottom-FRegion.Top;
+ FSize.Caption:=Format('%d×%d',[W,H]);FSize.Font.Name:='Segoe UI';FSize.Font.Height:=-D(12);
+ FHeader.Canvas.Font.Name:='Segoe UI';FHeader.Canvas.Font.Height:=-D(12);
+ SizeW:=FHeader.Canvas.TextWidth(FSize.Caption)+D(4);
+ FHeader.Canvas.Font.Name:='Microsoft YaHei UI';FHeader.Canvas.Font.Height:=-D(13);
+ RecW:=Max(D(70),FHeader.Canvas.TextWidth(FStartButton.Caption)+D(26));
+ FLiveCopyButton.Caption:=Tr('复制直播地址');
+ CopyW:=Max(D(92),FHeader.Canvas.TextWidth(FLiveCopyButton.Caption)+D(16));
+ FullW:=Max(D(51),FHeader.Canvas.TextWidth(Tr('全屏幕'))+D(8));
+ CenterW:=RecW+D(12+26);RightW:=CopyW+D(8+26);
+ FullLeft:=D(28*6)+SizeW+FullW+D(4);
+ Required:=CenterW+2*Max(FullLeft,RightW)+D(32);
+ Area:=WorkAreaAt(Types.Point(FRegion.Left+W div 2,FRegion.Top+H div 2));
+ BarW:=Min(Max(W+FrameMargin*2,Required),Area.Right-Area.Left);
+ if(BarW-CenterW)div 2<RightW+D(16)then begin
+  FLiveCopyButton.Caption:=Tr('复制地址');CopyW:=Max(D(54),FHeader.Canvas.TextWidth(FLiveCopyButton.Caption)+D(12));
+ end;
+ TwoRows:=(BarW-CenterW)div 2<CopyW+D(8+26+12);
+ BarH:=D(30);if TwoRows then BarH:=D(60);
+ BarX:=EnsureRange(FRegion.Left-FrameMargin,Area.Left,Area.Right-BarW);
+ BarY:=FRegion.Top-FrameMargin-BarH;
+ if BarY<Area.Top then BarY:=FRegion.Bottom+FrameMargin;
+ if BarY+BarH>Area.Bottom then BarY:=Max(Area.Top,Min(FRegion.Top+FrameMargin,Area.Bottom-BarH));
+ FHeader.SetBounds(BarX,BarY,BarW,BarH);FHeader.Font.Height:=-D(13);
+ SetWindowPos(FHeader.Handle,0,BarX,BarY,BarW,BarH,SWP_NOZORDER or SWP_NOOWNERZORDER or SWP_NOACTIVATE);
+ // Destructive controls form one center group, away from both toolbar edges.
+ CenterX:=Max(D(4),(BarW-CenterW)div 2);
+ FStartButton.Visible:=True;FStartButton.SetBounds(CenterX,D(2),RecW,D(26));
+ FCancelButton.Visible:=True;FCancelButton.SetBounds(CenterX+RecW+D(12),D(2),D(26),D(26));
+ FStopButton.Visible:=False; // Live has no implemented pause operation.
+ CopyY:=D(2);if TwoRows then CopyY:=D(32);
+ FLiveCopyButton.Visible:=True;FLiveCopyButton.SetBounds(BarW-D(8)-CopyW,CopyY,CopyW,D(26));
+ AutoX:=FLiveCopyButton.Left-D(8+26);if TwoRows then AutoX:=D(8);
+ FLiveAutoHideButton.Visible:=True;FLiveAutoHideButton.SetBounds(AutoX,CopyY,D(26),D(26));
+ L:=D(6);Limit:=CenterX-D(14);
+ LeftControl(FMenuButton,D(26));LeftControl(FRegionButton,D(26));LeftControl(FPresetButton,D(26));
+ FSize.Visible:=L+SizeW<=Limit;
+ if FSize.Visible then begin FSize.SetBounds(L,D(7),SizeW,D(16));Inc(L,SizeW+D(4));end;
+ LeftControl(FAlphaButton,D(26));LeftControl(FFullButton,FullW);
+ LeftControl(FShotButton,D(26));LeftControl(FDrawButton,D(26));
+ FSize.Hint:=FSize.Caption+' '+FStatus;
+ FRegionButton.Enabled:=not FActive and not FStartRequested;
+ FPresetButton.Enabled:=FRegionButton.Enabled;FFullButton.Enabled:=FRegionButton.Enabled;
+ if FOverlay<>nil then begin FOverlay.Place(FRegion,BarY);if FOverlay.Tools.Visible then FOverlay.Tools.BringToFront;end;
+end;
+procedure TRegionPicker.SuppressLiveButtons;
+begin
+ if not FIsLive then Exit;
+ FLiveSuppressButtonsUntil:=InteractionTick+250;FLiveLastInside:=InteractionTick;
+end;
+function TRegionPicker.LiveButtonAllowed:Boolean;
+begin Result:=not FIsLive or(not FDragging and not FInputSuspended and(InteractionTick>=FLiveSuppressButtonsUntil));end;
+function TRegionPicker.PointerButtonsDown:Boolean;
+begin Result:=(GetKeyState(VK_LBUTTON)<0)or(GetKeyState(VK_RBUTTON)<0)or(GetKeyState(VK_MBUTTON)<0);end;
+function TRegionPicker.InteractionTick:QWord;
+begin Result:=GetTickCount64;end;
+procedure TRegionPicker.SetLiveToolbarCollapsed(Value:Boolean);
+begin
+ if not FIsLive or(FLiveToolbarCollapsed=Value)then Exit;
+ FLiveToolbarCollapsed:=Value;
+ // Native show/hide retains the LCL visibility preference and never activates.
+ // Only the header disappears; the existing thin capture frame stays visible.
+ if not FOffscreenPreview then begin
+  if Value then ShowWindow(FHeader.Handle,SW_HIDE)
+  else if FSessionVisible then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
+ end;
+end;
+procedure TRegionPicker.SetLiveAutoHide(Value:Boolean);
+begin
+ if not FIsLive then Exit;
+ FLiveAutoHide:=Value;FLiveLastInside:=InteractionTick;
+ FLiveAutoHideButton.Down:=Value;
+ if Value then FLiveAutoHideButton.Hint:=Tr('自动隐藏工具条：已开启')
+ else FLiveAutoHideButton.Hint:=Tr('自动隐藏工具条：已关闭');
+ SetLiveToolbarCollapsed(False);
+ FLiveAutoHideTimer.Enabled:=Value and FLiveRunning and FSessionVisible and not FOffscreenPreview;
+ SavePreferences;FLiveAutoHideButton.Invalidate;
+end;
+procedure TRegionPicker.LiveAutoHideClicked(Sender:TObject);
+begin SetLiveAutoHide(not FLiveAutoHide);end;
+procedure TRegionPicker.LiveAutoHideTick(Sender:TObject);
+begin CheckLiveAutoHide;end;
+procedure TRegionPicker.CheckLiveAutoHide;
+var P:TPoint;Wake:TRect;Now:QWord;
+begin
+ if not FIsLive or not FSessionVisible or FInputSuspended then Exit;
+ if not FLiveAutoHide or not FLiveRunning then begin SetLiveToolbarCollapsed(False);Exit;end;
+ Now:=InteractionTick;
+ // Never hide/reveal under a held pointer or during a moving/resizing gesture.
+ if FDragging or FLiveButtonHeld or PointerButtonsDown then begin FLiveLastInside:=Now;Exit;end;
+ if((FCanvasMenu<>nil)and FCanvasMenu.Visible)or((FOverlay<>nil)and FOverlay.Tools.Visible)then begin FLiveLastInside:=Now;Exit;end;
+ P:=PointerPosition;
+ Wake:=Types.Rect(FRegion.Left-D(5),FRegion.Top-D(7),FRegion.Right+D(5),FRegion.Top+D(7));
+ if FLiveToolbarCollapsed then begin
+  if PtInRect(Wake,P)then begin FLiveLastInside:=Now;SetLiveToolbarCollapsed(False);end;
+ end else if PtInRect(FHeader.BoundsRect,P)or PtInRect(Wake,P)then FLiveLastInside:=Now
+ else if Now-FLiveLastInside>=700 then SetLiveToolbarCollapsed(True);
+end;
+procedure TRegionPicker.SetRecordToolbarHidden(Value:Boolean);
+begin
+ if FIsLive then Exit;FHeaderHidden:=Value;
+ if not FOffscreenPreview then begin
+  if Value then ShowWindow(FHeader.Handle,SW_HIDE)
+  else if FSessionVisible then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
+ end;
+ FRecordRevealTimer.Enabled:=Value and FSessionVisible and not FOffscreenPreview;
+end;
+procedure TRegionPicker.RecordToolbarRevealTick(Sender:TObject);
+begin CheckRecordToolbarReveal;end;
+procedure TRegionPicker.CheckRecordToolbarReveal;
+var P:TPoint;Wake:TRect;
+begin
+ if FIsLive or not FHeaderHidden or not FSessionVisible or FInputSuspended then Exit;
+ if FDragging or PointerButtonsDown then Exit;
+ P:=PointerPosition;Wake:=Types.Rect(FRegion.Left-D(5),FRegion.Top-D(7),FRegion.Right+D(5),FRegion.Top+D(7));
+ if PtInRect(Wake,P)then SetRecordToolbarHidden(False);
+end;
 Procedure TRegionPicker.LayoutBar;
-var Area:TRect;W,H,BarW,BarX,BarY,L,R,SizeW,FullW,RecW,CopyW,Required:Integer;Compact:Boolean;
+var Area,ToolbarArea:TRect;W,H,BarW,BarX,BarY,L,R,SizeW,FullW,RecW,CopyW,Required:Integer;Compact:Boolean;
   procedure LeftButton(B:TCaptureIconButton;ButtonWidth:Integer);
   begin B.Visible:=True;B.SetBounds(L,D(2),ButtonWidth,D(26));Inc(L,ButtonWidth+D(2));end;
   procedure RightButton(B:TCaptureIconButton;ButtonWidth:Integer);
   begin B.Visible:=True;Dec(R,ButtonWidth);B.SetBounds(R,D(2),ButtonWidth,D(26));Dec(R,D(2));end;
 begin
+  if FIsLive then begin LayoutLiveBar;Exit;end;
   W:=FRegion.Right-FRegion.Left;H:=FRegion.Bottom-FRegion.Top;
   FSize.Caption:=Format('%d×%d',[W,H]);FSize.Font.Name:='Segoe UI';FSize.Font.Height:=-D(12);
   FHeader.Canvas.Font.Name:='Segoe UI';FHeader.Canvas.Font.Height:=-D(12);SizeW:=Round(((Length(IntToStr(W))+Length(IntToStr(H)))*6.46875+8.21875)*FDPI/96);
@@ -436,9 +649,10 @@ begin
   Required:=D(4+28*3)+SizeW+D(2+28)+FullW+D(2+28*4)+RecW+D(6);
   if FIsLive then Inc(Required,CopyW-D(26));
   Area:=WorkAreaAt(Types.Point(FRegion.Left+W div 2,FRegion.Top+H div 2));
-  BarW:=Min(Max(W+FrameMargin*2,Required),Area.Right-Area.Left);BarX:=EnsureRange(FRegion.Left-FrameMargin,Area.Left,Area.Right-BarW);
-  BarY:=FRegion.Top-FrameMargin-D(28);if BarY<Area.Top then BarY:=FRegion.Bottom+FrameMargin;
-  if BarY+D(30)>Area.Bottom then BarY:=Max(Area.Top,FRegion.Top+FrameMargin);
+  // Recording includes its toolbar: keep it inside the unchanged capture ROI.
+  // Compact layout drops optional controls instead of widening the capture.
+  if not IntersectRect(ToolbarArea,FRegion,Area)then ToolbarArea:=FRegion;
+  BarW:=ToolbarArea.Right-ToolbarArea.Left;BarX:=ToolbarArea.Left;BarY:=ToolbarArea.Top;
   FHeader.SetBounds(BarX,BarY,BarW,D(30));FHeader.Font.Height:=-D(13);FSize.Font.Height:=-D(12);
   SetWindowPos(FHeader.Handle,0,BarX,BarY,BarW,D(30),SWP_NOZORDER or SWP_NOOWNERZORDER or SWP_NOACTIVATE);
   L:=D(4);R:=BarW-D(4);
@@ -458,6 +672,9 @@ begin
 end;
 Procedure TRegionPicker.ShowPicker;
 Begin
+  FSessionVisible:=True;FLiveToolbarCollapsed:=False;FLiveRunning:=False;FLiveLastInside:=InteractionTick;
+  if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=False;
+  if FRecordRevealTimer<>nil then FRecordRevealTimer.Enabled:=False;
   FCountdownTimer.Enabled := False;
   FCountdown := 0;
   FStartRequested := False;
@@ -476,6 +693,7 @@ Begin
     Begin
       Show;
       FHeader.Show;
+      if not FIsLive then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
   FGrip.Show;
       FHeader.BringToFront;
     End;
@@ -486,9 +704,12 @@ procedure TRegionPicker.CopyLiveClicked(Sender:TObject);
 begin if FIsLive and(FLiveURL<>'')then Action(rcCopyURL);end;
 procedure TRegionPicker.RestoreVisibility;
 begin
+ FSessionVisible:=True;
+ if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=FLiveAutoHide and FLiveRunning and not FOffscreenPreview;
+ if FRecordRevealTimer<>nil then FRecordRevealTimer.Enabled:=FHeaderHidden and not FOffscreenPreview;
  if FOffscreenPreview then Exit;
  SetRegion(FRegion);ShowWindow(Handle,SW_SHOWNOACTIVATE);
- if not FHeaderHidden then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
+ if not FHeaderHidden and not FLiveToolbarCollapsed then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
  if not FActive then ShowWindow(FGrip.Handle,SW_SHOWNOACTIVATE);
 end;
 procedure TRegionPicker.RaiseForCapture;
@@ -496,12 +717,13 @@ begin
  if FOffscreenPreview then Exit;
  RestoreVisibility;
  SetWindowPos(Handle,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
- if not FHeaderHidden then SetWindowPos(FHeader.Handle,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
+ if not FHeaderHidden and not FLiveToolbarCollapsed then SetWindowPos(FHeader.Handle,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
  if not FActive then SetWindowPos(FGrip.Handle,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
 end;
 procedure TRegionPicker.SetInputSuspended(Value:Boolean);
 begin
- if Value and FDragging then begin FDragging:=False;CapturePointer(False);SavePreferences;end;
+ if FIsLive then FLiveLastInside:=InteractionTick;
+ if Value and FDragging then begin FDragging:=False;CapturePointer(False);SuppressLiveButtons;SavePreferences;end;
  FInputSuspended:=Value;
  if Value then DismissMenus;
  if not Value and(FormStyle<>fsStayOnTop)then begin
@@ -512,6 +734,9 @@ begin
 end;
 Procedure TRegionPicker.WndProc(Var Message:TLMessage);
 Begin
+  if FIsLive and FDragging and((Message.Msg=WM_CANCELMODE)or(Message.Msg=WM_CAPTURECHANGED))then begin
+    FDragging:=False;CapturePointer(False);SuppressLiveButtons;SavePreferences;
+  end;
   if(Message.Msg=WM_NCHITTEST)and FInputSuspended then begin Message.Result:=HTTRANSPARENT;Exit;end;
    If (FHeader<>Nil)And(Message.Msg=$02E0)Then
     Begin
@@ -534,6 +759,13 @@ Var WasActive: Boolean;
   P,OldLength: Integer;
 Begin
   OldLength:=Length(FStartButton.Caption);WasActive := FActive;
+  FSessionVisible:=True;
+  if not WasActive then FLiveLastInside:=InteractionTick;
+  if FIsLive then begin
+    if ActionEnabled and not FLiveRunning then FLiveLastInside:=InteractionTick;
+    FLiveRunning:=ActionEnabled;
+    if not FLiveRunning then SetLiveToolbarCollapsed(False);
+  end;
   FActive := True;FGrip.Hide;
   FStatus := StatusText;
   FPaused := (Not FIsLive)And(ActionCaption=Tr('继续'));
@@ -557,7 +789,7 @@ Begin
   If Not FOffscreenPreview Then
     Begin
       If Not Visible Then Show;
-      If Not FHeaderHidden Then
+      If Not FHeaderHidden And Not FLiveToolbarCollapsed Then
         Begin
           FHeader.Show;
           If Not WasActive Then FHeader.BringToFront;
@@ -565,14 +797,18 @@ Begin
     End;
   FStartButton.Invalidate;
   FStopButton.Invalidate;
+  if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=FLiveAutoHide and FLiveRunning and not FOffscreenPreview;
   Invalidate;
 End;
 Procedure TRegionPicker.HidePicker;
 Begin
+  FSessionVisible:=False;if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=False;
+  if FRecordRevealTimer<>nil then FRecordRevealTimer.Enabled:=False;
   if FCanvasMenu<>nil then TRecordingMenuWindow(FCanvasMenu).CloseAll;
   FCountdownTimer.Enabled := False;
   FCountdown := 0;
   FHeader.Hide;FGrip.Hide;
+  if FIsLive then ShowWindow(FHeader.Handle,SW_HIDE);
   If FOverlay<>Nil Then
     Begin
       FOverlay.HideTools;
@@ -607,6 +843,7 @@ Begin
 End;
 Procedure TRegionPicker.PointerDown(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
 Begin
+  if FIsLive then FLiveLastInside:=InteractionTick;
    DismissMenus;
    If (Button<>mbLeft)Or(FStartRequested and not FActive)Or FInputSuspended Then Exit;
    if FActive and(FIsLive or((Sender<>FHeader)and(Sender<>FSize)))then Exit;
@@ -651,6 +888,7 @@ Begin
       PointerMove(Sender,Shift,X,Y);
       FDragging := False;
       CapturePointer(False);
+      SuppressLiveButtons;
       SavePreferences;
     End;
 End;

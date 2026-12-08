@@ -10,7 +10,7 @@ AppConfig,ToolsConfig,RecordingListForm,RecordingLibrary,V16Pages,DesktopService
 
 Type
   TLivePageState=(lpsIdle,lpsPreparing,lpsStarting,lpsRunning,lpsFailed);
-  TLivePageCommand=(lpcPrepare,lpcStop,lpcCopy);
+  TLivePageCommand=(lpcPrepare,lpcStop,lpcCopy,lpcInterface);
   TLivePageEvent=procedure(Sender:TObject;Command:TLivePageCommand)of object;
   TClockSettingsForm = Class(TForm)
     Private
@@ -64,7 +64,7 @@ Type
     private
       FRecordFPS:TSpinEdit;
       FLiveFPS,FLivePort,FLiveQuality,FLiveMaxViewers:TV16NumberEdit;
-      FRecordCursor,FHistory: TCheckBox;
+      FRecordCursor,FHistory,FLiveRemoteControl: TCheckBox;
       FRecordFPSSelect:TComboBox;FAboutScroll:TScrollBox;
       FAboutBack:TButton;
       FAutoStart:TV16CheckBox;FAutoStartOriginal:Boolean;
@@ -72,8 +72,11 @@ Type
       procedure SelectLanguageChoice(const Preference:string);
     private
       FLiveAction,FLiveCopy:TButton;FLiveURL:TEdit;FLiveStatus:TLabel;
+      FLiveInterface:TComboBox;FLiveAccessKey:TEdit;FLiveRandomKey:TButton;FLivePreferencesLoading:Boolean;
       FLivePageState:TLivePageState;FOnLiveCommand:TLivePageEvent;
       procedure LiveActionClicked(Sender:TObject);procedure LiveCopyClicked(Sender:TObject);
+      procedure LiveInterfaceChanged(Sender:TObject);procedure LiveAccessKeyChanged(Sender:TObject);
+      procedure LiveRandomKeyClicked(Sender:TObject);procedure LiveAccessKeyDown(Sender:TObject;var Key:Word;Shift:TShiftState);
       procedure BackToFiles(Sender:TObject);
       procedure DiscardOnClose(Sender:TObject;var CanClose:Boolean);
     private
@@ -155,7 +158,7 @@ Type
 
 Implementation
 
-Uses CaptureIcons,I18nUI;
+Uses CaptureIcons,I18nUI,NativeShare,ConfigStore,LiveAddressUtils;
 type
   TSettingsLastInputInfo=record cbSize,dwTime:DWORD;end;
   TV16LazyTabSheet=class(TTabSheet)
@@ -377,12 +380,17 @@ begin
   LabelAt(Basic,Tr('停止直播快捷键'),12,87);FLiveStopKey:=HotkeyAt(Basic,FTools.LiveStopKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
   LabelAt(Basic,Tr('服务端口'),12,131);FLivePort:=V16Number(Self,Basic,FTools.LivePort,1024,65535,Basic.Width-161,124,150);V16Rule(Self,Basic,164,555);
   LabelAt(Basic,Tr('观看人数上限'),12,175);FLiveMaxViewers:=V16Number(Self,Basic,FTools.LiveMaxViewers,1,100,Basic.Width-161,168,150);
-  Options:=Card(LiveBody,Tr('画面参数'),229,133);LabelAt(Options,Tr('帧率'),12,43);FLiveFPS:=V16Number(Self,Options,FTools.LiveFPS,1,30,Options.Width-161,36,150);V16Rule(Self,Options,76,555);
+  Options:=Card(LiveBody,Tr('画面参数'),229,177);LabelAt(Options,Tr('帧率'),12,43);FLiveFPS:=V16Number(Self,Options,FTools.LiveFPS,1,30,Options.Width-161,36,150);V16Rule(Self,Options,76,555);
   LabelAt(Options,Tr('画质'),12,87);FLiveQuality:=V16Number(Self,Options,FTools.LiveQuality,30,95,Options.Width-161,80,150);
-  Basic:=Card(LiveBody,Tr('直播状态'),370,161);FLiveStatus:=LabelAt(Basic,Tr('未直播'),13,41);FLiveStatus.Font.Color:=V16Muted;
-  LabelAt(Basic,Tr('观看地址'),13,77);FLiveURL:=EditAt(Basic,'',13,101,467);FLiveURL.Name:='LiveAccessURL';FLiveURL.ReadOnly:=True;FLiveURL.TextHint:=Tr('开始直播后显示');FLiveCopy:=ButtonAt(Basic,Tr('复制'),488,101,54,@LiveCopyClicked);FLiveCopy.Name:='LiveCopyAddress';
+  V16Rule(Self,Options,120,555);LabelAt(Options,Tr('允许网页控制'),12,131);FLiveRemoteControl:=TV16CheckBox.Create(Self);FLiveRemoteControl.Parent:=Options;FLiveRemoteControl.Name:='LiveRemoteControl';FLiveRemoteControl.Caption:=Tr('启用');FLiveRemoteControl.SetBounds(Options.Width-59,128,46,24);FLiveRemoteControl.Checked:=FTools.LiveRemoteControl;
+  Basic:=Card(LiveBody,Tr('直播状态'),414,249);FLiveStatus:=LabelAt(Basic,Tr('未直播'),13,41);FLiveStatus.Font.Color:=V16Muted;
+  LabelAt(Basic,Tr('网络接口'),13,77);FLiveInterface:=TV16Combo.Create(Self);FLiveInterface.Parent:=Basic;FLiveInterface.Name:='LiveNetworkInterface';FLiveInterface.Style:=csDropDownList;FLiveInterface.SetBounds(235,70,309,31);ShareAddresses(FLiveInterface.Items);
+  I:=FLiveInterface.Items.IndexOf(FTools.LiveAddress);if(FTools.LiveAddress<>'')and(I<0)then I:=FLiveInterface.Items.Add(FTools.LiveAddress);FLiveInterface.ItemIndex:=Max(0,I);FLiveInterface.OnChange:=@LiveInterfaceChanged;
+  LabelAt(Basic,Tr('观看地址'),13,119);FLiveURL:=EditAt(Basic,'',13,143,467);FLiveURL.Name:='LiveAccessURL';FLiveURL.ReadOnly:=True;FLiveURL.TextHint:=Tr('开始直播后显示');FLiveCopy:=ButtonAt(Basic,Tr('复制'),488,143,54,@LiveCopyClicked);FLiveCopy.Name:='LiveCopyAddress';
+  LabelAt(Basic,Tr('访问密钥'),13,197);FLiveAccessKey:=EditAt(Basic,FTools.LiveAccessKey,235,190,223);FLiveAccessKey.Name:='LiveAccessKey';FLiveAccessKey.MaxLength:=64;FLiveAccessKey.OnChange:=@LiveAccessKeyChanged;FLiveAccessKey.OnKeyDown:=@LiveAccessKeyDown;
+  FLiveRandomKey:=ButtonAt(Basic,Tr('随机生成'),466,190,78,@LiveRandomKeyClicked);FLiveRandomKey.Name:='LiveRandomAccessKey';
   FLiveAction:=ButtonAt(Self,Tr('开始直播'),618,40,91,@LiveActionClicked);TV16Button(FLiveAction).Primary:=True;FLiveAction.Visible:=False;
-  ComponentCard:=Card(LiveBody,Tr('组件管理'),539,92);LabelAt(ComponentCard,Tr('直播组件'),12,35);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,2);
+  ComponentCard:=Card(LiveBody,Tr('组件管理'),671,92);LabelAt(ComponentCard,Tr('直播组件'),12,35);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,2);
   UpdateLiveState(lpsIdle,'','');
   FShare:=TSharePage.Create(Self);FShare.Parent:=Share;FShare.Align:=alClient;
   FCursors:=TCursorPage.Create(Self);FCursors.Parent:=Cur;FCursors.Align:=alClient;
@@ -840,11 +848,15 @@ Begin
   Result.LiveFPS := FLiveFPS.Value;
   Result.LiveQuality := FLiveQuality.Value;
   Result.LiveMaxViewers := FLiveMaxViewers.Value;
+  Result.LiveRemoteControl:=FLiveRemoteControl.Checked;
+  Result.LiveAddress:=FLiveInterface.Text;Result.LiveAccessKey:=FLiveAccessKey.Text;
 End;
 function TClockSettingsForm.LiveValue:TDesktopToolsConfig;
 begin
  Result:=LoadToolsConfig;Result.LiveKey:=GlobalHotkeyChoiceValue(FLiveKey.Text);Result.LiveStopKey:=GlobalHotkeyChoiceValue(FLiveStopKey.Text);
  Result.LivePort:=FLivePort.Value;Result.LiveFPS:=FLiveFPS.Value;Result.LiveQuality:=FLiveQuality.Value;Result.LiveMaxViewers:=FLiveMaxViewers.Value;
+ Result.LiveRemoteControl:=FLiveRemoteControl.Checked;
+ Result.LiveAddress:=FLiveInterface.Text;Result.LiveAccessKey:=FLiveAccessKey.Text;
 end;
 procedure TClockSettingsForm.LiveActionClicked(Sender:TObject);
 var C:TDesktopToolsConfig;Error:string;
@@ -855,6 +867,8 @@ begin
   C:=LiveValue;if not ValidateToolsConfig(C,Error)then raise Exception.Create(Error);
   if not EditorKeysValid(C,Error)then raise Exception.Create(Error);SaveToolsConfig(C);
   FTools.LiveKey:=C.LiveKey;FTools.LiveStopKey:=C.LiveStopKey;FTools.LivePort:=C.LivePort;FTools.LiveFPS:=C.LiveFPS;FTools.LiveQuality:=C.LiveQuality;FTools.LiveMaxViewers:=C.LiveMaxViewers;
+  FTools.LiveRemoteControl:=C.LiveRemoteControl;
+  FTools.LiveAddress:=C.LiveAddress;FTools.LiveAccessKey:=C.LiveAccessKey;
   FOnLiveCommand(Self,lpcPrepare);
  except on E:Exception do begin FError.Caption:=E.Message;UpdateLiveState(lpsFailed,'',E.Message);end;end;
 end;
@@ -867,6 +881,38 @@ begin
  try FOnLiveCommand(Self,lpcCopy);
  except on E:Exception do ReportLiveCopyResult(False,E.Message);end;
 end;
+procedure TClockSettingsForm.LiveInterfaceChanged(Sender:TObject);
+var Store:TJsonSettings;Preference:string;
+begin
+ if FInitializing or FLivePreferencesLoading or(FLiveInterface.ItemIndex<0)then Exit;Preference:=FLiveInterface.Text;
+ try
+  Store:=TJsonSettings.Create('tools');try Store.WriteString('Live','Address',Preference);Store.UpdateFile;finally Store.Free;end;
+  FTools.LiveAddress:=Preference;
+  if Assigned(FOnLiveCommand)then FOnLiveCommand(Self,lpcInterface);
+ except on E:Exception do begin
+  FLivePreferencesLoading:=True;try FLiveInterface.ItemIndex:=FLiveInterface.Items.IndexOf(FTools.LiveAddress);finally FLivePreferencesLoading:=False;end;
+  FError.Caption:=E.Message;FError.Hint:=E.Message;FError.ShowHint:=True;
+ end;end;
+end;
+procedure TClockSettingsForm.LiveAccessKeyChanged(Sender:TObject);
+var Store:TJsonSettings;Preference:string;
+begin
+ if FInitializing or FLivePreferencesLoading then Exit;Preference:=FLiveAccessKey.Text;
+ if not ValidLiveAccessKey(Preference)then begin FError.Caption:=Tr('访问密钥须为 1–64 位字母、数字或 - _ . ~，留空则随机生成');FError.Hint:=FError.Caption;FError.ShowHint:=True;Exit;end;
+ if Preference=FTools.LiveAccessKey then Exit;
+ try
+  Store:=TJsonSettings.Create('tools');try Store.WriteString('Live','AccessKey',Preference);Store.UpdateFile;finally Store.Free;end;
+  FTools.LiveAccessKey:=Preference;if Assigned(FOnLiveCommand)then FOnLiveCommand(Self,lpcInterface);
+  FError.Caption:=Tr('密钥下次开播生效');FError.Hint:=FError.Caption;FError.ShowHint:=True;
+ except on E:Exception do begin FError.Caption:=E.Message;FError.Hint:=E.Message;FError.ShowHint:=True;end;end;
+end;
+procedure TClockSettingsForm.LiveRandomKeyClicked(Sender:TObject);
+begin
+ FLivePreferencesLoading:=True;try FLiveAccessKey.Text:=RandomLiveAccessKey;finally FLivePreferencesLoading:=False;end;
+ LiveAccessKeyChanged(FLiveAccessKey);
+end;
+procedure TClockSettingsForm.LiveAccessKeyDown(Sender:TObject;var Key:Word;Shift:TShiftState);
+begin if Key=VK_RETURN then begin LiveAccessKeyChanged(Sender);Key:=0;end;end;
 procedure TClockSettingsForm.ReportLiveCopyResult(Success:Boolean;const Detail:string);
 begin
  if FError=nil then Exit;

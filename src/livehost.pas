@@ -6,8 +6,9 @@ function Live_Start(Config:PWideChar):LongInt; stdcall;
 procedure Live_Stop; stdcall;
 function Live_Poll:LongInt; stdcall;
 function Live_GetInfo(Buffer:PWideChar; Capacity:LongWord):LongWord; stdcall;
+procedure Live_SetControlAllowed(Allowed:LongBool);stdcall;
 implementation
-uses Classes, SysUtils, Process, fpjson, jsonparser, fphttpclient, SyncObjs, Winsock, NativeLivePublisher, Types, SRSBridge;
+uses Classes, SysUtils, Process, fpjson, jsonparser, fphttpclient, SyncObjs, Winsock, NativeLivePublisher, Types, SRSBridge,LiveAddressUtils;
 type
   TLiveHost=class;
   TLiveLogPump=class(TThread)
@@ -29,10 +30,10 @@ type
     FBridge:TSRSBridge;
     FLogPump:TLiveLogPump;FLogGuard:TCriticalSection;
     FLogs:array[0..2]of string;
-    FRoot,FSession,FToken,FPublishSecret,FAPISecret,FError:string;
+    FRoot,FSession,FToken,FPublicAccessKey,FPublishSecret,FAPISecret,FError:string;
     FState,FPort,FRTMPPort,FAPIPort,FUDPPort,FTCPPort,FViewers:Integer;
     FX,FY,FW,FH,FFPS,FQuality,FMaxViewers:Integer;
-    FStarted,FNextProbe:QWord;
+    FStarted,FNextProbe:QWord;FControlAllowed:Boolean;
     FURLs:TStringList;
     procedure Launch(Index:Integer; const Exe:string; Args:TStrings);
     procedure StartPublisher;
@@ -125,6 +126,7 @@ end;
 procedure TLiveHost.Stop;
 var I:Integer;
 begin
+  if FBridge<>nil then FBridge.Remote.SetRunning(False);
   if FPublisher<>nil then begin FPublisher.Cancel;FPublisher.WaitFor;FreeAndNil(FPublisher);end;
   if FLogPump<>nil then begin FLogPump.Terminate;FLogPump.WaitFor;FreeAndNil(FLogPump);end;
   if FJob<>0 then begin CloseHandle(FJob); FJob:=0; end;
@@ -182,32 +184,8 @@ function TLiveHost.LogText(Index:Integer):string;
 var I:Integer;
 begin FLogGuard.Acquire;try Result:='';for I:=0 to 2 do if(Index<0)or(Index=I)then Result:=Result+FLogs[I];finally FLogGuard.Release;end;end;
 procedure TLiveHost.CreateConfigs;
-var L:TStringList;WebRoot,Config,HookURL:string;
+var Config,HookURL:string;
 begin
-  WebRoot:=FSession+'\web\'+FToken;ForceDirectories(WebRoot);
-  L:=TStringList.Create;
-  try
-    L.LoadFromFile(FRoot+'\web\viewer.html');L.SaveToFile(WebRoot+'\index.html');
-    L.LoadFromFile(FRoot+'\web\reader.js');L.SaveToFile(WebRoot+'\reader.js');
-  finally L.Free;end;
-  Config:='server.modules = ("mod_access", "mod_proxy", "mod_indexfile", "mod_staticfile")'+LineEnding+
-    'server.document-root = "'+Slash(FSession+'/web')+'"'+LineEnding+
-    'server.bind = "0.0.0.0"'+LineEnding+'server.port = '+IntToStr(FPort)+LineEnding+
-    'server.max-connections = 128'+LineEnding+'index-file.names = ("index.html")'+LineEnding+
-    'mimetype.assign = (".html" => "text/html; charset=utf-8", ".js" => "application/javascript")'+LineEnding+
-    'url.access-deny = ("")'+LineEnding+
-    '$HTTP["url"] == "/'+FToken+'/" { url.access-deny = () }'+LineEnding+
-    '$HTTP["url"] == "/'+FToken+'/index.html" { url.access-deny = () }'+LineEnding+
-    '$HTTP["url"] == "/'+FToken+'/reader.js" { url.access-deny = () }'+LineEnding+
-    '$HTTP["url"] == "/'+FToken+'/whep" {'+LineEnding+
-    '  url.access-deny = ()'+LineEnding+
-    '  proxy.server = ("" => (("host" => "127.0.0.1", "port" => '+IntToStr(FBridge.Port)+')))'+LineEnding+'}'+LineEnding+
-    // A literal prefix is optimized by lighttpd without a PCRE dependency.
-    // The bridge checks the complete 32-character lease and DELETE method.
-    '$HTTP["url"] =~ "^/'+FToken+'/session/" {'+LineEnding+
-    '  url.access-deny = ()'+LineEnding+
-    '  proxy.server = ("" => (("host" => "127.0.0.1", "port" => '+IntToStr(FBridge.Port)+')))'+LineEnding+'}'+LineEnding;
-  SaveText(FSession+'\lighttpd.conf',Config);
   HookURL:='http://127.0.0.1:'+IntToStr(FBridge.Port)+'/hooks/'+FBridge.HookSecret;
   Config:='daemon off;'+LineEnding+'pid ./srs.pid;'+LineEnding+'srs_log_tank console;'+LineEnding+
     {$ifdef OWC_SYNTHETIC_CAPTURE}'srs_log_level trace;'+LineEnding+{$else}'srs_log_level warn;'+LineEnding+{$endif}
@@ -237,14 +215,17 @@ begin
     try
       O:=TJSONObject(Data); FRoot:=O.Get('root',''); FSession:=O.Get('session','');
       FX:=O.Get('left',0); FY:=O.Get('top',0); FW:=O.Get('width',0); FH:=O.Get('height',0);
-      FFPS:=O.Get('fps',15); FQuality:=O.Get('quality',75); FPort:=O.Get('port',8765); FMaxViewers:=O.Get('maxViewers',10);
+      FFPS:=O.Get('fps',15); FQuality:=O.Get('quality',75); FPort:=O.Get('port',8765); FMaxViewers:=O.Get('maxViewers',10);FControlAllowed:=O.Get('remoteControl',False);
+      FPublicAccessKey:=O.Get('accessKey','');
     finally Data.Free; end;
     if (FW<2)or(FH<2)or(Int64(FW)*FH>100000000)or(FFPS<1)or(FFPS>30)or
       (FPort<1024)or(FPort>65535)or(FMaxViewers<1)or(FMaxViewers>100)or(FQuality<30)or(FQuality>95) then
       raise Exception.Create('Invalid stream settings');
+    if not ValidLiveAccessKey(FPublicAccessKey)then raise Exception.Create('Invalid public live access key');
     if (FRoot='')or(FSession='') then raise Exception.Create('Missing stream paths');
     if not ForceDirectories(FSession) then raise Exception.Create('Unable to create session folder');
     FToken:=Token;FPublishSecret:=Token;FAPISecret:=Token;
+    if FPublicAccessKey=''then FPublicAccessKey:=Token;
     FPort:=FreePort(SOCK_STREAM,FPort,True);
     FRTMPPort:=FreePort(SOCK_STREAM);FAPIPort:=FreePort(SOCK_STREAM);
     FUDPPort:=FreePort(SOCK_DGRAM,8189,True);FTCPPort:=FreePort(SOCK_STREAM,FUDPPort,True);
@@ -252,16 +233,12 @@ begin
     FillChar(Limits,SizeOf(Limits),0); Limits.Basic.Flags:=$00002000;
     if not NativeSetJob(FJob,9,@Limits,SizeOf(Limits)) then RaiseLastOSError;
     for I:=0 to 2 do FLogs[I]:='';
-    FBridge:=TSRSBridge.Create(FAPIPort,FMaxViewers,FToken,FPublishSecret,FAPISecret);
+    FBridge:=TSRSBridge.Create(FAPIPort,FMaxViewers,FToken,FPublishSecret,FAPISecret,FPort,FRoot+'\web',nil,FPublicAccessKey);
+    FBridge.Remote.Configure(Types.Rect(FX,FY,FX+FW,FY+FH),FControlAllowed);
     CreateConfigs;
     Args:=TStringList.Create;
     try
       Args.Add('-c');Args.Add('srs.conf');Launch(0,FRoot+'\runtime\live\srs.exe',Args);
-      // The native service C runtime may build narrow argv using the Windows
-      // ANSI codepage before selecting UTF-8. Configuration paths are relative
-      // to the Unicode working directory, so no filename crosses that boundary.
-      Args.Clear; Args.Add('-D'); Args.Add('-f'); Args.Add('lighttpd.conf');
-      Launch(1,FRoot+'\runtime\live\lighttpd.exe',Args);
     finally Args.Free; end;
     // SRS can log a multi-kilobyte diagnostic inside an HTTP/DTLS operation.
     // Its stdout must never depend on UI polling (or on the same HTTP call
@@ -277,16 +254,16 @@ begin
         while Address^<>nil do
         begin
           IP:=string(inet_ntoa(Address^^));
-          if (IP<>'127.0.0.1')and(FURLs.IndexOf('http://'+IP+':'+IntToStr(FPort)+'/'+FToken+'/')<0) then
+          if (IP<>'127.0.0.1')and(FURLs.IndexOf('http://'+IP+':'+IntToStr(FPort)+'/'+FPublicAccessKey+'/')<0) then
           begin
-            if Pos('192.168.',IP)=1 then FURLs.Insert(0,'http://'+IP+':'+IntToStr(FPort)+'/'+FToken+'/')
-            else FURLs.Add('http://'+IP+':'+IntToStr(FPort)+'/'+FToken+'/');
+            if Pos('192.168.',IP)=1 then FURLs.Insert(0,'http://'+IP+':'+IntToStr(FPort)+'/'+FPublicAccessKey+'/')
+            else FURLs.Add('http://'+IP+':'+IntToStr(FPort)+'/'+FPublicAccessKey+'/');
           end;
           Inc(Address);
         end;
       end;
     end;
-    FURLs.Add('http://127.0.0.1:'+IntToStr(FPort)+'/'+FToken+'/');
+    FURLs.Add('http://127.0.0.1:'+IntToStr(FPort)+'/'+FPublicAccessKey+'/');
     FStarted:=GetTickCount64; FNextProbe:=0; FState:=1; Result:=True;
   except on E:Exception do Fail(E.Message); end;
 end;
@@ -313,7 +290,7 @@ begin
   if GetTickCount64<FNextProbe then Exit;FNextProbe:=GetTickCount64+500;
   if FState=1 then begin
     if(FPublisher=nil)and ReadHTTP('http://127.0.0.1:'+IntToStr(FAPIPort)+'/api/v1/versions',Body)
-      and ReadHTTP('http://127.0.0.1:'+IntToStr(FPort)+'/'+FToken+'/',Body)and(Pos('DesktopWHEPReader',Body)>0)then
+      and ReadHTTP('http://127.0.0.1:'+IntToStr(FPort)+'/'+FPublicAccessKey+'/',Body)and(Pos('DesktopWHEPReader',Body)>0)then
       try StartPublisher;except on E:Exception do begin Fail(E.Message);Exit(FState);end;end;
     if GetTickCount64-FStarted>30000 then begin Fail('Live startup timed out. '+LogText);Exit(FState);end;
   end;
@@ -338,7 +315,7 @@ begin
   try
     O.Add('state',FState); O.Add('error',FError); O.Add('viewers',FViewers); O.Add('maxViewers',FMaxViewers);
     O.Add('port',FPort); O.Add('mediaUDPPort',FUDPPort); O.Add('mediaTCPPort',FTCPPort);
-    O.Add('encoder','Windows Media Foundation');O.Add('server','SRS');O.Add('captureSource',NativeLiveCaptureSource);
+    O.Add('encoder','Windows Media Foundation');O.Add('server','SRS');O.Add('httpServer','Free Pascal native');O.Add('remoteControlAllowed',FControlAllowed);O.Add('captureSource',NativeLiveCaptureSource);
     {$ifdef OWC_SYNTHETIC_CAPTURE}
     O.Add('testDiagnostics',StringReplace(StringReplace(LogText,FPublishSecret,'[redacted]',[rfReplaceAll]),FAPISecret,'[redacted]',[rfReplaceAll]));
     {$endif}
@@ -359,6 +336,8 @@ begin
 end;
 procedure Live_Stop; stdcall;
 begin Guard.Acquire; try Host.Stop; if WSAActive then begin WSACleanup; WSAActive:=False; end; finally Guard.Release; end; end;
+procedure Live_SetControlAllowed(Allowed:LongBool);stdcall;
+begin Guard.Acquire;try Host.FControlAllowed:=Allowed;if Host.FBridge<>nil then Host.FBridge.Remote.SetAllowed(Allowed);finally Guard.Release;end;end;
 function Live_Poll:LongInt; stdcall;
 begin
   Guard.Acquire;

@@ -4,9 +4,9 @@ interface
 uses AppLanguage, Classes, SysUtils, Windows, AppConfig, ConfigStore;
 type
   TDesktopToolsConfig = record
-    ScreenshotKey, RecordKey, RecordStopKey,RecordPauseKey,LiveKey,LiveStopKey,ScreenshotDir,RecordDir: string;
+    ScreenshotKey, RecordKey, RecordStopKey,RecordPauseKey,LiveKey,LiveStopKey,ScreenshotDir,RecordDir,LiveAddress,LiveAccessKey: string;
     RecordFPS, LiveFPS, LivePort, LiveQuality, LiveMaxViewers: Integer;
-    RecordCursor,SaveScreenshotHistory: Boolean;
+    RecordCursor,SaveScreenshotHistory,LiveRemoteControl: Boolean;
   end;
 function LoadToolsConfig: TDesktopToolsConfig;
 procedure SaveToolsConfig(const C: TDesktopToolsConfig);
@@ -20,6 +20,7 @@ function ValidateToolsConfig(const C: TDesktopToolsConfig; out ErrorText: string
 function ToolsRoot: string;
 function OcrComponentsReady:Boolean;
 implementation
+uses LiveAddressUtils;
 var CachedHotkeyChoices:TStringList;
 
 function GlobalHotkeyChoiceCaption(const Value:string):string;
@@ -132,6 +133,9 @@ begin
     Result.LiveQuality := I.ReadInteger('Live','Quality',75);
     if (Result.LiveQuality < 30) or (Result.LiveQuality > 95) then Result.LiveQuality := 75;
     Result.LiveMaxViewers:=I.ReadInteger('Live','MaxViewers',10);
+    Result.LiveRemoteControl:=I.ReadBool('Live','RemoteControl',False);
+    Result.LiveAddress:=I.ReadString('Live','Address','');
+    Result.LiveAccessKey:=I.ReadString('Live','AccessKey','');
     if (Result.LiveMaxViewers<1)or(Result.LiveMaxViewers>100) then Result.LiveMaxViewers:=10;
   finally I.Free; end;
 end;
@@ -161,6 +165,9 @@ begin
     I.WriteInteger('Live','Port',C.LivePort);
     I.WriteInteger('Live','Quality',C.LiveQuality);
     I.WriteInteger('Live','MaxViewers',C.LiveMaxViewers);
+    I.WriteBool('Live','RemoteControl',C.LiveRemoteControl);
+    I.WriteString('Live','Address',C.LiveAddress);
+    I.WriteString('Live','AccessKey',C.LiveAccessKey);
     I.UpdateFile;
   finally I.Free; end;
 end;
@@ -235,6 +242,8 @@ begin
   begin ErrorText := Tr('直播画质需要在 30 到 95 之间。'); Exit; end;
   if (C.LiveMaxViewers<1)or(C.LiveMaxViewers>100) then
   begin ErrorText:=Tr('观看人数上限需要在 1 到 100 之间。'); Exit; end;
+  if not ValidLiveAccessKey(C.LiveAccessKey)then
+  begin ErrorText:=Tr('访问密钥须为 1–64 位字母、数字或 - _ . ~，留空则随机生成');Exit;end;
   Result := True;
 end;
 finalization

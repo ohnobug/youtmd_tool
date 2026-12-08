@@ -42,11 +42,32 @@ function fixture(options = {}) {
     fire: async delay => { const timer = [...timers].find(([, value]) => value.delay === delay); assert.ok(timer, `expected ${delay}ms timer`); timers.delete(timer[0]); timer[1].fn(); await tick(); } };
 }
 
-test("page URL maps only the random token namespace into the WHEP contract", () => {
+test("page URL maps the public access-key namespace into the WHEP contract", () => {
   const { Reader } = fixture();
   assert.equal(Reader.endpointFromPage(`http://192.168.1.20:8765/${token}/?ignored=1#x`), endpoint);
   assert.equal(Reader.endpointFromPage(`http://192.168.1.20:8765/${token}/index.html`), endpoint);
-  for (const input of ["file:///tmp/index.html", "http://host/api/", `http://host/${token}/../private`]) assert.throws(() => Reader.endpointFromPage(input));
+  for (const input of ["file:///tmp/index.html", "http://host/api/private/", "http://user:password@host/key/", `http://host/${token}/../private`]) assert.throws(() => Reader.endpointFromPage(input));
+});
+
+test("custom short, dot, tilde and maximum-size keys are encoded without changing the public stream", () => {
+  const { Reader } = fixture();
+  for (const key of ["a", "Team.Key~_-", "x".repeat(64)]) {
+    const value = new URL(Reader.endpointFromPage(`http://host:8123/${key}/`));
+    assert.equal(value.pathname, `/${key}/whep`);
+    assert.equal(value.searchParams.get("stream"), key);
+  }
+  for (const key of ["x".repeat(65), "a%2Fb", "a%20b"]) assert.throws(() => Reader.endpointFromPage(`http://host/${key}/`));
+});
+
+test("custom-key lease cleanup uses an exact path match rather than interpolating regex punctuation", async () => {
+  const key = "Team.Key~_-", location = `/${key}/session/${lease}`;
+  const f = fixture({ fetch: async (_url, init) => response(init.method === "DELETE" ? 204 : 201, location) });
+  const reader = new f.Reader({ url: `http://host/${key}/whep?app=live&stream=${encodeURIComponent(key)}` });
+  await tick(); await reader.close();
+  assert.equal(f.calls.filter(c => c.init.method === "DELETE")[0].url, `http://host${location}`);
+  const bad = fixture({ fetch: async () => response(201, `/TeamXKey~_-/session/${lease}`) });
+  const other = new bad.Reader({ url: `http://host/${key}/whep?app=live&stream=${encodeURIComponent(key)}` });
+  await tick(); assert.equal(bad.calls.length, 1); await other.close();
 });
 
 test("waits for complete ICE then posts full SDP, video only and no vendor requests", async () => {

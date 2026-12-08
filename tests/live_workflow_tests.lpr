@@ -23,6 +23,7 @@ type
  protected function RecordingActive:Boolean;override;function LivePublisherActive:Boolean;override;
   procedure StartLivePublisher(const Bounds:TRect);override;procedure StopLivePublisher;override;
   procedure WriteLiveClipboard(const Text:string);override;
+  procedure GetLiveInterfaces(List:TStrings);override;
   function CreateLivePicker(const Bounds:TRect):TRegionPicker;override;
   function CreateRecordingPicker(const Bounds:TRect):TRegionPicker;override;
   function CreateScreenshotSelector:TScreenSelector;override;
@@ -48,6 +49,8 @@ function TRouteTools.RecordingActive:Boolean;begin Result:=Recording;end;
 function TRouteTools.LivePublisherActive:Boolean;begin Result:=Publishing;end;
 function TWorkflow.RecordingActive:Boolean;begin Result:=Recording;end;
 function TWorkflow.LivePublisherActive:Boolean;begin Result:=Publishing;end;
+procedure TWorkflow.GetLiveInterfaces(List:TStrings);
+begin List.Clear;List.Add('192.168.10.20');List.Add('0.0.0.0');List.Add('127.0.0.1');end;
 procedure TWorkflow.StartLivePublisher(const Bounds:TRect);begin Inc(Starts);Publishing:=True;end;
 procedure TWorkflow.StopLivePublisher;begin Inc(Stops);Publishing:=False;end;
 procedure TWorkflow.WriteLiveClipboard(const Text:string);
@@ -118,6 +121,7 @@ begin
    Routes.HandleHotkey(HK_RECORD_STOP);Routes.HandleHotkey(HK_LIVE_STOP);Check((Routes.Hits[gaRecordStart]=2)and(Routes.Hits[gaLiveStart]=2),'deduplicated unused IDs cannot trigger actions');
    Routes.Free;Routes:=nil;
    for I:=0 to 5 do Check(Available(Keys[I]),'test routing cleanup releases chord '+IntToStr(I));
+   Config.LiveAddress:='192.168.10.20';SaveToolsConfig(Config);
    Flow:=TWorkflow.Create(Owner,nil);Check(not LegacyLivePopupExists,'no redundant live control popup is created');Workspace:=Flow.SettingsWorkspace;Workspace.SelectToolPage(4);StartButton:=FindButton(Workspace,'开始直播');CopyButton:=FindButton(Workspace,'复制');
    Check((StartButton<>nil)and(CopyButton<>nil),'live page exposes actual start and copy controls');Check(not CopyButton.Enabled,'idle live page copy is disabled');
    Draft:=nil;for I:=0 to Workspace.ComponentCount-1 do if(Workspace.Components[I]is TEdit)and(TEdit(Workspace.Components[I]).Text=Config.ScreenshotDir)then Draft:=TEdit(Workspace.Components[I]);Check(Draft<>nil,'unrelated screenshot directory draft exists');Draft.Text:=Base+'\unsaved-other-page';

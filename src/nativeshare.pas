@@ -4,7 +4,7 @@ interface
 uses AppLanguage, Classes,SysUtils,Windows,WinSock,SyncObjs,fpjson,V16Storage,NativeChat;
 const ShareMaxUpload=ChatFileLimit;
 type
-  TShareConfig=record Root,Address:string; Port:Integer; Upload,Enabled:Boolean; end;
+  TShareConfig=record Root,Address,AccessKey:string; Port:Integer; Upload,Enabled:Boolean; end;
   TNativeShare=class;
   TShareListener=class(TThread)
   private FOwner:TNativeShare;FGate:TEvent;
@@ -67,9 +67,22 @@ procedure ShareAddresses(List:TStrings);
 // Stable private-LAN priority; the input may be an injected OS enumeration.
 procedure OrderShareAddresses(List:TStrings);
 function PreferredShareAddress(Addresses:TStrings):string;
-function ShareAccessURL(const Address:string;Port:Integer):string;
+function ShareAccessURL(const Address:string;Port:Integer;const AccessKey:string=''):string;
+function ValidShareAccessKey(const Value:string):Boolean;
 implementation
 uses SharePage,ShareQREncoder;
+function ValidShareAccessKey(const Value:string):Boolean;
+var C:Char;
+begin
+  Result:=False;
+  if(Length(Value)>64)or(Value='.')or(Value='..')then Exit;
+  for C in Value do if not(C in ['A'..'Z','a'..'z','0'..'9','-','_','.','~'])then Exit;
+  Result:=True;
+end;
+procedure CheckShareAccessKey(const Value:string);
+begin
+  if not ValidShareAccessKey(Value)then raise EConvertError.Create(Tr('访问密钥请使用最多 64 位字母、数字或 - _ . ~，不能是 . 或 ..'));
+end;
 function FinalPath(h:THandle; Buffer:PWideChar; Size,Flags:DWORD):DWORD; stdcall; external 'kernel32.dll' name 'GetFinalPathNameByHandleW';
 function NativeFileSize(h:THandle; out Size:Int64):BOOL; stdcall; external 'kernel32.dll' name 'GetFileSizeEx';
 function NormalizeShareIPv4(const Value:string;out Address:string;out First,Second:Integer):Boolean;
@@ -216,7 +229,7 @@ begin
   end;Result:=0;
 end;
 procedure TShareClient.Serve;
-var H,Tail,Line,Method,Target,Rel,Full,Body,Name,Temp,FinalRoot,RealFile,Query,MIME,Disposition:string; Headers:TStringList;
+var H,Tail,Line,Method,Target,Rel,Full,Body,Name,Temp,FinalRoot,RealFile,Query,MIME,Disposition,AccessKey,KeyPrefix:string; Headers:TStringList;
     Buf:array[0..65535]of Byte; P,N,I:Integer; Size,Left:Int64; F:THandle; SR:TSearchRec;
     Entries:TSharePageEntries;EntryCount,ChatOffset:Integer;InlinePreview,AttachmentUpload:Boolean;
     ChatBody,ChatResponse,ChatNickname:UTF8String;ChatSince:Int64;ContentType:string;
@@ -241,6 +254,14 @@ begin
     // Only origin-form paths are accepted. The share is rooted at '/', while
     // the selected directory and each opened file remain separately checked.
     if(Target='')or(Target[1]<>'/')or(Copy(Target,1,2)='//')or(Pos('#',Target)>0)then begin Fail(400);Exit;end;
+    FOwner.FPermissionGuard.Acquire;
+    try AccessKey:=FOwner.FConfig.AccessKey;finally FOwner.FPermissionGuard.Release;end;
+    if AccessKey<>''then begin
+      KeyPrefix:='/'+AccessKey;
+      if Target=KeyPrefix then Target:='/'
+      else if Copy(Target,1,Length(KeyPrefix)+1)=KeyPrefix+'/'then Delete(Target,1,Length(KeyPrefix))
+      else begin Fail(404);Exit;end;
+    end;
     if IsChatQuery(Query)then begin
       // Chat has one fixed service-root endpoint, never an arbitrary file path.
       if Target<>'/'then begin Fail(404);Exit;end;
@@ -347,7 +368,7 @@ begin
         Entries[EntryCount].Modified:=0;try Entries[EntryCount].Modified:=FileDateToDateTime(SR.Time);except on Exception do ;end;
         Inc(EntryCount);
       until FindNext(SR)<>0;finally SysUtils.FindClose(SR);end;
-      Body:=RenderSharePage('',Rel,FOwner.FCSRF,Entries,FOwner.UploadAllowed,FOwner.ChatEnabled);
+      Body:=RenderSharePage(AccessKey,Rel,FOwner.FCSRF,Entries,FOwner.UploadAllowed,FOwner.ChatEnabled);
       Reply(FSocket,200,Body,'Content-Type: text/html; charset=utf-8'#13#10+'Content-Security-Policy: default-src ''none''; script-src ''unsafe-inline''; style-src ''unsafe-inline''; img-src ''self''; connect-src ''self'''#13#10,@FOwner.FStopping); Exit;
     end;
     F:=CreateFileW(PWideChar(UTF8Decode(Full)),GENERIC_READ,FILE_SHARE_READ,nil,OPEN_EXISTING,$00200000 or FILE_FLAG_SEQUENTIAL_SCAN,0);
@@ -408,6 +429,7 @@ begin
       try ShareAddresses(Addresses);FConfig.Address:=PreferredShareAddress(Addresses);finally Addresses.Free;end;
     end;
     FConfig.Port:=O.Get('port',8080);FConfig.Upload:=O.Get('upload',False);FConfig.Enabled:=O.Get('enabled',False);
+    FConfig.AccessKey:=O.Get('accessKey','');CheckShareAccessKey(FConfig.AccessKey);
     FChatEnabled:=O.Get('chatEnabled',True);
   finally O.Free;end;
   if FConfig.Enabled then try Start(FConfig); except on E:Exception do FError:=E.Message; end;
@@ -445,7 +467,7 @@ begin
 end;
 procedure TNativeShare.SaveConfigState(const C:TShareConfig;EnableChat:Boolean);
 var O:TJSONObject;
-begin O:=TJSONObject.Create; try O.Add('root',SavePortablePath(C.Root));O.Add('address',C.Address);O.Add('port',C.Port);O.Add('upload',C.Upload);O.Add('enabled',C.Enabled);O.Add('chatEnabled',EnableChat);SaveState('share',O);finally O.Free;end;end;
+begin O:=TJSONObject.Create; try O.Add('root',SavePortablePath(C.Root));O.Add('address',C.Address);O.Add('accessKey',C.AccessKey);O.Add('port',C.Port);O.Add('upload',C.Upload);O.Add('enabled',C.Enabled);O.Add('chatEnabled',EnableChat);SaveState('share',O);finally O.Free;end;end;
 function TNativeShare.GetChatEnabled:Boolean;
 begin FPermissionGuard.Acquire;try Result:=FChatEnabled;finally FPermissionGuard.Release;end;end;
 function TNativeShare.BeginChat(out Permit:QWord):Boolean;
@@ -464,8 +486,18 @@ end;
 procedure TNativeShare.Configure(const C:TShareConfig);
 var Candidate:TShareConfig;
 begin
+  CheckShareAccessKey(C.AccessKey);
   if Running then begin
-    if SameText(ExpandFileName(Trim(C.Root)),FConfig.Root)and(Trim(C.Address)=FConfig.Address)and(C.Port=FConfig.Port)then SetUploadAllowed(C.Upload)
+    if SameText(ExpandFileName(Trim(C.Root)),FConfig.Root)and(Trim(C.Address)=FConfig.Address)and(C.Port=FConfig.Port)then begin
+      FPermissionGuard.Acquire;
+      try
+        Candidate:=FConfig;Candidate.Upload:=C.Upload;Candidate.AccessKey:=C.AccessKey;Candidate.Enabled:=True;
+        if(Candidate.Upload=FConfig.Upload)and(Candidate.AccessKey=FConfig.AccessKey)then Exit;
+        SaveConfigState(Candidate,FChatEnabled);
+        if Candidate.Upload<>FConfig.Upload then Inc(FUploadGeneration);
+        FConfig:=Candidate;
+      finally FPermissionGuard.Release;end;
+    end
     else Start(C);
   end else begin Candidate:=C;Candidate.Enabled:=False;SaveConfig(Candidate);FConfig:=Candidate;end;
 end;
@@ -507,7 +539,7 @@ begin
   // Prepare every fallible operation while the existing listener and clients
   // still see their original immutable configuration. Reuse our own bound
   // socket for same-endpoint edits instead of preflighting against ourselves.
-  Candidate:=C;if Trim(Candidate.Root)=''then raise Exception.Create(Tr('请先选择共享文件夹'));
+  Candidate:=C;CheckShareAccessKey(Candidate.AccessKey);if Trim(Candidate.Root)=''then raise Exception.Create(Tr('请先选择共享文件夹'));
   Candidate.Root:=ExpandFileName(Trim(Candidate.Root));
   if not DirectoryExists(Candidate.Root)or not SafeSharePath(Candidate.Root,'',P)then raise Exception.Create(Tr('请选择普通文件夹，不能包含目录链接'));
   if(Candidate.Port<1024)or(Candidate.Port>65535)then raise Exception.Create(Tr('端口范围 1024–65535'));
@@ -578,9 +610,10 @@ begin
 end;
 function TNativeShare.Running:Boolean;
 begin Result:=(FThread<>nil)and not FThread.Finished;end;
-function ShareAccessURL(const Address:string;Port:Integer):string;
+function ShareAccessURL(const Address:string;Port:Integer;const AccessKey:string):string;
 var A:string;L:TStringList;
 begin
+  CheckShareAccessKey(AccessKey);
   A:=Address;if SameText(A,'localhost')then A:='127.0.0.1';
   if A='0.0.0.0' then begin
     L:=TStringList.Create;
@@ -589,22 +622,26 @@ begin
     finally L.Free;end;
   end;
   Result:=Format('http://%s:%d/',[A,Port]);
+  if AccessKey<>''then Result:=Result+AccessKey+'/';
 end;
 function TNativeShare.URL:string;
-var Address:string;Port:Integer;
+var Address,AccessKey:string;Port:Integer;
 begin
-  FPermissionGuard.Acquire;try Address:=FConfig.Address;Port:=FConfig.Port;finally FPermissionGuard.Release;end;
-  Result:=ShareAccessURL(Address,Port);
+  FPermissionGuard.Acquire;try Address:=FConfig.Address;Port:=FConfig.Port;AccessKey:=FConfig.AccessKey;finally FPermissionGuard.Release;end;
+  Result:=ShareAccessURL(Address,Port,AccessKey);
 end;
 procedure TNativeShare.SetAccessURL(const Value:string);
-var Text,Authority,Host,PortText,Normalized,Part:string;P,I,N,Port:Integer;Candidate:TShareConfig;Local,Parts:TStringList;
+var Text,Authority,Host,PortText,Normalized,Part,AccessKey:string;P,I,N,Port:Integer;Candidate:TShareConfig;Local,Parts:TStringList;
 begin
   Text:=Trim(Value);
   for I:=1 to Length(Text)do if(Ord(Text[I])<=32)or(Ord(Text[I])>=127)then raise EConvertError.Create(Tr('共享地址须为本机 HTTP 根地址'));
   if not SameText(Copy(Text,1,7),'http://')then raise EConvertError.Create(Tr('共享地址仅支持 http://'));
-  Authority:=Copy(Text,8,MaxInt);P:=Pos('/',Authority);
+  Authority:=Copy(Text,8,MaxInt);P:=Pos('/',Authority);AccessKey:='';
   if P>0 then begin
-    if Copy(Authority,P,MaxInt)<>'/'then raise EConvertError.Create(Tr('共享地址只能使用根路径 /'));
+    AccessKey:=Copy(Authority,P+1,MaxInt);
+    if AccessKey='/'then raise EConvertError.Create(Tr('访问地址只能包含一个密钥路径'));
+    if(AccessKey<>'')and(AccessKey[Length(AccessKey)]='/')then SetLength(AccessKey,Length(AccessKey)-1);
+    CheckShareAccessKey(AccessKey);
     SetLength(Authority,P-1);
   end;
   if(Authority='')or(Pos('@',Authority)>0)or(Pos('?',Authority)>0)or(Pos('#',Authority)>0)or(Pos('\',Authority)>0)or(Pos('%',Authority)>0)then
@@ -633,8 +670,8 @@ begin
     // Editing the advertised wildcard IP does not narrow an existing all-NIC
     // listener unless a different local interface was explicitly requested.
     if(Candidate.Address='0.0.0.0')and(ShareAccessURL(Normalized,Port)=ShareAccessURL(Candidate.Address,Port))then Normalized:='0.0.0.0';
-    if(Candidate.Address=Normalized)and(Candidate.Port=Port)then Exit;
-    Candidate.Address:=Normalized;Candidate.Port:=Port;
+    if(Candidate.Address=Normalized)and(Candidate.Port=Port)and(Candidate.AccessKey=AccessKey)then Exit;
+    Candidate.Address:=Normalized;Candidate.Port:=Port;Candidate.AccessKey:=AccessKey;
   finally FPermissionGuard.Release;end;
   Configure(Candidate); // Transactional bind + persistence before replacement.
 end;

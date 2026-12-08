@@ -89,9 +89,9 @@ with tempfile.TemporaryDirectory(prefix='中文 便携 SRS-', dir=work) as direc
     native = base / '软件 目录'
     (native / 'runtime/live').mkdir(parents=True)
     (native / 'web').mkdir()
-    for name in ('srs.exe', 'lighttpd.exe'):
+    for name in ('srs.exe',):
         shutil.copy2(ROOT / 'runtime/live' / name, native / 'runtime/live' / name)
-    for name in ('viewer.html', 'reader.js'):
+    for name in ('viewer.html', 'reader.js', 'control.js'):
         shutil.copy2(ROOT / 'web' / name, native / 'web' / name)
     session = base / '直播 会话'
     config = dict(root=str(native), session=str(session), left=0, top=0,
@@ -110,7 +110,7 @@ with tempfile.TemporaryDirectory(prefix='中文 便携 SRS-', dir=work) as direc
                     os.environ[name] = value
         data = wait_ready()
         check(data['server'] == 'SRS' and data['state'] == 2, 'real native RTMP publishes into SRS')
-        check(len(data['processes']) == 2, 'only SRS and lighttpd are child services')
+        check(len(data['processes']) == 1 and data['httpServer']=='Free Pascal native', 'only SRS is external; HTTP is native Free Pascal')
         check(not (native / 'runtime/live/mediamtx.exe').exists(), 'portable fixture contains no MediaMTX')
         public = urlsplit(data['urls'][-1])
         token = public.path.strip('/')
@@ -195,7 +195,7 @@ with tempfile.TemporaryDirectory(prefix='中文 便携 SRS-', dir=work) as direc
             for sock in stalled:
                 sock.close()
         check(info()['state'] == 0 and not info()['processes'], 'Stop clears native service state and PIDs')
-        check(all(process_gone(pid) for pid in pids), 'Stop terminates only its own SRS and lighttpd processes')
+        check(all(process_gone(pid) for pid in pids), 'Stop terminates only its own SRS process')
         check(all(port_closed(p) for p in (port, api, rtmp, hook.port)), 'Stop releases public, API, ingest and callback listeners')
         check(lib.Live_Start(json.dumps(config, ensure_ascii=False)) == 1, 'same Unicode session can restart using literal UTF-8 paths')
         again = wait_ready()

@@ -10,18 +10,23 @@ header{min-height:66px;display:flex;align-items:center;justify-content:space-bet
 .actions{display:flex;gap:8px;flex-shrink:0}button{font:inherit;background:#263c44;color:#eff8f5;border:1px solid #58716e;border-radius:7px;padding:7px 12px;cursor:pointer}
 button:hover{background:#344e56}button:focus-visible{outline:2px solid #99e7c6;outline-offset:3px}button:disabled{opacity:.5;cursor:default}[hidden]{display:none!important}
 main{height:calc(100dvh - 66px);display:grid;place-items:center;overflow:hidden}video{display:block;max-width:100%;max-height:100%;background:#071017}
+.remote-active{cursor:crosshair;touch-action:none;outline:2px solid #7399ff;outline-offset:-2px}button[aria-pressed="true"]{background:#315fce;border-color:#7399ff}.control-status{font-size:12px;color:#bac9df;margin-left:10px}.composer{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:10px;border:1px solid #516680;border-radius:10px;background:#172332;max-width:calc(100vw - 24px);z-index:2}.composer input{min-width:0;width:320px;background:#0e1724;border:1px solid #516680;border-radius:6px;padding:8px;color:#fff;font:inherit}
 @media(max-width:520px){header{padding:10px 12px;align-items:flex-start}.status{display:block;margin:4px 0 0}.actions{gap:5px}button{padding:7px 9px}main{height:calc(100dvh - 82px)}}
 </style>
 </head>
 <body data-state="connecting">
 <header><div><span class="title">桌面直播</span><span class="status" id="status" role="status" aria-live="polite">正在连接…</span></div>
-<div class="actions"><button id="retry" type="button" hidden>重新连接</button><button id="fullscreen" type="button">全屏观看</button></div></header>
+<div class="actions"><button id="retry" type="button" hidden>重新连接</button><button id="control" type="button" disabled aria-pressed="false">控制桌面</button><button id="textEntry" type="button" hidden>输入文字</button><button id="fullscreen" type="button">全屏观看</button></div></header>
 <main><video id="video" autoplay muted playsinline controls aria-label="桌面直播画面"></video></main>
+<span id="controlStatus" class="control-status" role="status" aria-live="polite" style="position:fixed;bottom:7px;left:5px">仅观看</span>
+<form id="remoteComposer" class="composer" hidden><input id="remoteText" aria-label="发送到远程电脑的文字" placeholder="输入文字" maxlength="512" autocomplete="off"><button type="submit">发送</button></form>
 <script src="reader.js"></script>
+<script src="control.js"></script>
 <script>
 "use strict";
 const video=document.getElementById("video"),status=document.getElementById("status"),retry=document.getElementById("retry"),fullscreen=document.getElementById("fullscreen");
 let reader;
+const remote=new DesktopRemoteControl({video,button:document.getElementById("control"),textButton:document.getElementById("textEntry"),composer:document.getElementById("remoteComposer"),textInput:document.getElementById("remoteText"),status:document.getElementById("controlStatus")});
 const setState=(state,text)=>{document.body.dataset.state=state;status.textContent=text;};
 function connect(){
   try{
@@ -44,9 +49,9 @@ function connect(){
 video.addEventListener("playing",()=>setState("playing","直播中"));
 retry.addEventListener("click",()=>{reader?reader.retry():connect();});
 fullscreen.disabled=!video.requestFullscreen&&!video.webkitEnterFullscreen;
-fullscreen.addEventListener("click",async()=>{try{if(video.requestFullscreen)await video.requestFullscreen();else video.webkitEnterFullscreen?.();}catch{setState("waiting","暂时无法进入全屏，请重试。");}});
-window.addEventListener("pagehide",()=>{reader?.close();video.srcObject=null;});
-window.addEventListener("pageshow",event=>{if(event.persisted){reader=null;connect();}});
+fullscreen.addEventListener("click",async()=>{try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else video.webkitEnterFullscreen?.();}catch{setState("waiting","暂时无法进入全屏，请重试。");}});
+window.addEventListener("pagehide",()=>{remote.close();reader?.close();video.srcObject=null;});
+window.addEventListener("pageshow",event=>{if(event.persisted){location.reload();}});
 connect();
 </script>
 </body></html>

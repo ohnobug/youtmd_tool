@@ -5,6 +5,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $base 'tools'),(Join-Path $
 Copy-Item -LiteralPath (Join-Path $root 'tools/setup-native-ocr.ps1'),(Join-Path $root 'tools/ocr-runtime.json') -Destination (Join-Path $base 'tools')
 $archive=Join-Path $base 'components/ocr-native-engine-windows-x64.zip'
 Copy-Item -LiteralPath (Join-Path $root 'components/ocr-native-engine-windows-x64.zip') -Destination $archive
+if(Test-Path -LiteralPath (Join-Path $root 'components/ocr-int8-models.zip')){Copy-Item -LiteralPath (Join-Path $root 'components/ocr-int8-models.zip') -Destination (Join-Path $base 'components')}
 $checks=0
 function Check([bool]$OK,[string]$Message){if(!$OK){throw $Message};$script:checks++;Write-Output ('PASS '+$Message)}
 $installer=Join-Path $base 'tools/setup-native-ocr.ps1'

@@ -293,7 +293,10 @@ Begin
     31: ToggleDraw;
     32: Action(rcCopyRegion);
     33: FHideWorkspace := Not FHideWorkspace;
-    34:begin FHeaderHidden:=not FHeaderHidden;SetLayeredWindowAttributes(FHeader.Handle,0,IfThen(FHeaderHidden,51,Round(FOpacity*255/100)),LWA_ALPHA);end;
+    34:begin
+      if FIsLive then begin FHeaderHidden:=not FHeaderHidden;SetLayeredWindowAttributes(FHeader.Handle,0,IfThen(FHeaderHidden,51,Round(FOpacity*255/100)),LWA_ALPHA);end
+      else SetRecordToolbarHidden(not FHeaderHidden);
+    end;
     103:
          Begin
            ValueText := Format('%dx%d',[FRegion.Right-FRegion.Left,FRegion.Bottom-FRegion.Top]);

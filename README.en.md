@@ -1,6 +1,6 @@
 # 妮挺萌哒 · Native Windows desktop tools
 
-Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.0.2**, available from the official website without a GitHub Release. The source repository is `youtmd_tool`.
+Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.1.0**, available from the official website and GitHub Releases. The source repository is `youtmd_tool`.
 
 Official website: [https://youtmd.com](https://youtmd.com)
 
@@ -12,14 +12,14 @@ Ongoing development and test updates use the `dev` branch.
 
 New sharing configurations prefer local `192.168.*` addresses, then `172.16–31.*`, `10.*`, other valid IPv4 addresses, the all-interface listener `0.0.0.0`, and loopback. Explicitly saved choices are retained.
 
-## Download 1.0.2
+## Download 1.1.0
 
 Downloads are provided on the official website; **no GitHub Release is created**. GitHub continues to host the source.
 
 | Download | Contents |
 | --- | --- |
-| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.0.2-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
-| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.2-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
+| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
+| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
 Fully extract the archive, then run `妮挺萌哒.exe`.
@@ -37,7 +37,8 @@ Single-click the tray icon to open the workspace. The ten sidebar pages cover re
 - Send real files through the chat File button or by dropping into chat. Upload progress and explicit retry are shown. Receiving must be enabled; the 100 MB limit and no-overwrite policy also apply. File messages download the original bytes.
 - The native IM page displays the sharing-home QR inline in its compact service card; click it to enlarge. Unsubmitted address edits do not change that QR. The web topbar generates a QR for its current directory and offers the complete URL and Copy. Other devices must be on the same LAN.
 - The page assigns a random visitor number automatically. Users may change their nickname; only nickname and chat-panel display preferences are kept in same-origin `localStorage`, with an in-memory fallback if storage is blocked. Chat shows the session's last 200 messages. A service restart starts a fresh conversation; an old page offers Refresh to obtain current send credentials.
-- Sharing uses **`http://local-IP:port/`** directly, for example `http://192.168.1.8:8080/`, without a random/fixed path or access suffix. The address is always editable: change the local IPv4 and port, then press Enter in the address field or click **复制** (Copy). A preview is shown before starting; other devices can connect only after the service is on. Copy the current URL after network/IP/port changes. `127.0.0.1` is local-only; `0.0.0.0` is a listening setting, not a viewer address.
+- Sharing previews **`http://local-IP:port/`** before starting. Set an optional access key or generate one to use **`http://local-IP:port/key/`**. Enter or Copy applies the edited local address/key and updates its QR; Save also persists it. Active key changes preserve files and chat while new requests require the new URL. `127.0.0.1` is local-only; `0.0.0.0` is a listening setting, not a viewer address.
+- Streaming supports interface selection without stopping the running publisher and an editable or randomly generated public access key. Key edits apply at the next start. The toolbar can automatically hide and reappear at the capture region's top edge; start/stop and close are centered, with Copy URL on the right. Optional browser control is off by default and permits one controller, with pressed inputs released on revocation, stop or disconnect.
 - 25 cursor themes, 17 roles, adjustable hotspots and scale, native ANI waiting animation, and restoration on exit.
 - 36 clock styles with multiple independent instances, work/income schedules excluding lunch, time zones/DST, monitor placement, locking and click-through.
 
@@ -64,7 +65,7 @@ Choose **Help & about → Language** to follow Windows or select Simplified Chin
 ![Mobile chat with attachments; synthetic example](docs/screenshots/im-share-mobile.png)
 ![QR for the current web directory; synthetic example](docs/screenshots/im-share-qrcode.png)
 
-Recording and streaming encode through **Windows Media Foundation**, without external FFmpeg/ffprobe executables. Metadata uses the system SourceReader. Windows N editions may require the optional Media Feature Pack. Native RTMP publishing feeds SRS; optional lighttpd/SRS components provide browser WebRTC under native DLL control. SRS is pinned to the native Windows `v8.0-d3` (8.0.74 prerelease), with no WSL or Docker requirement. Local PP-OCR uses an optional C++ DLL and ONNX Runtime with unchanged PP-OCRv4 weights. Python, pip, NumPy and Pillow are not runtime dependencies. Recording and streaming currently capture video only.
+Recording and streaming encode through **Windows Media Foundation**, without external FFmpeg/ffprobe executables. Metadata uses the system SourceReader. Windows N editions may require the optional Media Feature Pack. Native RTMP publishing feeds SRS; native HTTP/WebSocket and optional SRS provide browser WebRTC under native DLL control. SRS is pinned to the native Windows `v8.0-d3` (8.0.74 prerelease), with no WSL or Docker requirement. Local PP-OCR uses an optional C++ DLL and ONNX Runtime with unchanged PP-OCRv4 weights. Python, pip, NumPy and Pillow are not runtime dependencies. Recording and streaming currently capture video only.
 
 QR recognition uses the bundled offline `QRCodeNative.dll` without Python. Copy a decoded result or manually open a supported web link. Local PP-OCR remains a separate optional component.
 
@@ -74,11 +75,11 @@ Build on Windows x64 with Lazarus 4.8 / FPC 3.2.2:
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.0.2'
+.\package-release.ps1 -Version '1.1.0'
 # Optional complete offline runtime:
-.\package-release.ps1 -Version '1.0.2' -FullRuntime
+.\package-release.ps1 -Version '1.1.0' -FullRuntime
 # SRS included, OCR runtime omitted:
-.\package-release.ps1 -Version '1.0.2' -NoOCR
+.\package-release.ps1 -Version '1.1.0' -NoOCR
 ```
 
 The default tests use synthetic images and isolated offscreen hosts; they do not replace system cursors or attach test clocks to Explorer. Legacy desktop-capture, system-cursor and Explorer checks require the explicit `-Test -InteractiveEffects` option and an idle test desktop. Production units and synthetic-capture test units are built separately.

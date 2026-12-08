@@ -1,6 +1,6 @@
 # 妮挺萌哒 · 原生 Windows 桌面工具
 
-截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.0.2**，通过官网提供下载，不创建 GitHub Release。软件源码仓库为 `youtmd_tool`。
+截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.1.0**，通过官网和 GitHub Releases 提供下载。软件源码仓库为 `youtmd_tool`。
 
 官网：[https://youtmd.com](https://youtmd.com)
 
@@ -14,19 +14,21 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 
 第一次使用请看 **[妮挺萌哒图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
 
-## 下载 1.0.2
+## 下载 1.1.0
 
-软件通过官网提供下载，**不创建 GitHub Release**；源码继续在 GitHub 维护。
+软件通过官网和 [GitHub Release v1.1.0](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.0) 提供下载；源码在 `dev` 分支维护。
 
 | 下载 | 内容 |
 | --- | --- |
-| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.0.2-windows-x64.zip) | 不含 OCR 运行时；日常工具可直接使用，提取文本组件可按需安装。 |
-| [含 OCR 的完整便携版](https://youtmd.com/downloads/youtmd-tool-1.0.2-windows-x64-ocr.zip) | 包含本地文字识别运行时与模型，适合离线使用 OCR。 |
+| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64.zip) | 不预装 OCR 推理库、模型或 SRS；日常功能直接使用，附加组件在设置中按需安装。 |
+| [完整离线版](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64-ocr.zip) | 包含原生 OCR、INT8 权重和 SRS，不需要 Python 或 lighttpd。 |
 | [SHA256 校验文件](https://youtmd.com/downloads/SHA256SUMS.txt) | 对照同名 ZIP 的 SHA256，核对下载完整性。 |
 
 完整解压后运行 `妮挺萌哒.exe`，不要直接在压缩包中打开。
 
 ## 使用
+
+1.1.0：OCR 模型采用逐通道 INT8 权重量化（激活仍为 FP32），约 15.4 → 4.3 MiB；主程序及支持的组件经 UPX 压缩，启用 CFG 的微软 DLL 保留原样。直播网页和 WebSocket 由 Free Pascal 原生服务提供。到**桌面直播 → 允许网页控制 → 保存**启用反控，观看端点击**控制桌面**后操作当前直播区域；同一时间仅一个观看端控制，关闭权限、断线或停止直播后释放输入。中文可用网页的**输入文字**入口发送。
 
 完整解压 ZIP，运行 **`妮挺萌哒.exe`**。单击右下角托盘图标打开主窗口，左侧选择页面，右侧显示文件或配置。关闭主窗口后仍驻留托盘，从右键菜单选择“退出”结束程序。
 
@@ -71,7 +73,7 @@ F1 支持悬停单击选窗，也可拖框；临时编辑显示红边和八个�
 
 工具条与区域框独立显示，支持尺寸、全屏、倒数、不透明度、置顶和绘图。红框表示录制，黄框表示暂停；录制和暂停时可拖动工具条移动捕获区域，画面尺寸和录像文件保持不变。标注实际进入录像。
 
-直播使用系统 H.264 编码、原生 RTMP 发布与 lighttpd / SRS 浏览器 WebRTC，DLL 统一启停，支持多人观看与人数上限。录屏和直播当前只采集画面，不采集声音。Windows 原生 SRS 当前固定为 `v8.0-d3`（8.0.74，开发版），无需 WSL、Docker 或系统 Python。
+直播使用系统 H.264 编码、原生 RTMP 发布、SRS WebRTC 与 Free Pascal 原生 HTTP/WebSocket，DLL 统一启停，支持多人观看与人数上限。录屏和直播当前只采集画面，不采集声音。Windows 原生 SRS 当前固定为 `v8.0-d3`（8.0.74，开发版），无需 WSL、Docker、Python 或外部 HTTP 服务。
 
 普通 Windows 10/11 带有媒体组件；Windows N 版缺少时需在“可选功能”中安装 Media Feature Pack。系统组件动态加载，缺失不会阻止截屏、时钟等功能启动。
 
@@ -122,7 +124,7 @@ F1 支持悬停单击选窗，也可拖框；临时编辑显示红边和八个�
 | 截屏、贴图、录屏、IM文件共享、光标、时钟 | Windows 系统组件，无需额外编码器 |
 | 识别二维码 | 包内离线 `QRCodeNative.dll`，不需要 Python；只在点击识别时运行 |
 | 提取文本 | 可选原生 C++ `YoutmdOCR.dll`、ONNX Runtime 与 PP-OCRv4 模型，全部本地运行，不需要 Python |
-| 桌面直播 | 可选 lighttpd、SRS；系统负责 H.264 编码 |
+| 桌面直播 | 可选 SRS；系统负责 H.264 编码，HTTP 和网页反控由程序提供 |
 
 详见 [便携说明](docs/PORTABLE.md)。直播组件支持从 `components/live-runtime-windows-x64.zip` 离线安装。
 
@@ -132,12 +134,12 @@ Lazarus 4.8 / Free Pascal 3.2.2，Windows x64：
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.0.2'
+.\package-release.ps1 -Version '1.1.0'
 # 含 OCR / 直播组件的离线包：
 .\tools\build-native-ocr.ps1
-.\package-release.ps1 -Version '1.0.2' -FullRuntime
+.\package-release.ps1 -Version '1.1.0' -FullRuntime
 # 含 SRS 直播组件，不含 OCR 运行时：
-.\package-release.ps1 -Version '1.0.2' -NoOCR
+.\package-release.ps1 -Version '1.1.0' -NoOCR
 ```
 
 打开 `OffWorkCountdown.lpi` 也可开发。所有界面由代码创建，无 `.lfm` 或 WebView。测试涵盖截图编辑、区域框、原生媒体、文件共享、时钟、光标、持久化及 100/150/200% 布局；物理多显示器和不同驱动仍需各环境验收。详细记录见 [V16 迁移验收](docs/V16-MIGRATION.md)。

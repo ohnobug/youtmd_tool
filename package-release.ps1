@@ -1,4 +1,4 @@
-param([string]$Version = '1.0.2', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR)
+param([string]$Version = '1.1.0', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR,[switch]$UPX)
 $ErrorActionPreference = 'Stop'
 if ($Lite -and $FullRuntime) { throw 'Choose Lite or FullRuntime, not both.' }
 if ($Lite -and $NoOCR) { throw 'NoOCR includes live components; choose Lite or NoOCR.' }
@@ -16,7 +16,6 @@ try {
     foreach ($qrFile in $qrFiles) {
         if (!(Test-Path -LiteralPath (Join-Path $qrRuntime $qrFile) -PathType Leaf)) { throw "离线二维码组件缺失：$qrFile，请先运行 tools\build-qr-decoder.ps1" }
     }
-    & (Join-Path $PSScriptRoot 'tools\package-live-runtime.ps1') -Version $Version -LighttpdOnly | Out-Null
     $projectName = '妮挺萌哒'
     $releaseDir = Join-Path $PSScriptRoot ('dist\v' + $Version)
     $stageDir = Join-Path $releaseDir ('package-' + [guid]::NewGuid().ToString('N'))
@@ -29,11 +28,11 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs') -Destination $stageDir -Recurse
     $developmentTools=@('generate-v16-cursors.cjs','finalize-v16-emoji.py','finalize-v16-hotspots.py','generate-v16-ui-icons.cjs','generate-share-page.ps1','render-v16-reference.ps1','render-clock-reference.ps1','compare-v16-design.py','render-v16-guide.py')
-    $developmentTools += @('build-qr-decoder.ps1','build-native-ocr.ps1','*.py','*.cjs','requirements-ocr.txt')
+    $developmentTools += @('build-qr-decoder.ps1','build-native-ocr.ps1','build-lighttpd.ps1','package-live-runtime.ps1','package-int8-models.ps1','pack-stage.ps1','*.py','*.cjs','requirements-ocr.txt')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tools') -Destination $stageDir -Recurse -Exclude $developmentTools
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'web') -Destination $stageDir -Recurse
     New-Item -ItemType Directory -Path (Join-Path $stageDir 'components') -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'components\lighttpd-native-windows-x64.zip') -Destination (Join-Path $stageDir 'components')
+    if(!$Lite -and !$NoOCR){Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'components\ocr-int8-models.zip') -Destination (Join-Path $stageDir 'components')}
     $ocrEngine=Join-Path $PSScriptRoot 'components\ocr-native-engine-windows-x64.zip'
     if(!(Test-Path -LiteralPath $ocrEngine)){throw 'Native OCR engine package missing; run tools\build-native-ocr.ps1'}
     Copy-Item -LiteralPath $ocrEngine -Destination (Join-Path $stageDir 'components')
@@ -51,7 +50,7 @@ try {
     New-Item -ItemType Directory -Path $runtimeDestination -Force | Out-Null
     $liveDestination = Join-Path $stageDir 'runtime\live'
     New-Item -ItemType Directory -Path $liveDestination -Force | Out-Null
-    foreach ($liveFile in @('lighttpd.exe','lighttpd-LICENSE.txt','srs.exe','SRS-LICENSE.txt')) {
+    foreach ($liveFile in @('srs.exe','SRS-LICENSE.txt')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('runtime\live\' + $liveFile)) -Destination $liveDestination
     }
     if (!$NoOCR) {
@@ -62,6 +61,7 @@ try {
     }
     if(Test-Path -LiteralPath (Join-Path $stageDir 'runtime\python')){throw 'Python must not be distributed'}
     Set-Content -LiteralPath (Join-Path $stageDir 'portable.ini') -Value '[Portable]' -Encoding ascii
+    if($UPX){& (Join-Path $PSScriptRoot 'tools/pack-stage.ps1') -Directory $stageDir | Out-Null}
     $exeHash = (Get-FileHash -LiteralPath (Join-Path $stageDir $binaryName) -Algorithm SHA256).Hash.ToLowerInvariant()
     $dllHash = (Get-FileHash -LiteralPath (Join-Path $stageDir 'DesktopLive.dll') -Algorithm SHA256).Hash.ToLowerInvariant()
     $qrDllHash = (Get-FileHash -LiteralPath (Join-Path $qrDestination 'QRCodeNative.dll') -Algorithm SHA256).Hash.ToLowerInvariant()

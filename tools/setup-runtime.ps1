@@ -26,7 +26,9 @@ $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'live-runtime.json
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Test-ComponentFile([string]$Name,[string]$Expected) {
     $path = Join-Path $liveRoot $Name
-    return (Test-Path -LiteralPath $path) -and ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $Expected)
+    if(!(Test-Path -LiteralPath $path)){return $false}
+    $hash=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    return ($hash -eq $Expected) -or ($Name -eq 'srs.exe' -and $manifest.srs.packedExeSha256 -and $hash -eq $manifest.srs.packedExeSha256)
 }
 function Copy-ArchiveFile([string]$ArchivePath,[string]$Pattern,[string]$Name,[string]$Expected='') {
     $archive = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
@@ -43,30 +45,18 @@ function Copy-ArchiveFile([string]$ArchivePath,[string]$Pattern,[string]$Name,[s
         Move-Item -LiteralPath $temporary -Destination (Join-Path $liveRoot $Name) -Force
     } finally { $archive.Dispose() }
 }
-$needLight = !(Test-ComponentFile 'lighttpd.exe' $manifest.lighttpd.exeSha256)
 $needSrs = !(Test-ComponentFile 'srs.exe' $manifest.srs.exeSha256) -or !(Test-ComponentFile 'SRS-LICENSE.txt' $manifest.srs.licenseSha256)
-if ($needLight -or $needSrs) {
+if ($needSrs) {
     $offlineZip = @((Join-Path $projectRoot 'components\live-runtime-windows-x64.zip'),(Join-Path $projectRoot 'live-runtime-windows-x64.zip')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if ($offlineZip) {
         if (!$manifest.offline -or ((Get-FileHash -LiteralPath $offlineZip -Algorithm SHA256).Hash -ne $manifest.offline.sha256)) {
             throw 'Offline live component archive checksum failed; use the SRS component package matching this build.'
-        }
-        if ($needLight) {
-            Copy-ArchiveFile $offlineZip '^lighttpd.exe$' 'lighttpd.exe' $manifest.lighttpd.exeSha256
-            Copy-ArchiveFile $offlineZip '^lighttpd-LICENSE.txt$' 'lighttpd-LICENSE.txt'
         }
         if ($needSrs) {
             if (!(Test-ComponentFile 'srs.exe' $manifest.srs.exeSha256)) { Copy-ArchiveFile $offlineZip '^srs.exe$' 'srs.exe' $manifest.srs.exeSha256 }
             Copy-ArchiveFile $offlineZip '^SRS-LICENSE.txt$' 'SRS-LICENSE.txt' $manifest.srs.licenseSha256
         }
     } else {
-        if ($needLight) {
-            $lightZip = Join-Path $projectRoot ('components\'+$manifest.lighttpd.offlineFile)
-            if (!(Test-Path -LiteralPath $lightZip)) { throw 'Native lighttpd package is missing. Fully extract the portable ZIP, including its components folder.' }
-            if ((Get-FileHash -LiteralPath $lightZip -Algorithm SHA256).Hash -ne $manifest.lighttpd.offlineSha256) { throw 'lighttpd archive checksum failed.' }
-            Copy-ArchiveFile $lightZip '^lighttpd.exe$' 'lighttpd.exe' $manifest.lighttpd.exeSha256
-            Copy-ArchiveFile $lightZip '^lighttpd-LICENSE.txt$' 'lighttpd-LICENSE.txt'
-        }
         if ($needSrs) {
             $srsZip = Join-Path $runtimeRoot 'SRS-Windows-x86_64.zip'
             Write-Output ('Downloading native SRS ' + $manifest.srs.version + '...')
@@ -79,6 +69,6 @@ if ($needLight -or $needSrs) {
         }
     }
 }
-Write-Output ('Streaming uses native SRS ' + $manifest.srs.version + ' and lighttpd.')
+Write-Output ('Streaming uses native SRS ' + $manifest.srs.version + '; viewer HTTP and WebSocket control run inside the Free Pascal DLL.')
 }
 Write-Output ('Runtime ready: ' + $runtimeRoot)

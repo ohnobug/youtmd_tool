@@ -2,9 +2,9 @@
 
 官方网站：[https://youtmd.com](https://youtmd.com) · 作者 ohnobug · [项目源码](https://github.com/ohnobug/youtmd_tool)
 
-当前版本 **1.0.1**。主程序采用 Lazarus 原生界面，不需要 WebView2、Electron 或系统 Python。完整解压便携 ZIP 后运行 **`妮挺萌哒.exe`**，截屏、贴图、二维码、录屏、时钟、光标和 IM文件共享可以直接使用。
+当前版本 **1.1.0**。主程序采用 Lazarus 原生界面，不需要 WebView2、Electron 或系统 Python。完整解压便携 ZIP 后运行 **`妮挺萌哒.exe`**，截屏、贴图、二维码、录屏、时钟、光标和 IM文件共享可以直接使用。
 
-[轻量版下载](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64.zip) · [含完整 OCR 版下载](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64-ocr.zip) · [SHA256 校验](https://youtmd.com/downloads/SHA256SUMS.txt)
+[轻量版下载](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64.zip) · [含完整 OCR 版下载](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64-ocr.zip) · [SHA256 校验](https://youtmd.com/downloads/SHA256SUMS.txt)
 
 单击托盘图标打开同一个“妮挺萌哒”窗口，默认进入录像列表。左侧选择列表或配置，右侧切换内容。托盘右键菜单为“设置”“截屏”“录屏”“桌面直播”“退出”；功能旁显示当前保存的快捷键，停用时不显示。快捷键页与功能页用同步下拉框选择六项全局动作。
 
@@ -22,7 +22,7 @@
 | 二维码识别 | 包内 `QRCodeNative.dll`，无需 Python | 截图工具条“二维码”或右键“识别二维码” |
 | 提取文本 | 原生 C++ DLL、ONNX Runtime、PP-OCRv4 模型，无需 Python | 截屏设置 → 安装 / 修复组件 |
 | 录屏系统检查 | Media Foundation；Windows N 需媒体功能包 | 录屏设置 → 检查组件 |
-| 桌面直播 | lighttpd、SRS；系统 H.264 编码 | 桌面直播 → 安装 / 修复组件 |
+| 桌面直播 | 原生 HTTP、SRS；系统 H.264 编码 | 桌面直播 → 安装 / 修复组件 |
 
 组件只写入程序目录下的 `runtime`；OCR 使用 `runtime/ocr`，软件不安装 Python、pip、NumPy 或 Pillow。轻量版附带原生桥接组件，首次安装 OCR 时下载原生推理库与原始模型；离线完整版已经包含全部组件。安装过程中不更改系统 PATH，不设置系统自启动。
 

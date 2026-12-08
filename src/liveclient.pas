@@ -11,6 +11,7 @@ type
     FStop:procedure; stdcall;
     FPoll:function:LongInt; stdcall;
     FInfo:function(Buffer:PWideChar; Capacity:LongWord):LongWord; stdcall;
+    FControl:procedure(Allowed:LongBool);stdcall;
     procedure Load;
   public
     destructor Destroy; override;
@@ -19,6 +20,7 @@ type
     function Poll:Integer;
     function Info:TJSONObject;
     function Active:Boolean;
+    procedure SetControlAllowed(Allowed:Boolean);
   end;
 implementation
 uses ScreenRecorder;
@@ -31,6 +33,7 @@ begin
   if FLibrary=0 then raise Exception.Create(Tr('找不到直播控制组件，请完整解压 Windows ZIP。'));
   Pointer(FStart):=GetProcAddress(FLibrary,'Live_Start'); Pointer(FStop):=GetProcAddress(FLibrary,'Live_Stop');
   Pointer(FPoll):=GetProcAddress(FLibrary,'Live_Poll'); Pointer(FInfo):=GetProcAddress(FLibrary,'Live_GetInfo');
+  Pointer(FControl):=GetProcAddress(FLibrary,'Live_SetControlAllowed');
   if not Assigned(FStart)or not Assigned(FStop)or not Assigned(FPoll)or not Assigned(FInfo) then
   begin FreeLibrary(FLibrary); FLibrary:=0; raise Exception.Create(Tr('直播控制组件版本不兼容。')); end;
 end;
@@ -44,6 +47,8 @@ begin
     O.Add('root',ToolsRoot); O.Add('session',NewSessionDirectory('live-native'));
     O.Add('left',Bounds.Left); O.Add('top',Bounds.Top); O.Add('width',Bounds.Right-Bounds.Left); O.Add('height',Bounds.Bottom-Bounds.Top);
     O.Add('fps',Config.LiveFPS); O.Add('quality',Config.LiveQuality); O.Add('port',Config.LivePort); O.Add('maxViewers',Config.LiveMaxViewers);
+    O.Add('remoteControl',Config.LiveRemoteControl);
+    O.Add('accessKey',Config.LiveAccessKey);
     Text:=UTF8Decode(O.AsJSON);
     if FStart(PWideChar(Text))=0 then
     begin
@@ -59,6 +64,8 @@ function TLiveController.Poll:Integer;
 begin if FLibrary=0 then Exit(0); FState:=FPoll(); Result:=FState; end;
 function TLiveController.Active:Boolean;
 begin Result:=FState>0; end;
+procedure TLiveController.SetControlAllowed(Allowed:Boolean);
+begin if(FLibrary<>0)and Assigned(FControl)then FControl(Allowed);end;
 function TLiveController.Info:TJSONObject;
 var N:LongWord; Text:UnicodeString;
 begin

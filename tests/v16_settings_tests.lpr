@@ -444,10 +444,10 @@ begin
     Assigned(CopyURL.OnClick),'editable share URL retains Enter submission and sole real Copy action');
   Check((Frame.Parent=Status)and(Listen.Parent=Status)and(Listen.Style=csDropDownList),'service status contains both the editable URL and native listen-address selector');
   Check((Abs(SettingsCard.Height-MulDiv(166,PPI,96))<=1)and(Abs(Status.Top-MulDiv(174,PPI,96))<=1)and
-    (Abs(Status.Height-MulDiv(229,PPI,96))<=1),'two compact share cards retain 166 plus gap 8 plus 229 geometry at '+IntToStr(PPI));
-  Check((Abs(Frame.Left-MulDiv(13,PPI,96))<=1)and(Abs(Frame.Top-MulDiv(137,PPI,96))<=1)and
+    (Abs(Status.Height-MulDiv(293,PPI,96))<=1),'share cards allow separate key and address rows at '+IntToStr(PPI));
+  Check((Abs(Frame.Left-MulDiv(13,PPI,96))<=1)and(Abs(Frame.Top-MulDiv(201,PPI,96))<=1)and
     (Abs(Frame.Width-MulDiv(354,PPI,96))<=1),'editable root address has a separate full-width left column at '+IntToStr(PPI));
-  Check((Abs(CopyURL.Left-MulDiv(295,PPI,96))<=1)and(Abs(CopyURL.Top-MulDiv(180,PPI,96))<=1)and
+  Check((Abs(CopyURL.Left-MulDiv(295,PPI,96))<=1)and(Abs(CopyURL.Top-MulDiv(244,PPI,96))<=1)and
     (Frame.Top+Frame.Height<CopyURL.Top),'only Copy occupies the action row below the URL at '+IntToStr(PPI));
   Check(not Services.Share.Running and CopyURL.Enabled and Listen.Enabled and
     (URL.Text=ShareAccessURL(Services.Share.Config.Address,Services.Share.Config.Port))and(URL.Text=Services.Share.URL),
@@ -477,9 +477,8 @@ begin
   Scroll:=nil;for K:=0 to Share.ComponentCount-1 do if Share.Components[K]is TV16ScrollBox then Scroll:=TV16ScrollBox(Share.Components[K]);
   Check((Scroll<>nil)and(Scroll.BottomPadding=6),'compact page uses only the necessary six-pixel bottom spacing');
   Application.ProcessMessages;Scroll.RefreshScrollMetrics;
-  Check((Scroll.VertScrollBar.Position=0)and(Status.Top+Status.Height<=Scroll.ClientHeight)and
-    (Scroll.VertScrollBar.Range<=Scroll.VertScrollBar.Page),
-    'both share cards are completely visible without an unnecessary scrollbar at '+IntToStr(PPI));
+  Check((Scroll.VertScrollBar.Position=0)and(Scroll.VertScrollBar.Range>=Status.Top+Status.Height),
+    'sharing card can scroll to its final address actions at '+IntToStr(PPI));
 end;
 procedure NavigationDPIRegression;
 var K,H:Integer;R:TRect;

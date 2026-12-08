@@ -1,12 +1,6 @@
 {
   "version": "2.3.0-srs-dev",
   "backend": "srs",
-  "lighttpd": {
-    "sourceCommit": "2ddc51389a139d2b08daf310596c951c1d53dc8d",
-    "exeSha256": "d4425a30d54eec7b2cb7208e571ffe11a15bf2778b4506594bcae01497d2e1a6",
-    "offlineFile": "lighttpd-native-windows-x64.zip",
-    "offlineSha256": "13acd6f6502f4b41899b9c757497c4bfcd3905372ce064b8716bf9c557ee69d5"
-  },
   "srs": {
     "version": "v8.0-d3",
     "prerelease": true,
@@ -17,8 +11,8 @@
     "licenseSha256": "31a0846e96dd64de65e386b48989a3c55994435cca89347d978e3e6bfa109631"
   },
   "offline": {
-    "sha256": "d0a951d8a51fbaaba433c6c7dcdf6177053ca8edc4329c18f20983f75fc0f5b1",
-    "version": "1.0.0",
-    "filename": "live-runtime-windows-x64.zip"
+    "filename": "live-runtime-windows-x64.zip",
+    "version": "1.1.0",
+    "sha256": "e9d0963df5f39ddee4f3a11f0dbf90284eef64e9bd8d2cf468dce486ec4d0f60"
   }
 }

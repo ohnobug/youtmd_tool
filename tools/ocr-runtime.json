@@ -25,6 +25,20 @@
   "models": [
     {
       "name": "ch_PP-OCRv4_det_infer.onnx",
+      "sha256": "0b2b61f4f6357e8247b77b3355bf25bec683525d93f2766178b4b662eb35ab21"
+    },
+    {
+      "name": "ch_PP-OCRv4_rec_infer.onnx",
+      "sha256": "104cc8c22b703c175570239aa6879e987bd10bbfa01e09110245346844482ba0"
+    },
+    {
+      "name": "ch_ppocr_mobile_v2.0_cls_infer.onnx",
+      "sha256": "656ed8d89cfe91bc1d55b15a97a3f957a9c917e7114cd5efd844d504a70ff8b3"
+    }
+  ],
+  "sourceModels": [
+    {
+      "name": "ch_PP-OCRv4_det_infer.onnx",
       "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9"
     },
     {
@@ -35,5 +49,12 @@
       "name": "ch_ppocr_mobile_v2.0_cls_infer.onnx",
       "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c"
     }
-  ]
+  ],
+  "quantization": {
+    "mode": "INT8 weights / FP32 activations",
+    "file": "ocr-int8-models.zip",
+    "url": "https://youtmd.com/downloads/ocr-int8-models-1.1.0.zip",
+    "sha256": "43b51136236960f7a2da59f3cc93bab3d61916b48bb62daed418641ed5296857",
+    "recipe": "tools/quantize-ocr.py"
+  }
 }

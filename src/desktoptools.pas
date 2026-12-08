@@ -22,6 +22,7 @@ type
     FRecordLabel:TLabel;
     FPause,FStop:TButton;
     FLiveURL:string;
+    FLiveURLs,FLiveInterfaces:TStringList;
     FOcrMemo:TMemo;
     FRecordFrame,FLiveFrame:TRegionFrame;
     FRecordPicker,FLivePicker:TRegionPicker;
@@ -82,6 +83,7 @@ type
     procedure ExecuteGlobalAction(Action:TGlobalAction);virtual;
     function RecordingActive:Boolean;virtual;
     function LivePublisherActive:Boolean;virtual;
+    procedure GetLiveInterfaces(List:TStrings);virtual;
     procedure StartLivePublisher(const Bounds:TRect);virtual;
     procedure StopLivePublisher;virtual;
     procedure WriteLiveClipboard(const Text:string);virtual;
@@ -121,7 +123,7 @@ type
   end;
 const HK_CAPTURE=31001;HK_RECORD=31002;HK_LIVE=31003;HK_RECORD_STOP=31004;HK_RECORD_PAUSE=31005;HK_LIVE_STOP=31006;
 implementation
-uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation;
+uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils;
 function NativeSetWindowDisplayAffinity(Wnd:HWND; Affinity:DWORD):BOOL;
   stdcall; external 'user32.dll' name 'SetWindowDisplayAffinity';
 procedure SavePNG(Image:TBitmap; const Path:string);
@@ -131,6 +133,7 @@ constructor TDesktopTools.Create(Owner:TForm; Notice:TToolsNotice);
 var B:TButton; Panel:TPanel;
 begin
   inherited Create; FOwner:=Owner; FNotice:=Notice; FConfig:=LoadToolsConfig;
+  FLiveURLs:=TStringList.Create;FLiveInterfaces:=TStringList.Create;GetLiveInterfaces(FLiveInterfaces);
   FRecorder:=TScreenRecorder.Create; FPreviousState:=rsIdle;
   FLive:=TLiveController.Create;
   FRecordBar:=MakeBar(Tr('录屏'),84);
@@ -168,7 +171,7 @@ begin
   FOcrJob.Free;FOcrRuntime.Free;
   FLive.Free; FRecorder.Free;
   FRecordFrame.Free; FLiveFrame.Free; FRecordPicker.Free; FLivePicker.Free; FWorkspace.Free;
-  FRecordBar.Free; FOcrWindow.Free; StopServices;
+  FRecordBar.Free; FOcrWindow.Free;FLiveURLs.Free;FLiveInterfaces.Free; StopServices;
   inherited Destroy;
 end;
 procedure TDesktopTools.Notify(const S:string);
@@ -198,7 +201,7 @@ procedure TDesktopTools.SetHotkeyInputActive(Value:Boolean);
 begin FHotkeyInputActive:=Value;if not FClosing then RegisterKeys;end;
 procedure TDesktopTools.Reload;
 var S:string;
-begin FConfig:=LoadToolsConfig; S:=RegisterKeys; if S<>'' then Notify(S); end;
+begin FConfig:=LoadToolsConfig;FLive.SetControlAllowed(FConfig.LiveRemoteControl); S:=RegisterKeys; if S<>'' then Notify(S); end;
 procedure TDesktopTools.HandleHotkey(ID:PtrInt);
 var Actions:TGlobalActions;
 begin
@@ -223,7 +226,8 @@ function TDesktopTools.RecordingActive:Boolean;begin Result:=FRecorder.Active;en
 function TDesktopTools.LivePublisherActive:Boolean;begin Result:=FLive.Active;end;
 procedure TDesktopTools.StartLivePublisher(const Bounds:TRect);begin FLive.Start(Bounds,FConfig);end;
 procedure TDesktopTools.StopLivePublisher;begin FLive.Stop;end;
-procedure TDesktopTools.WriteLiveClipboard(const Text:string);begin Clipboard.AsText:=Text;end;
+procedure TDesktopTools.GetLiveInterfaces(List:TStrings);begin ShareAddresses(List);end;
+procedure TDesktopTools.WriteLiveClipboard(const Text:string);begin WriteClipboardText(FOwner.Handle,Text);end;
 function TDesktopTools.CreateLivePicker(const Bounds:TRect):TRegionPicker;begin Result:=TRegionPicker.CreatePicker(Bounds,Tr('开始推流'));end;
 function TDesktopTools.CreateScreenshotSelector:TScreenSelector;begin Result:=TScreenSelector.CreateSelector(smScreenshot);end;
 function TDesktopTools.CreateRegionSelector(Mode:TSelectMode):TScreenSelector;begin Result:=TScreenSelector.CreateSelector(Mode);end;
@@ -590,10 +594,16 @@ begin
   Services.Clocks.Adjust(Services.Clocks.Collection.Item(I));
 end;
 procedure TDesktopTools.WorkspaceLiveCommand(Sender:TObject;Command:TLivePageCommand);
+var C:TDesktopToolsConfig;Status:string;
 begin
  case Command of
   lpcPrepare:begin Reload;if Assigned(FOnSettingsChanged)then FOnSettingsChanged(Self);LiveVideo(Sender);end;
   lpcStop:StopLiveClicked(Sender);lpcCopy:CopyURL(Sender);
+  lpcInterface:begin
+   C:=LoadToolsConfig;FConfig.LiveAddress:=C.LiveAddress;FConfig.LiveAccessKey:=C.LiveAccessKey;GetLiveInterfaces(FLiveInterfaces);Status:=FLiveStatusText;
+   if FLiveReady and(CurrentLiveURL='')then Status:=Tr('所选网络接口当前不可用，请选择其他接口');
+   SyncLiveUI(FLivePageState,Status);
+  end;
  end;
 end;
 procedure TDesktopTools.SyncLiveUI(State:TLivePageState;const Status:string);
@@ -604,7 +614,7 @@ begin
 end;
 procedure TDesktopTools.StartLive(const Bounds:TRect);
 begin
- FLiveReady:=False;FLiveURL:='';SyncLiveUI(lpsStarting,'');
+ FLiveReady:=False;FLiveURL:='';FLiveURLs.Clear;GetLiveInterfaces(FLiveInterfaces);SyncLiveUI(lpsStarting,'');
  try StartLivePublisher(Bounds);except on E:Exception do begin SyncLiveUI(lpsFailed,E.Message);raise;end;end;
  if Assigned(FLivePicker)then FLivePicker.UpdateSession(Tr('正在启动'),'',False,True);
 end;
@@ -616,23 +626,25 @@ begin
  O:=FLive.Info;try ApplyLiveStatus(State,O);finally O.Free;end;
 end;
 procedure TDesktopTools.ApplyLiveStatus(State:Integer;Info:TJSONObject);
-var A:TJSONData;I:Integer;Before,URL,CandidateURL,Error,Status:string;
+var A:TJSONData;I:Integer;Before,URL,Error,Status:string;CandidateURLs:TStringList;
 begin
  if State<0 then begin Error:=Info.Get('error',Tr('未知错误'));StopLiveClicked(nil);SyncLiveUI(lpsFailed,Error);Notify(Tr('直播失败：')+Error);Exit;end;
  if State<>2 then Exit;
- Before:=FLiveURL;CandidateURL:='';A:=Info.Find('urls');
- if A is TJSONArray then for I:=0 to TJSONArray(A).Count-1 do begin
-  URL:=Trim(TJSONArray(A).Strings[I]);
-  if(Pos('http://',LowerCase(URL))<>1)and(Pos('https://',LowerCase(URL))<>1)then Continue;
-  if(CandidateURL='')or(URL=Before)then CandidateURL:=URL;
- end;
+ Before:=FLiveURL;A:=Info.Find('urls');CandidateURLs:=TStringList.Create;
+ try
+  if A is TJSONArray then for I:=0 to TJSONArray(A).Count-1 do begin
+   URL:=Trim(TJSONArray(A).Strings[I]);if LiveURLAddress(URL)<>''then CandidateURLs.Add(URL);
+  end;
+  if CandidateURLs.Count>0 then FLiveURLs.Assign(CandidateURLs);
+ finally CandidateURLs.Free;end;
  // A partial running status is not a new session or a stop event. Once ready,
  // keep its last valid address until a replacement arrives or Start/Stop/Fail
  // explicitly resets the session; polling must not disable an in-flight copy.
- if not LivePublisherActive then FLiveURL:=''
- else if CandidateURL<>''then FLiveURL:=CandidateURL;
- FLiveReady:=(FLiveURL<>'')and LivePublisherActive;
+ if not LivePublisherActive then begin FLiveURL:='';FLiveURLs.Clear;end
+ else FLiveURL:=ResolveLiveURL(FLiveURLs,FLiveInterfaces,FConfig.LiveAddress,Before);
+ FLiveReady:=(FLiveURLs.Count>0)and LivePublisherActive;
  Status:=Format(Tr('直播中 · %d / %d 人观看'),[Info.Get('viewers',0),Info.Get('maxViewers',10)]);
+ if FLiveReady and(CurrentLiveURL='')then Status:=Tr('所选网络接口当前不可用，请选择其他接口');
  if Assigned(FLivePicker)then FLivePicker.UpdateSession(Format(Tr('%d 人观看'),[Info.Get('viewers',0)]),'',FLiveReady,True);
  if FLiveReady then SyncLiveUI(lpsRunning,Status)else SyncLiveUI(lpsStarting,Tr('正在生成观看地址…'));
 end;
@@ -681,15 +693,14 @@ procedure TDesktopTools.StopClicked(Sender:TObject);
 begin FRecorder.Stop; end;
 procedure TDesktopTools.StopLiveClicked(Sender:TObject);
 begin
- StopLivePublisher;FLiveReady:=False;FLiveURL:='';FreeAndNil(FLiveFrame);
+ StopLivePublisher;FLiveReady:=False;FLiveURL:='';FLiveURLs.Clear;FreeAndNil(FLiveFrame);
  if Assigned(FLivePicker)and not FClosing then FLivePicker.ShowPicker;
  SyncLiveUI(lpsIdle,'');
 end;
 function TDesktopTools.CurrentLiveURL:string;
 begin
  Result:='';if not FLiveReady or not LivePublisherActive then Exit;
- Result:=Trim(FLiveURL);
- if(Pos('http://',LowerCase(Result))<>1)and(Pos('https://',LowerCase(Result))<>1)then Result:='';
+ Result:=ResolveLiveURL(FLiveURLs,FLiveInterfaces,FConfig.LiveAddress,FLiveURL);
 end;
 function TDesktopTools.CopyLiveURL:Boolean;
 var URL,Error:string;I:Integer;

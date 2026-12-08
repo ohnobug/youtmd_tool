@@ -45,8 +45,16 @@ if(!(Valid (Join-Path $target 'onnxruntime.dll') '4cb41e89b8bf30578e1dd95e9c4029
 }
 $missing=@($manifest.models | Where-Object {!(Valid (Join-Path $target ('models/'+$_.name)) $_.sha256)})
 if($missing.Count){
+  if($manifest.quantization){
+    $weights=Join-Path $ProjectRoot ('components/'+$manifest.quantization.file)
+    if(Test-Path -LiteralPath $weights){if(!(Valid $weights $manifest.quantization.sha256)){throw 'INT8 model archive checksum failed'}}
+    else{$weights=Download 'ocr-int8-models.zip' $manifest.quantization}
+    foreach($model in $missing){ExtractOne $weights ('^models/'+[regex]::Escape($model.name)+'$') (Join-Path $target ('models/'+$model.name)) $model.sha256}
+    ExtractOne $weights '^quantization.json$' (Join-Path $target 'quantization.json')
+  }else{
     $weights=Download 'rapidocr-models-1.4.4.whl' $manifest.modelsArchive
     foreach($model in $missing){ExtractOne $weights ('/models/'+[regex]::Escape($model.name)+'$') (Join-Path $target ('models/'+$model.name)) $model.sha256}
+  }
 }
 $license=Join-Path $target 'PaddleOCR-RapidOCR-LICENSE.txt'
 if(!(Valid $license $manifest.modelsLicense.sha256)){

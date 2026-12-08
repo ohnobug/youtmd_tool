@@ -165,7 +165,7 @@ begin
         OriginalURL:=S.URL;OriginalDisk:=Disk;
         S.SetAccessURL(S.URL);Check(S.Running and(S.URL=OriginalURL)and(Disk=OriginalDisk),'identical active URL preserves listener and disk');
         InvalidAccessURL('');InvalidAccessURL('/');InvalidAccessURL('https://127.0.0.1:8080/');InvalidAccessURL('http://127.0.0.1:80/');
-        InvalidAccessURL('http://user@127.0.0.1:8080/');InvalidAccessURL('http://127.0.0.1:8080/path');InvalidAccessURL('http://127.0.0.1:8080/?x=1');
+        InvalidAccessURL('http://user@127.0.0.1:8080/');InvalidAccessURL('http://127.0.0.1:8080/path/nested');InvalidAccessURL('http://127.0.0.1:8080/?x=1');
         InvalidAccessURL('http://127.0.0.1:8080/#fragment');InvalidAccessURL('http://example.com:8080/');InvalidAccessURL('http://203.0.113.99:8080/');
         InvalidAccessURL('http://127.0.0.1:65536/');InvalidAccessURL('http://127.0.0.1:-1/');InvalidAccessURL('http://127.0.0.1:8080\path');
         InvalidAccessURL('http://127.0.0.1:8080/%2f');InvalidAccessURL('http://127.0.0.1:8080//');InvalidAccessURL('http://127.0.0.1:8080'+#0+'/');

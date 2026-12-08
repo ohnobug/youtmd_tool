@@ -244,9 +244,10 @@ async def main():
     suffix = "便携直播测试📁" if os.environ.get("OWC_TEST_UNICODE") == "1" else "native-live-srs"
     native_root = ROOT / "lib" / "tests" / (suffix + "-" + str(time.time_ns()))
     (native_root / "runtime" / "live").mkdir(parents=True)
-    for name in ("srs.exe", "lighttpd.exe"):
-        shutil.copy2(ROOT / "runtime" / "live" / name, native_root / "runtime" / "live" / name)
-    shutil.copytree(ROOT / "web", native_root / "web")
+    component_root = Path(os.environ.get("OWC_TEST_PACKAGE_ROOT", ROOT))
+    for name in ("srs.exe",):
+        shutil.copy2(component_root / "runtime" / "live" / name, native_root / "runtime" / "live" / name)
+    shutil.copytree(component_root / "web", native_root / "web")
     assert not (native_root / "runtime" / "ffmpeg.exe").exists()
     assert not (native_root / "runtime" / "live" / "mediamtx.exe").exists()
     config = {"root": str(native_root), "session": str(native_root / "会话目录" / ("直播会话-" + str(time.time_ns()))),
@@ -266,7 +267,7 @@ async def main():
             await asyncio.sleep(.05)
         state = info()
         assert state["state"] == 2 and state["captureSource"] == "synthetic", state
-        assert len(state["processes"]) == 2 and state["encoder"] == "Windows Media Foundation", state
+        assert len(state["processes"]) == 1 and state["encoder"] == "Windows Media Foundation" and state["httpServer"] == "Free Pascal native", state
         process_handles = [kernel.OpenProcess(0x100000, False, pid) for pid in state["processes"]]
         assert all(process_handles)
         async def poll_host():
@@ -276,16 +277,16 @@ async def main():
                 assert dll.Live_Poll() == 2, info()
                 await asyncio.sleep(.05)
         poll_task = asyncio.create_task(poll_host())
-        print("PASS: DLL started SRS/lighttpd and synthetic Windows MF H264 without FFmpeg/MediaMTX", flush=True)
+        print("PASS: DLL started SRS/native HTTP and synthetic Windows MF H264 without FFmpeg/MediaMTX", flush=True)
         page_url = next(url for url in state["urls"] if "127.0.0.1" in url)
         with urllib.request.urlopen(page_url, timeout=3) as response:
-            assert response.headers.get("Server", "").startswith("lighttpd"), response.headers
+            assert response.headers.get("Content-Type", "").startswith("text/html"), response.headers
             page = response.read()
             assert b"DesktopWHEPReader" in page and b"MediaMTX" not in page
         with urllib.request.urlopen(page_url + "reader.js", timeout=3) as response:
             script = response.read()
             assert b"class DesktopWHEPReader" in script and b"MediaMTX" not in script
-        print("PASS: lightweight same-origin WHEP page and receiver are served by lighttpd", flush=True)
+        print("PASS: same-origin WHEP page and receiver are served by native Free Pascal HTTP", flush=True)
         for invalid in ("invalid-token/", "api/v1/clients", "rtc/v1/whep/?app=live&stream=wrong"):
             try:
                 urllib.request.urlopen(f"http://127.0.0.1:{port}/" + invalid, timeout=3)
