@@ -121,7 +121,7 @@ F1 支持悬停单击选窗，也可拖框；临时编辑显示红边和八个�
 | --- | --- |
 | 截屏、贴图、录屏、IM文件共享、光标、时钟 | Windows 系统组件，无需额外编码器 |
 | 识别二维码 | 包内离线 `QRCodeNative.dll`，不需要 Python；只在点击识别时运行 |
-| 提取文本 | 可选便携 Python、PP-OCR 模型与推理库，全部本地运行 |
+| 提取文本 | 可选原生 C++ `YoutmdOCR.dll`、ONNX Runtime 与 PP-OCRv4 模型，全部本地运行，不需要 Python |
 | 桌面直播 | 可选 lighttpd、SRS；系统负责 H.264 编码 |
 
 详见 [便携说明](docs/PORTABLE.md)。直播组件支持从 `components/live-runtime-windows-x64.zip` 离线安装。
@@ -134,6 +134,7 @@ Lazarus 4.8 / Free Pascal 3.2.2，Windows x64：
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
 .\package-release.ps1 -Version '1.0.2'
 # 含 OCR / 直播组件的离线包：
+.\tools\build-native-ocr.ps1
 .\package-release.ps1 -Version '1.0.2' -FullRuntime
 # 含 SRS 直播组件，不含 OCR 运行时：
 .\package-release.ps1 -Version '1.0.2' -NoOCR

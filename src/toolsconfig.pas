@@ -18,8 +18,6 @@ function GlobalHotkeyChoiceValue(const Caption:string):string;
 function GlobalHotkeyChoiceCaption(const Value:string):string;
 function ValidateToolsConfig(const C: TDesktopToolsConfig; out ErrorText: string): Boolean;
 function ToolsRoot: string;
-function PythonPath: string;
-function HelperPath: string;
 function OcrComponentsReady:Boolean;
 implementation
 var CachedHotkeyChoices:TStringList;
@@ -81,17 +79,22 @@ begin
   Candidate:=Result;
   for I:=0 to 3 do
   begin
-    if UTF8FileExists(Candidate+'\tools\desktop_worker.py') then Exit(Candidate);
+    if UTF8FileExists(Candidate+'\tools\setup-runtime.ps1')or
+      UTF8FileExists(Candidate+'\assets\clocks.json')then Exit(Candidate);
     Parent:=ExtractFileDir(Candidate); if Parent=Candidate then Break; Candidate:=Parent;
   end;
 end;
-function PythonPath: string;
-begin Result := ToolsRoot + '\runtime\python\python.exe'; end;
-function HelperPath: string;
-begin Result := ToolsRoot + '\tools\desktop_worker.py'; end;
 function OcrComponentsReady:Boolean;
 begin
-  Result:=UTF8FileExists(PythonPath) and UTF8FileExists(ToolsRoot+'\runtime\python\Lib\site-packages\rapidocr_onnxruntime\models\ch_PP-OCRv4_rec_infer.onnx');
+  Result:=UTF8FileExists(ToolsRoot+'\runtime\ocr\YoutmdOCR.dll')and
+    UTF8FileExists(ToolsRoot+'\runtime\ocr\onnxruntime.dll')and
+    UTF8FileExists(ToolsRoot+'\runtime\ocr\msvcp140.dll')and
+    UTF8FileExists(ToolsRoot+'\runtime\ocr\msvcp140_1.dll')and
+    UTF8FileExists(ToolsRoot+'\runtime\ocr\vcruntime140.dll')and
+    UTF8FileExists(ToolsRoot+'\runtime\ocr\vcruntime140_1.dll')and
+    UTF8FileExists(ToolsRoot+'\runtime\ocr\models\ch_PP-OCRv4_det_infer.onnx')and
+    UTF8FileExists(ToolsRoot+'\runtime\ocr\models\ch_ppocr_mobile_v2.0_cls_infer.onnx')and
+    UTF8FileExists(ToolsRoot+'\runtime\ocr\models\ch_PP-OCRv4_rec_infer.onnx');
 end;
 function LoadToolsConfig: TDesktopToolsConfig;
 var I: TJsonSettings; Base,PauseDefault: string;

@@ -16,6 +16,8 @@ try {
     & (Join-Path $PSScriptRoot 'tools\generate-share-page.ps1')
     New-Item -ItemType Directory -Force -Path 'bin', 'lib', 'lib\tests', 'lib\live-dll', 'lib\test-bin' | Out-Null
     $qrRuntime = Join-Path $PSScriptRoot 'runtime\qr'
+    # OCR is optional for core builds. Build its small C++ bridge explicitly
+    # with tools/build-native-ocr.ps1; runtime installation never needs Python.
     $qrLibrary = Join-Path $qrRuntime 'QRCodeNative.dll'
     if (!(Test-Path -LiteralPath $qrLibrary -PathType Leaf)) {
         & (Join-Path $PSScriptRoot 'tools\build-qr-decoder.ps1')
@@ -68,7 +70,7 @@ try {
         $nativeTests += @('qrdecoder_tests','window_capture_target_tests','capture_roi_tests','capture_drag_preview_tests','annotation_cursor_tests','capture_mask_redraw_tests','capture_history_tests','screenshot_qr_ui_tests','ocr_window_tests','media_confirm_dialog_tests','profile_state_restart_tests','recording_default_region_tests','live_copy_tests')
         $nativeTests += @('workspace_restore_paint_tests','clock_toolbar_tests','widget_transparency_tests','language_tests','language_ui_tests')
         $nativeTests += @('v16_native_scrollbar_tests')
-        $nativeTests += @('inline_ocr_tests','inline_ocr_worker_tests')
+        $nativeTests += @('native_ocr_tests','inline_ocr_tests','inline_ocr_worker_tests')
         if ($InteractiveEffects) {
             # These legacy integration checks deliberately capture the desktop,
             # replace system cursors, or attach widgets to Explorer.

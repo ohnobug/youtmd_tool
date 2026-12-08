@@ -64,7 +64,7 @@ Choose **Help & about → Language** to follow Windows or select Simplified Chin
 ![Mobile chat with attachments; synthetic example](docs/screenshots/im-share-mobile.png)
 ![QR for the current web directory; synthetic example](docs/screenshots/im-share-qrcode.png)
 
-Recording and streaming encode through **Windows Media Foundation**, without external FFmpeg/ffprobe executables. Metadata uses the system SourceReader. Windows N editions may require the optional Media Feature Pack. Native RTMP publishing feeds SRS; optional lighttpd/SRS components provide browser WebRTC under native DLL control. SRS is pinned to the native Windows `v8.0-d3` (8.0.74 prerelease), with no WSL, Docker or system Python requirement. Local PP-OCR uses its optional portable Python/ONNX runtime. Recording and streaming currently capture video only.
+Recording and streaming encode through **Windows Media Foundation**, without external FFmpeg/ffprobe executables. Metadata uses the system SourceReader. Windows N editions may require the optional Media Feature Pack. Native RTMP publishing feeds SRS; optional lighttpd/SRS components provide browser WebRTC under native DLL control. SRS is pinned to the native Windows `v8.0-d3` (8.0.74 prerelease), with no WSL or Docker requirement. Local PP-OCR uses an optional C++ DLL and ONNX Runtime with unchanged PP-OCRv4 weights. Python, pip, NumPy and Pillow are not runtime dependencies. Recording and streaming currently capture video only.
 
 QR recognition uses the bundled offline `QRCodeNative.dll` without Python. Copy a decoded result or manually open a supported web link. Local PP-OCR remains a separate optional component.
 

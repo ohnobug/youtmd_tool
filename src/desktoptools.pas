@@ -2,7 +2,7 @@ unit DesktopTools;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
 uses AppLanguage, Classes, SysUtils, Types, Windows, Forms, Controls, Graphics, StdCtrls,
-  ExtCtrls, Dialogs, Process, Clipbrd, FPImage, IntfGraphics, FPWritePNG, FPReadPNG,
+  ExtCtrls, Dialogs, Clipbrd, FPImage, IntfGraphics, FPWritePNG, FPReadPNG, NativeOCR,
   fpjson, jsonparser, ToolsConfig, ScreenSelector, ScreenRecorder, LiveClient, RegionPicker, RecordingLibrary, SettingsDialog;
 type
   TGlobalAction=(gaCapture,gaRecordStart,gaLiveStart,gaRecordStop,gaRecordPause,gaLiveStop);
@@ -40,9 +40,9 @@ type
     procedure ConfigureClock(Sender:TObject);
   private
     FRecordingBounds:TRect;
-    FOcrProcess:TProcess;
+    FOcrRuntime:TNativeOCRRuntime;
+    FOcrJob:TNativeOCRJob;
     FLive:TLiveController;
-    FOcrResult,FOcrLog:string;
     FOcrTarget:TOCRCaptureTarget;
     FOcrStarted:QWord;
     FLiveReady,FClosing:Boolean;
@@ -127,20 +127,6 @@ function NativeSetWindowDisplayAffinity(Wnd:HWND; Affinity:DWORD):BOOL;
 procedure SavePNG(Image:TBitmap; const Path:string);
 var P:TPortableNetworkGraphic;
 begin P:=TPortableNetworkGraphic.Create; try P.Assign(Image); P.SaveToFile(Path); finally P.Free; end; end;
-procedure DrainProcess(P:TProcess; var Log:string);
-var Buffer:array[0..4095]of Byte; N:Integer; S:RawByteString;
-begin
-  if not Assigned(P) then Exit;
-  while P.Output.NumBytesAvailable>0 do
-  begin
-    N:=P.Output.Read(Buffer,SizeOf(Buffer)); if N<=0 then Break;
-    SetString(S,PAnsiChar(@Buffer[0]),N); Log:=Log+string(S);
-    if Length(Log)>6000 then Delete(Log,1,Length(Log)-6000);
-  end;
-end;
-function ReadJSONFile(const Path:string):TJSONData;
-var S:TStringList;
-begin S:=TStringList.Create; try S.LoadFromFile(Path); Result:=GetJSON(S.Text); finally S.Free; end; end;
 constructor TDesktopTools.Create(Owner:TForm; Notice:TToolsNotice);
 var B:TButton; Panel:TPanel;
 begin
@@ -179,8 +165,8 @@ destructor TDesktopTools.Destroy;
 begin
   FClosing:=True; UnregisterKeys;
   StopLiveClicked(nil);
-  if Assigned(FOcrProcess) and FOcrProcess.Running then FOcrProcess.Terminate(1);
-  FLive.Free; FOcrProcess.Free; FRecorder.Free;
+  FOcrJob.Free;FOcrRuntime.Free;
+  FLive.Free; FRecorder.Free;
   FRecordFrame.Free; FLiveFrame.Free; FRecordPicker.Free; FLivePicker.Free; FWorkspace.Free;
   FRecordBar.Free; FOcrWindow.Free; StopServices;
   inherited Destroy;
@@ -368,12 +354,12 @@ begin
   PresentOCRResult(False);
 end;
 function TDesktopTools.OCRPending:Boolean;
-begin Result:=Assigned(FOcrProcess);end;
+begin Result:=Assigned(FOcrJob);end;
 procedure TDesktopTools.StartOCR(Image:TBitmap);
-var Session,ImagePath:string;Target:TOCRCaptureTarget;
+var Target:TOCRCaptureTarget;
 begin
   Target:=ScreenshotOCRTarget(Image);
-  if Assigned(FOcrProcess) and FOcrProcess.Running then begin
+  if Assigned(FOcrJob) then begin
     if Target.Window=0 then PresentOCRResult(True)
     else if(Target.Instance<>FOcrTarget.Instance)or(Target.Revision<>FOcrTarget.Revision)then begin
       FailScreenshotOCR(Target);Notify(Tr('正在识别另一张截图，请稍候。'));
@@ -381,15 +367,9 @@ begin
     Exit;
   end;
   if not OcrComponentsReady then raise Exception.Create(Tr('请先到截屏设置点击“安装 / 修复组件”。'));
+  if FOcrRuntime=nil then FOcrRuntime:=TNativeOCRRuntime.Create(ToolsRoot);
   FOcrTarget:=Target;
-  FreeAndNil(FOcrProcess); Session:=NewSessionDirectory('ocr');
-  ImagePath:=Session+'\capture.png'; FOcrResult:=Session+'\result.json'; SavePNG(Image,ImagePath);
-  FOcrLog:=''; FOcrProcess:=TProcess.Create(nil); FOcrProcess.Executable:=PythonPath;
-  FOcrProcess.Options:=[poUsePipes,poStderrToOutPut,poNoConsole];
-  FOcrProcess.Parameters.Add('-I'); FOcrProcess.Parameters.Add('-s'); FOcrProcess.Parameters.Add(HelperPath);
-  FOcrProcess.Parameters.Add('ocr'); FOcrProcess.Parameters.Add('--image'); FOcrProcess.Parameters.Add(ImagePath);
-  FOcrProcess.Parameters.Add('--result'); FOcrProcess.Parameters.Add(FOcrResult);
-  FOcrProcess.Execute; FOcrStarted:=GetTickCount64;
+  FOcrJob:=TNativeOCRJob.Create(FOcrRuntime,Image);FOcrStarted:=GetTickCount64;
   if Target.Window=0 then begin
     FOcrMemo.Text:=Tr('正在使用 PP-OCR 提取文本，请稍候…');PresentOCRResult(True);
   end;
@@ -397,20 +377,18 @@ end;
 procedure TDesktopTools.PollOCR;
 var Data:TJSONData; O:TJSONObject;ResultText:string;Succeeded:Boolean;
 begin
-  if not Assigned(FOcrProcess) then Exit; DrainProcess(FOcrProcess,FOcrLog);
-  if FOcrProcess.Running then
+  if not Assigned(FOcrJob) then Exit;
+  if not FOcrJob.Done then
   begin
     if GetTickCount64-FOcrStarted>120000 then begin
-      FOcrProcess.Terminate(1);FailScreenshotOCR(FOcrTarget);
+      FOcrJob.Cancel;FailScreenshotOCR(FOcrTarget);
       if FOcrTarget.Window=0 then CompleteOCRResult(Tr('识别超时，请重新尝试。'));
     end;
     Exit;
   end;
   Succeeded:=False;
   try
-    if FileExists(FOcrResult) then
-    begin
-      Data:=ReadJSONFile(FOcrResult);
+      Data:=GetJSON(FOcrJob.JSON);
       try
         if not(Data is TJSONObject)then raise Exception.Create(Tr('识别组件未生成结果。'));
         O:=TJSONObject(Data);
@@ -423,16 +401,12 @@ begin
         end
         else ResultText:=Tr('识别失败：')+O.Get('error',Tr('未知错误'));
       finally Data.Free; end;
-    end
-    else ResultText:=Tr('识别组件未生成结果。')+LineEnding+FOcrLog;
   except on E:Exception do begin Succeeded:=False;ResultText:=Tr('读取识别结果失败：')+E.Message;end;end;
   // Inline extraction must not overwrite text the user is editing in an
   // already-open result window, or raise that unrelated window on completion.
   if FOcrTarget.Window=0 then CompleteOCRResult(ResultText);
   if FailScreenshotOCR(FOcrTarget)and not Succeeded then Notify(ResultText);
-  FreeAndNil(FOcrProcess);
-  SysUtils.DeleteFile(ExtractFilePath(FOcrResult)+'capture.png'); SysUtils.DeleteFile(FOcrResult);
-  RemoveDir(ExtractFileDir(FOcrResult));
+  FreeAndNil(FOcrJob);
 end;
 procedure TDesktopTools.RecordVideo(Sender:TObject);
 var R:TRect;

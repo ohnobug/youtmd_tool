@@ -29,11 +29,14 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs') -Destination $stageDir -Recurse
     $developmentTools=@('generate-v16-cursors.cjs','finalize-v16-emoji.py','finalize-v16-hotspots.py','generate-v16-ui-icons.cjs','generate-share-page.ps1','render-v16-reference.ps1','render-clock-reference.ps1','compare-v16-design.py','render-v16-guide.py')
-    $developmentTools += @('build-qr-decoder.ps1','generate-translations.py')
+    $developmentTools += @('build-qr-decoder.ps1','build-native-ocr.ps1','*.py','*.cjs','requirements-ocr.txt')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tools') -Destination $stageDir -Recurse -Exclude $developmentTools
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'web') -Destination $stageDir -Recurse
     New-Item -ItemType Directory -Path (Join-Path $stageDir 'components') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'components\lighttpd-native-windows-x64.zip') -Destination (Join-Path $stageDir 'components')
+    $ocrEngine=Join-Path $PSScriptRoot 'components\ocr-native-engine-windows-x64.zip'
+    if(!(Test-Path -LiteralPath $ocrEngine)){throw 'Native OCR engine package missing; run tools\build-native-ocr.ps1'}
+    Copy-Item -LiteralPath $ocrEngine -Destination (Join-Path $stageDir 'components')
     $assetDir = Join-Path $stageDir 'assets'
     New-Item -ItemType Directory -Path $assetDir -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\cursors') -Destination $assetDir -Recurse
@@ -51,14 +54,13 @@ try {
     foreach ($liveFile in @('lighttpd.exe','lighttpd-LICENSE.txt','srs.exe','SRS-LICENSE.txt')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('runtime\live\' + $liveFile)) -Destination $liveDestination
     }
-    $pythonRuntime = Join-Path $PSScriptRoot 'runtime\python'
-    if (!$NoOCR -and (Test-Path -LiteralPath $pythonRuntime)) {
-        New-Item -ItemType Directory -Path (Join-Path $stageDir 'runtime') -Force | Out-Null
-        # OCR uses image decoding only; recording/streaming use Windows media
-        # APIs. Do not ship OpenCV's unused FFmpeg video plugin.
-        Copy-Item -LiteralPath $pythonRuntime -Destination (Join-Path $stageDir 'runtime\python') -Recurse -Exclude @('*ffmpeg*','*ffprobe*')
+    if (!$NoOCR) {
+        $nativeOCR=Join-Path $PSScriptRoot 'runtime\ocr'
+        if(!(Test-Path -LiteralPath (Join-Path $nativeOCR 'ocr-build.json'))){throw 'Native OCR runtime missing; run tools\build-native-ocr.ps1'}
+        Copy-Item -LiteralPath $nativeOCR -Destination (Join-Path $stageDir 'runtime\ocr') -Recurse
     }
     }
+    if(Test-Path -LiteralPath (Join-Path $stageDir 'runtime\python')){throw 'Python must not be distributed'}
     Set-Content -LiteralPath (Join-Path $stageDir 'portable.ini') -Value '[Portable]' -Encoding ascii
     $exeHash = (Get-FileHash -LiteralPath (Join-Path $stageDir $binaryName) -Algorithm SHA256).Hash.ToLowerInvariant()
     $dllHash = (Get-FileHash -LiteralPath (Join-Path $stageDir 'DesktopLive.dll') -Algorithm SHA256).Hash.ToLowerInvariant()

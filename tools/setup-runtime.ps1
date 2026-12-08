@@ -3,31 +3,12 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $runtimeRoot = Join-Path $projectRoot 'runtime'
-$pythonRoot = Join-Path $runtimeRoot 'python'
 New-Item -ItemType Directory -Path $runtimeRoot -Force | Out-Null
 $needOcr = !$SkipOcr -and $Component -in @('All','OCR')
 $needEncoder = $Component -in @('All','Recording','Live')
 $needLive = $Component -in @('All','Live')
 if ($needOcr) {
-New-Item -ItemType Directory -Path $pythonRoot -Force | Out-Null
-$pythonExe = Join-Path $pythonRoot 'python.exe'
-if (!(Test-Path -LiteralPath $pythonExe)) {
-    $pythonZip = Join-Path $runtimeRoot 'python-3.12.10-embed-amd64.zip'
-    Write-Output 'Downloading portable Python 3.12.10 from python.org...'
-    Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip' -OutFile $pythonZip
-    Expand-Archive -LiteralPath $pythonZip -DestinationPath $pythonRoot -Force
-}
-@('python312.zip', '.', 'Lib\site-packages', 'import site') | Set-Content -LiteralPath (Join-Path $pythonRoot 'python312._pth') -Encoding ascii
-if ($needOcr) {
-    if (!(Test-Path -LiteralPath (Join-Path $pythonRoot 'Lib\site-packages\pip'))) {
-        $pipScript = Join-Path $runtimeRoot 'get-pip.py'
-        Invoke-WebRequest -Uri 'https://bootstrap.pypa.io/get-pip.py' -OutFile $pipScript
-        & $pythonExe -I -s $pipScript --disable-pip-version-check
-        if ($LASTEXITCODE -ne 0) { throw 'pip installation failed.' }
-    }
-    & $pythonExe -I -s -m pip --isolated install --disable-pip-version-check -r (Join-Path $PSScriptRoot 'requirements-ocr.txt')
-    if ($LASTEXITCODE -ne 0) { throw 'Offline PP-OCR dependencies failed to install.' }
-}
+    & (Join-Path $PSScriptRoot 'setup-native-ocr.ps1') -ProjectRoot $projectRoot
 }
 if ($needEncoder) {
     $mediaFoundation = Join-Path $env:SystemRoot 'System32\mfreadwrite.dll'
