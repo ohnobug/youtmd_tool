@@ -60,7 +60,7 @@ function RecorderCaptureSource:string;
 
 implementation
 
-uses Math,AppConfig,WinMediaFoundation,VideoTiming;
+uses Math,AppConfig,WinMediaFoundation,VideoTiming,NativeErrors;
 
 function GetNativeCursorInfo(var Info:TCursorInfo):BOOL;stdcall;external 'user32.dll' name 'GetCursorInfo';
 function RecorderCaptureSource:string;
@@ -178,7 +178,7 @@ begin
     except
       on E:Exception do
       begin
-        ErrorText:=E.Message;
+        ErrorText:=NativeExceptionMessage(E);
         // Only completed MP4 files enter the library. Preserve an interrupted
         // output under a diagnostic extension instead of presenting it as playable.
         FreeAndNil(Writer);
@@ -229,7 +229,7 @@ begin
   if FWorker=nil then Exit;FWorker.Snapshot(WorkerState,Elapsed,WorkerError);
   // Keep a pending request visible until the worker acknowledges it.
   if not((FState=rsPausing)and(WorkerState=rsRecording))and not((FState=rsStopping)and(WorkerState in[rsRecording,rsPaused]))then FState:=WorkerState;
-  FElapsed:=Elapsed;FError:=WorkerError;
+  FElapsed:=Elapsed;FError:=TranslateNativeError(WorkerError,'zh-CN');
 end;
 function TScreenRecorder.ElapsedMS:QWord;
 begin Poll;Result:=FElapsed;end;

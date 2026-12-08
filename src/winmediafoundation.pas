@@ -158,6 +158,7 @@ function MFPack(HighValue,LowValue:DWORD):QWord;
 function MFReadVideoMetadata(const Path:string;out DurationMS:QWord;out Width,Height:Integer):Boolean;
 
 implementation
+uses NativeErrors;
 
 function ClearPropVariant(var V:TPropVariant):HRESULT;stdcall;external 'ole32.dll' name 'PropVariantClear';
 
@@ -170,7 +171,7 @@ var
   CreateReader:function(URL:PWideChar; Attributes:IMFAttributes;out Reader:IMFSourceReader):HRESULT;stdcall;
 
 procedure MFCheck(HR:HRESULT;const Operation:string);
-begin if HR<0 then raise Exception.CreateFmt(Tr('%s失败（0x%s）'),[Operation,IntToHex(DWORD(HR),8)]);end;
+begin if HR<0 then raise Exception.Create(MediaOperationError(Operation,HR));end;
 
 function MediaFoundationAvailable:Boolean;
 begin
@@ -225,8 +226,7 @@ begin
   // RGB32 is bottom-up by default; our GDI DIB is explicitly top-down.
   MFCheck(InputType.SetUINT32(MF_MT_DEFAULT_STRIDE,DWORD(Width*4)),Tr('设置 RGB 行距'));
   MFCheck(FWriter.SetInputMediaType(FStream,InputType,nil),
-    Format('%s (%dx%d, %d FPS). %s',[Tr('无法配置 Windows H.264 编码器'),Width,Height,FPS,
-      Tr('当前编码器可能不支持此组合，请降低帧率或缩小区域。')]));
+    EncoderConfigurationError(Width,Height,FPS));
   MFCheck(FWriter.BeginWriting,Tr('开始 MP4 录制'));
 end;
 destructor TMFVideoWriter.Destroy;

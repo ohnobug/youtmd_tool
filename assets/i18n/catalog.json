@@ -6342,5 +6342,269 @@
     "es": "Se aplica al guardar",
     "ja": "保存後すぐに適用",
     "ar": "يسري فور الحفظ"
+  },
+  "帧率 %d FPS 无效，允许范围为 1 到 %d FPS。": {
+    "zh-TW": "影格率 %d FPS 無效，允許範圍為 1 到 %d FPS。",
+    "en": "Frame rate %d FPS is invalid. The supported range is 1 to %d FPS.",
+    "ru": "Частота %d FPS недопустима. Допустимый диапазон: от 1 до %d FPS.",
+    "es": "La frecuencia de %d FPS no es válida. El intervalo permitido es de 1 a %d FPS.",
+    "ja": "フレームレート %d FPS は無効です。設定可能な範囲は 1～%d FPS です。",
+    "ar": "معدل الإطارات %d FPS غير صالح. النطاق المسموح من 1 إلى %d FPS."
+  },
+  "无法配置 Windows H.264 编码器（%dx%d，%d FPS）。当前编码器可能不支持此组合，请降低帧率或缩小区域。": {
+    "zh-TW": "無法設定 Windows H.264 編碼器（%dx%d，%d FPS）。目前編碼器可能不支援此組合，請降低影格率或縮小區域。",
+    "en": "Cannot configure the Windows H.264 encoder (%dx%d, %d FPS). This combination may be unsupported. Lower the frame rate or select a smaller area.",
+    "ru": "Не удалось настроить кодировщик Windows H.264 (%dx%d, %d FPS). Это сочетание может не поддерживаться. Уменьшите частоту кадров или область записи.",
+    "es": "No se puede configurar el codificador Windows H.264 (%dx%d, %d FPS). Puede que esta combinación no sea compatible. Reduce la frecuencia o el área seleccionada.",
+    "ja": "Windows H.264 エンコーダーを設定できません（%dx%d、%d FPS）。この組み合わせに対応していない可能性があります。フレームレートを下げるか、範囲を小さくしてください。",
+    "ar": "تعذر إعداد برنامج ترميز Windows H.264 (%dx%d، %d FPS). قد لا تكون هذه الإعدادات مدعومة. خفّض معدل الإطارات أو حدد مساحة أصغر."
+  },
+  "视频处理失败（错误代码 0x%s）。": {
+    "zh-TW": "視訊處理失敗（錯誤代碼 0x%s）。",
+    "en": "Video processing failed (error code 0x%s).",
+    "ru": "Ошибка обработки видео (код 0x%s).",
+    "es": "Error al procesar el vídeo (código 0x%s).",
+    "ja": "動画処理に失敗しました（エラーコード 0x%s）。",
+    "ar": "فشلت معالجة الفيديو (رمز الخطأ 0x%s)."
+  },
+  "系统操作失败（错误代码 %d）。": {
+    "zh-TW": "系統操作失敗（錯誤代碼 %d）。",
+    "en": "System operation failed (error code %d).",
+    "ru": "Ошибка системной операции (код %d).",
+    "es": "Error en la operación del sistema (código %d).",
+    "ja": "システム操作に失敗しました（エラーコード %d）。",
+    "ar": "فشلت عملية النظام (رمز الخطأ %d)."
+  },
+  "文件读写失败（错误代码 %d），请检查路径和访问权限。": {
+    "zh-TW": "檔案讀寫失敗（錯誤代碼 %d），請檢查路徑與存取權限。",
+    "en": "File access failed (error code %d). Check the path and access permissions.",
+    "ru": "Ошибка доступа к файлу (код %d). Проверьте путь и права доступа.",
+    "es": "Error de acceso al archivo (código %d). Comprueba la ruta y los permisos.",
+    "ja": "ファイルの読み書きに失敗しました（エラーコード %d）。パスとアクセス権限を確認してください。",
+    "ar": "تعذرت قراءة الملف أو كتابته (رمز الخطأ %d). تحقق من المسار وأذونات الوصول."
+  },
+  "文件读写失败，请检查文件和可用空间。": {
+    "zh-TW": "檔案讀寫失敗，請檢查檔案與可用空間。",
+    "en": "File read or write failed. Check the file and available disk space.",
+    "ru": "Ошибка чтения или записи файла. Проверьте файл и свободное место.",
+    "es": "Error al leer o escribir el archivo. Comprueba el archivo y el espacio disponible.",
+    "ja": "ファイルの読み書きに失敗しました。ファイルと空き容量を確認してください。",
+    "ar": "تعذرت قراءة الملف أو كتابته. تحقق من الملف والمساحة المتاحة."
+  },
+  "程序访问内存失败，请重新启动程序。": {
+    "zh-TW": "程式存取記憶體失敗，請重新啟動程式。",
+    "en": "The application could not access memory. Restart the application.",
+    "ru": "Ошибка доступа к памяти. Перезапустите приложение.",
+    "es": "La aplicación no pudo acceder a la memoria. Reinicia la aplicación.",
+    "ja": "アプリがメモリにアクセスできませんでした。アプリを再起動してください。",
+    "ar": "تعذر على التطبيق الوصول إلى الذاكرة. أعد تشغيل التطبيق."
+  },
+  "计算发生除零错误，请重新启动程序。": {
+    "zh-TW": "計算發生除以零的錯誤，請重新啟動程式。",
+    "en": "A calculation attempted to divide by zero. Restart the application.",
+    "ru": "Ошибка деления на ноль. Перезапустите приложение.",
+    "es": "Un cálculo intentó dividir entre cero. Reinicia la aplicación.",
+    "ja": "計算でゼロ除算が発生しました。アプリを再起動してください。",
+    "ar": "حدثت محاولة قسمة على صفر. أعد تشغيل التطبيق."
+  },
+  "内存不足，请关闭部分程序后重试。": {
+    "zh-TW": "記憶體不足，請關閉部分程式後重試。",
+    "en": "Not enough memory. Close some applications and try again.",
+    "ru": "Недостаточно памяти. Закройте часть приложений и повторите попытку.",
+    "es": "No hay suficiente memoria. Cierra algunas aplicaciones e inténtalo de nuevo.",
+    "ja": "メモリが不足しています。他のアプリを閉じてから再試行してください。",
+    "ar": "الذاكرة غير كافية. أغلق بعض التطبيقات وحاول مجددًا."
+  },
+  "计算结果无效，请重新启动程序。": {
+    "zh-TW": "計算結果無效，請重新啟動程式。",
+    "en": "A calculation produced an invalid result. Restart the application.",
+    "ru": "Получен недопустимый результат вычисления. Перезапустите приложение.",
+    "es": "Un cálculo produjo un resultado no válido. Reinicia la aplicación.",
+    "ja": "計算結果が無効です。アプリを再起動してください。",
+    "ar": "نتجت قيمة حسابية غير صالحة. أعد تشغيل التطبيق."
+  },
+  "无法启动直播组件，请检查组件文件和访问权限。": {
+    "zh-TW": "無法啟動直播元件，請檢查元件檔案與存取權限。",
+    "en": "Cannot start the live component. Check its files and access permissions.",
+    "ru": "Не удалось запустить компонент трансляции. Проверьте его файлы и права доступа.",
+    "es": "No se puede iniciar el componente de emisión. Comprueba sus archivos y permisos.",
+    "ja": "配信コンポーネントを起動できません。ファイルとアクセス権限を確認してください。",
+    "ar": "تعذر بدء مكوّن البث. تحقق من ملفاته وأذونات الوصول."
+  },
+  "无法创建直播监听套接字（错误代码 %d）。": {
+    "zh-TW": "無法建立直播接聽通訊端（錯誤代碼 %d）。",
+    "en": "Cannot create the live listening socket (error code %d).",
+    "ru": "Не удалось создать сокет трансляции (код %d).",
+    "es": "No se puede crear el socket de escucha de la emisión (código %d).",
+    "ja": "配信用の待受ソケットを作成できません（エラーコード %d）。",
+    "ar": "تعذر إنشاء مقبس استقبال البث (رمز الخطأ %d)."
+  },
+  "无法分配直播端口（错误代码 %d）。": {
+    "zh-TW": "無法分配直播連接埠（錯誤代碼 %d）。",
+    "en": "Cannot allocate a live port (error code %d).",
+    "ru": "Не удалось выделить порт трансляции (код %d).",
+    "es": "No se puede asignar un puerto de emisión (código %d).",
+    "ja": "配信用ポートを割り当てられません（エラーコード %d）。",
+    "ar": "تعذر تخصيص منفذ للبث (رمز الخطأ %d)."
+  },
+  "直播路径含无效的 Unicode 转义。": {
+    "zh-TW": "直播路徑含無效的 Unicode 跳脫序列。",
+    "en": "The live path contains an invalid Unicode escape.",
+    "ru": "Путь трансляции содержит недопустимую последовательность Unicode.",
+    "es": "La ruta de emisión contiene una secuencia Unicode no válida.",
+    "ja": "配信パスに無効な Unicode エスケープが含まれています。",
+    "ar": "يحتوي مسار البث على تسلسل Unicode غير صالح."
+  },
+  "缺少直播组件：%s": {
+    "zh-TW": "缺少直播元件：%s",
+    "en": "Missing live component: %s",
+    "ru": "Отсутствует компонент трансляции: %s",
+    "es": "Falta un componente de emisión: %s",
+    "ja": "配信コンポーネントがありません：%s",
+    "ar": "مكوّن البث غير موجود: %s"
+  },
+  "直播配置数据无效。": {
+    "zh-TW": "直播設定資料無效。",
+    "en": "The live configuration data is invalid.",
+    "ru": "Данные настроек трансляции недопустимы.",
+    "es": "Los datos de configuración de la emisión no son válidos.",
+    "ja": "配信設定のデータが無効です。",
+    "ar": "بيانات إعداد البث غير صالحة."
+  },
+  "直播参数无效，请检查区域、帧率、端口和人数上限。": {
+    "zh-TW": "直播參數無效，請檢查區域、影格率、連接埠與人數上限。",
+    "en": "Invalid live settings. Check the area, frame rate, port and viewer limit.",
+    "ru": "Недопустимые настройки трансляции. Проверьте область, частоту кадров, порт и лимит зрителей.",
+    "es": "Configuración de emisión no válida. Comprueba el área, la frecuencia, el puerto y el límite de espectadores.",
+    "ja": "配信設定が無効です。範囲、フレームレート、ポート、視聴人数の上限を確認してください。",
+    "ar": "إعدادات البث غير صالحة. تحقق من المساحة ومعدل الإطارات والمنفذ والحد الأقصى للمشاهدين."
+  },
+  "直播访问密钥无效。": {
+    "zh-TW": "直播存取金鑰無效。",
+    "en": "The live access key is invalid.",
+    "ru": "Ключ доступа к трансляции недопустим.",
+    "es": "La clave de acceso a la emisión no es válida.",
+    "ja": "配信アクセスキーが無効です。",
+    "ar": "مفتاح الوصول إلى البث غير صالح."
+  },
+  "直播组件或会话目录未设置。": {
+    "zh-TW": "未設定直播元件或工作階段目錄。",
+    "en": "The live component or session directory is not configured.",
+    "ru": "Не задан каталог компонентов или сеанса трансляции.",
+    "es": "No se ha configurado la carpeta del componente o de la sesión de emisión.",
+    "ja": "配信コンポーネントまたはセッションのフォルダーが設定されていません。",
+    "ar": "لم يُحدد مجلد مكوّن البث أو الجلسة."
+  },
+  "无法创建直播会话目录：%s": {
+    "zh-TW": "無法建立直播工作階段目錄：%s",
+    "en": "Cannot create the live session directory: %s",
+    "ru": "Не удалось создать каталог сеанса трансляции: %s",
+    "es": "No se puede crear la carpeta de la sesión de emisión: %s",
+    "ja": "配信セッションのフォルダーを作成できません：%s",
+    "ar": "تعذر إنشاء مجلد جلسة البث: %s"
+  },
+  "无法初始化直播网络（错误代码 %d）。": {
+    "zh-TW": "無法初始化直播網路（錯誤代碼 %d）。",
+    "en": "Cannot initialize the live network (error code %d).",
+    "ru": "Не удалось инициализировать сеть трансляции (код %d).",
+    "es": "No se puede inicializar la red de emisión (código %d).",
+    "ja": "配信用ネットワークを初期化できません（エラーコード %d）。",
+    "ar": "تعذر تهيئة شبكة البث (رمز الخطأ %d)."
+  },
+  "直播组件意外退出（组件 %d，退出代码 %d）。请重新启动直播。": {
+    "zh-TW": "直播元件意外結束（元件 %d，結束代碼 %d）。請重新啟動直播。",
+    "en": "A live component exited unexpectedly (component %d, exit code %d). Restart the broadcast.",
+    "ru": "Компонент трансляции неожиданно завершился (компонент %d, код %d). Перезапустите трансляцию.",
+    "es": "Un componente de emisión se cerró inesperadamente (componente %d, código %d). Reinicia la emisión.",
+    "ja": "配信コンポーネントが予期せず終了しました（コンポーネント %d、終了コード %d）。配信を再開してください。",
+    "ar": "توقف أحد مكوّنات البث بشكل غير متوقع (المكوّن %d، رمز الخروج %d). أعد بدء البث."
+  },
+  "直播启动超时，请检查组件后重试。": {
+    "zh-TW": "直播啟動逾時，請檢查元件後重試。",
+    "en": "Live startup timed out. Check the components and try again.",
+    "ru": "Истекло время запуска трансляции. Проверьте компоненты и повторите попытку.",
+    "es": "Se agotó el tiempo de inicio de la emisión. Comprueba los componentes y vuelve a intentarlo.",
+    "ja": "配信の開始がタイムアウトしました。コンポーネントを確認して再試行してください。",
+    "ar": "انتهت مهلة بدء البث. تحقق من المكوّنات وحاول مجددًا."
+  },
+  "无法绑定直播服务端口（错误代码 %d）。": {
+    "zh-TW": "無法繫結直播服務連接埠（錯誤代碼 %d）。",
+    "en": "Cannot bind the live service port (error code %d).",
+    "ru": "Не удалось привязать порт службы трансляции (код %d).",
+    "es": "No se puede vincular el puerto de la emisión (código %d).",
+    "ja": "配信サービスのポートに接続できません（エラーコード %d）。",
+    "ar": "تعذر ربط منفذ خدمة البث (رمز الخطأ %d)."
+  },
+  "无法读取直播服务端口（错误代码 %d）。": {
+    "zh-TW": "無法讀取直播服務連接埠（錯誤代碼 %d）。",
+    "en": "Cannot read the live service port (error code %d).",
+    "ru": "Не удалось определить порт службы трансляции (код %d).",
+    "es": "No se puede consultar el puerto de la emisión (código %d).",
+    "ja": "配信サービスのポートを取得できません（エラーコード %d）。",
+    "ar": "تعذر قراءة منفذ خدمة البث (رمز الخطأ %d)."
+  },
+  "无法监听直播服务端口（错误代码 %d）。": {
+    "zh-TW": "無法接聽直播服務連接埠（錯誤代碼 %d）。",
+    "en": "Cannot listen on the live service port (error code %d).",
+    "ru": "Не удалось начать прослушивание порта трансляции (код %d).",
+    "es": "No se puede escuchar en el puerto de la emisión (código %d).",
+    "ja": "配信サービスのポートを待ち受けられません（エラーコード %d）。",
+    "ar": "تعذر الاستماع على منفذ خدمة البث (رمز الخطأ %d)."
+  },
+  "直播观看页面文件过大。": {
+    "zh-TW": "直播觀看頁面檔案過大。",
+    "en": "The live viewing page file is too large.",
+    "ru": "Файл страницы просмотра трансляции слишком велик.",
+    "es": "El archivo de la página de emisión es demasiado grande.",
+    "ja": "配信視聴ページのファイルが大きすぎます。",
+    "ar": "ملف صفحة مشاهدة البث كبير جدًا."
+  },
+  "无法生成随机直播访问密钥（错误代码 0x%s）。": {
+    "zh-TW": "無法產生隨機直播存取金鑰（錯誤代碼 0x%s）。",
+    "en": "Cannot generate a random live access key (error code 0x%s).",
+    "ru": "Не удалось создать случайный ключ трансляции (код 0x%s).",
+    "es": "No se puede generar una clave aleatoria de emisión (código 0x%s).",
+    "ja": "配信アクセスキーをランダム生成できません（エラーコード 0x%s）。",
+    "ar": "تعذر إنشاء مفتاح عشوائي للوصول إلى البث (رمز الخطأ 0x%s)."
+  },
+  "剪贴板操作失败（%s，错误代码 %d）。": {
+    "zh-TW": "剪貼簿操作失敗（%s，錯誤代碼 %d）。",
+    "en": "Clipboard operation failed (%s, error code %d).",
+    "ru": "Ошибка операции буфера обмена (%s, код %d).",
+    "es": "Error en la operación del portapapeles (%s, código %d).",
+    "ja": "クリップボード操作に失敗しました（%s、エラーコード %d）。",
+    "ar": "فشلت عملية الحافظة (%s، رمز الخطأ %d)."
+  },
+  "剪贴板组件不完整。": {
+    "zh-TW": "剪貼簿元件不完整。",
+    "en": "The clipboard component is incomplete.",
+    "ru": "Компонент буфера обмена неполон.",
+    "es": "El componente del portapapeles está incompleto.",
+    "ja": "クリップボードのコンポーネントが不足しています。",
+    "ar": "مكوّن الحافظة غير مكتمل."
+  },
+  "复制窗口当前不可用，请重新打开设置后重试。": {
+    "zh-TW": "複製視窗目前無法使用，請重新開啟設定後重試。",
+    "en": "The copy window is unavailable. Reopen Settings and try again.",
+    "ru": "Окно копирования недоступно. Заново откройте настройки и повторите попытку.",
+    "es": "La ventana de copia no está disponible. Vuelve a abrir Ajustes e inténtalo de nuevo.",
+    "ja": "コピー用のウィンドウを使用できません。設定を開き直して再試行してください。",
+    "ar": "نافذة النسخ غير متاحة. أعد فتح الإعدادات وحاول مجددًا."
+  },
+  "复制文本无效或超过大小限制。": {
+    "zh-TW": "複製文字無效或超過大小限制。",
+    "en": "The copied text is invalid or exceeds the size limit.",
+    "ru": "Текст для копирования недопустим или превышает ограничение размера.",
+    "es": "El texto que se va a copiar no es válido o supera el límite de tamaño.",
+    "ja": "コピーするテキストが無効か、サイズの上限を超えています。",
+    "ar": "النص المطلوب نسخه غير صالح أو يتجاوز الحد المسموح."
+  },
+  "%s%s点击“{ok}”将忽略错误，但可能造成数据损坏。%s点击“{abort}”将立即终止程序。": {
+    "zh-TW": "%s%s點選「{ok}」將忽略錯誤，但可能造成資料毀損。%s點選「{abort}」將立即終止程式。",
+    "en": "%s%sClick “{ok}” to ignore the error and risk data corruption.%sClick “{abort}” to terminate the program immediately.",
+    "ru": "%s%sНажмите «{ok}», чтобы проигнорировать ошибку с риском повреждения данных.%sНажмите «{abort}», чтобы немедленно завершить программу.",
+    "es": "%s%sPulsa «{ok}» para ignorar el error, con riesgo de dañar los datos.%sPulsa «{abort}» para terminar el programa inmediatamente.",
+    "ja": "%s%s「{ok}」を押すとエラーを無視しますが、データが破損する恐れがあります。%s「{abort}」を押すと直ちにプログラムを終了します。",
+    "ar": "%s%sاضغط «{ok}» لتجاهل الخطأ مع احتمال تلف البيانات.%sاضغط «{abort}» لإنهاء البرنامج فورًا."
   }
 }

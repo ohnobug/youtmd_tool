@@ -5,7 +5,7 @@ uses Classes,SysUtils,Windows,Types,SyncObjs,NativeH264,NativeRTMP;
 type
   TNativeLivePublisher=class(TThread)
   private
-    FBounds:TRect;FFPS,FBitrate,FPort:Integer;FPath,FSecret,FError:string;
+    FBounds:TRect;FFPS,FBitrate,FPort:Integer;FPath,FSecret,FError,FErrorLanguage:string;
     FEncoder:TNativeH264Encoder;FPublisher:TNativeRTMP;FSPS,FPPS:RawByteString;
     FGuard:TCriticalSection;FReady:Boolean;
     procedure Packet(const Data:RawByteString;Time100NS:Int64);
@@ -16,11 +16,12 @@ type
     destructor Destroy;override;
     procedure Cancel;
     function ErrorText:string;
+    function ErrorLanguage:string;
     function Ready:Boolean;
   end;
 function NativeLiveCaptureSource:string;
 implementation
-uses WinMediaFoundation,Math,VideoTiming;
+uses WinMediaFoundation,Math,VideoTiming,AppLanguage,NativeErrors;
 function NativeLiveCaptureSource:string;
 begin {$ifdef OWC_SYNTHETIC_CAPTURE}Result:='synthetic';{$else}Result:='desktop';{$endif}end;
 constructor TNativeLivePublisher.Create(const Bounds:TRect;FPS,Quality,Port:Integer;const Path,Secret:string);
@@ -38,6 +39,8 @@ function TNativeLivePublisher.Ready:Boolean;
 begin FGuard.Acquire;try Result:=FReady;finally FGuard.Release;end;end;
 function TNativeLivePublisher.ErrorText:string;
 begin FGuard.Acquire;try Result:=FError;finally FGuard.Release;end;end;
+function TNativeLivePublisher.ErrorLanguage:string;
+begin FGuard.Acquire;try Result:=FErrorLanguage;finally FGuard.Release;end;end;
 procedure TNativeLivePublisher.ReadParameters(const Data:RawByteString);
 var A:TNALUnits;I,Kind:Integer;
 begin A:=SplitNALs(Data);for I:=0 to High(A)do if A[I]<>''then begin Kind:=Ord(A[I][1])and 31;if Kind=7 then FSPS:=A[I]else if Kind=8 then FPPS:=A[I];end;end;
@@ -56,7 +59,7 @@ var Width,Height,RequestedW,RequestedH:Integer;ScreenDC,MemoryDC:HDC;Bitmap,OldB
 begin
   ScreenDC:=0;MemoryDC:=0;Bitmap:=0;OldBitmap:=0;MFActive:=False;TimerActive:=False;
   try
-    if(FFPS<1)or(FFPS>MaxVideoFPS)then raise EConvertError.Create('Video frame rate must be between 1 and 240.');
+    if(FFPS<1)or(FFPS>MaxVideoFPS)then raise EConvertError.Create(FrameRateRangeError(FFPS,MaxVideoFPS));
     MFThreadStartup;MFActive:=True;RequestedW:=FBounds.Right-FBounds.Left;RequestedH:=FBounds.Bottom-FBounds.Top;Width:=(RequestedW+1)and not 1;Height:=(RequestedH+1)and not 1;
     FEncoder:=TNativeH264Encoder.Create(Width,Height,FFPS,FBitrate,@Packet);ReadParameters(FEncoder.Header);
     FGuard.Acquire;try FPublisher:=TNativeRTMP.Create(FPort,FPath,'publisher',FSecret);finally FGuard.Release;end;
@@ -85,7 +88,7 @@ begin
       FEncoder.EncodeNV12(@YUV[0],Length(YUV),Time100NS);
       Inc(Frame);NextFrame:=VideoNextDeadline(VideoClock100NS-Started,FFPS);
     end;
-  except on E:Exception do if not Terminated then begin FGuard.Acquire;try FError:=E.Message;finally FGuard.Release;end;end;end;
+  except on E:Exception do if not Terminated then begin FGuard.Acquire;try FError:=NativeExceptionMessage(E);FErrorLanguage:=CurrentLanguageCode;finally FGuard.Release;end;end;end;
   if TimerActive then EndVideoTimer;
   FGuard.Acquire;try FreeAndNil(FPublisher);FReady:=False;finally FGuard.Release;end;
   FreeAndNil(FEncoder);if OldBitmap<>0 then SelectObject(MemoryDC,OldBitmap);if Bitmap<>0 then DeleteObject(Bitmap);if MemoryDC<>0 then DeleteDC(MemoryDC);if ScreenDC<>0 then ReleaseDC(0,ScreenDC);if MFActive then MFThreadShutdown;

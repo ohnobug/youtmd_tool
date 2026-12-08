@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict"), http = require("node:http"), fs = require("node:fs/promises"), path = require("node:path");
 const root = path.resolve(__dirname, ".."), {chromium} = require(path.join(root, "lib/rea-runtime/node_modules/rea-agents/node_modules/playwright-core"));
 (async () => {
-  const allowed = new Set(["viewer.html", "reader.js", "control.js", "remote-files.js", "viewer-dock.js"]);
+  const allowed = new Set(["viewer.html", "reader.js", "control.js", "remote-files.js", "viewer-dock.js", "viewer-i18n.js"]);
   const server = http.createServer(async (req, res) => {
     const name = path.posix.basename(new URL(req.url, "http://localhost").pathname) || "viewer.html";
     if (!allowed.has(name)) {res.writeHead(404).end(); return;}
@@ -14,7 +14,7 @@ const root = path.resolve(__dirname, ".."), {chromium} = require(path.join(root,
   const check = (condition, detail) => {assert.ok(condition, detail); checks++;};
   try {
     browser = await chromium.launch({headless: true, executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe"});
-    const page = await browser.newPage(); const errors = []; page.on("pageerror", e => errors.push(e.message));
+    const page = await browser.newPage({locale: "zh-CN"}); const errors = []; page.on("pageerror", e => errors.push(e.message));
     await page.addInitScript(() => {
       window.testMessages = [];
       class FakeSocket extends EventTarget {
@@ -77,6 +77,30 @@ const root = path.resolve(__dirname, ".."), {chromium} = require(path.join(root,
     await page.waitForFunction(() => !remote.owned);
     check(await page.locator("#shareEntry").getAttribute("href") === null, "stopped services remove stale navigation links");
     check(await page.locator("#control").getAttribute("aria-checked") === "false", "revocation turns the switch off");
+    if (await page.locator("#dockPanel").isHidden()) await page.click("#dockToggle");
+    await page.click("#fullscreen"); await page.waitForFunction(() => Boolean(document.fullscreenElement));
+    await page.waitForFunction(() => document.getElementById("fullscreen").textContent === DesktopViewerI18n.t("退出全屏"));
+    check((await page.locator("#fullscreen").textContent()) === "退出全屏", "a user click enters true browser fullscreen");
+    await page.click("#fullscreen"); await page.waitForFunction(() => !document.fullscreenElement);
+    await page.waitForFunction(() => document.getElementById("fullscreen").textContent === DesktopViewerI18n.t("进入全屏"));
+    check((await page.locator("#fullscreen").textContent()) === "进入全屏", "the same floating action leaves true fullscreen");
+    for (const language of ["zh-CN", "zh-TW", "en", "ru", "es", "ja", "ar"]) {
+      await page.goto(`http://127.0.0.1:${server.address().port}/?lang=${language}`);
+      await page.waitForFunction(code => window.DesktopViewerI18n?.locale === code && !document.getElementById("control").disabled, language);
+      check(await page.locator("html").getAttribute("dir") === (language === "ar" ? "rtl" : "ltr"), "locale keeps the correct reading direction");
+      check(await page.title() === await page.evaluate(() => DesktopViewerI18n.t("桌面直播")), "viewer title follows its selected locale");
+      await page.click("#dockToggle");
+      await page.evaluate(() => {testSocket.allowed = false; testSocket.status();});
+      await page.waitForFunction(() => document.getElementById("control").disabled);
+      check(await page.locator("#control").getAttribute("title") === await page.evaluate(() => DesktopViewerI18n.t("请在本机直播设置中启用“允许网页控制”")), "permission error hint follows the selected locale");
+      const panel = await page.locator("#dockPanel").boundingBox();
+      check(panel.x >= 0 && panel.x + panel.width <= 390 && panel.y >= 0 && panel.y + panel.height <= 844, "translated floating panel remains inside a narrow viewport");
+      if (language === "en" || language === "ar") await page.screenshot({path: path.join(output, `viewer-${language}-tools.png`)});
+      await page.evaluate(() => remote.uploadFiles([new File(["test"], "保持文件名.txt")]));
+      check(await page.locator("#fileProgress").textContent() === await page.evaluate(() => DesktopViewerI18n.t("请开启网页反控，并在电脑端允许粘贴文件")), "file denial is translated without changing the file data");
+      check(await page.locator("#dockPanel").isHidden() && await page.locator("#fileProgress").isVisible(), "tools collapse so the translated error remains unobscured");
+      if (language === "en" || language === "ar") await page.screenshot({path: path.join(output, `viewer-${language}.png`)});
+    }
     check(errors.length === 0, "all viewer scripts run without page exceptions: " + errors.join(", "));
     console.log(`PASS ${checks} floating viewer/mobile/permission/file UI checks; synthetic media, clipboard events and server only`);
   } finally {if (browser) await browser.close(); await new Promise(r => server.close(r));}

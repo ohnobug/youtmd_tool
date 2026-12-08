@@ -46,7 +46,7 @@ type
   end;
 procedure BGRAtoNV12(Source,Dest:Pointer;Width,Height:Integer);
 implementation
-uses Math,VideoTiming;
+uses Math,VideoTiming,NativeErrors;
 type
   ICodecAPI=interface(IUnknown)
     ['{901DB4C7-31CE-41A2-85DC-8FA0BF41B8DA}']
@@ -89,8 +89,7 @@ begin
   MFCheck(MFCreateMediaType(OutputType),Tr('创建 H.264 输出类型'));SetVideo(OutputType,MFVideoFormat_H264);
   MFCheck(OutputType.SetUINT32(MF_MT_AVG_BITRATE,Bitrate),Tr('设置直播码率'));MFCheck(OutputType.SetUINT32(Profile,66),Tr('设置浏览器兼容编码'));
   MFCheck(FTransform.SetOutputType(0,OutputType,0),
-    Format('%s (%dx%d, %d FPS). %s',[Tr('无法配置 Windows H.264 编码器'),Width,Height,FPS,
-      Tr('当前编码器可能不支持此组合，请降低帧率或缩小区域。')]));
+    EncoderConfigurationError(Width,Height,FPS));
   MFCheck(MFCreateMediaType(InputType),Tr('创建 NV12 输入类型'));SetVideo(InputType,MFVideoFormat_NV12);
   MFCheck(FTransform.SetInputType(0,InputType,0),Tr('设置 NV12 输入'));
   MFCheck(FTransform.GetOutputStreamInfo(0,FOutputInfo),Tr('获取编码缓冲区'));

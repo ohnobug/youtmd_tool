@@ -167,9 +167,11 @@ begin
  Seen:=TFPList.Create;try Visit(Root);finally Seen.Free;end;
 end;
 procedure InitializeDialogLanguage;
-const Originals:array[0..17]of string=('&OK','OK','Cancel','&Cancel','&Yes','Yes','&No','No','Error','Warning','Information','Confirm','Confirmation','&Abort','&Retry','&Ignore','&Help','Close');
- Sources:array[0..17]of string=('确定','确定','取消','取消','是','是','否','否','错误','警告','信息','确认','确认','中止','重试','忽略','帮助','关闭');
-var PO:TPOFile;Text:string;I:Integer;
+const Originals:array[0..18]of string=('&OK','OK','Cancel','&Cancel','&Yes','Yes','&No','No','Error','Warning','Information','Confirm','Confirmation','&Abort','Abort','&Retry','&Ignore','&Help','Close');
+ Sources:array[0..18]of string=('确定','确定','取消','取消','是','是','否','否','错误','警告','信息','确认','确认','中止','中止','重试','忽略','帮助','关闭');
+ ExceptionOriginal='%s%sPress OK to ignore and risk data corruption.%sPress Abort to kill the program.';
+ ExceptionSource='%s%s点击“{ok}”将忽略错误，但可能造成数据损坏。%s点击“{abort}”将立即终止程序。';
+var PO:TPOFile;Text,Boilerplate:string;I:Integer;
  function Quote(const S:string):string;
  begin Result:=StringReplace(StringReplace(S,'\','\\',[rfReplaceAll]),'"','\"',[rfReplaceAll]);end;
 begin
@@ -177,6 +179,8 @@ begin
  try
   Text:='msgid ""'+#10+'msgstr ""'+#10+'"Content-Type: text/plain; charset=UTF-8\n"'+#10#10;
   for I:=0 to High(Originals)do Text:=Text+'#: youtmd.dialog.'+IntToStr(I)+#10+'msgid "'+Quote(Originals[I])+'"'+#10+'msgstr "'+Quote(Tr(Sources[I]))+'"'+#10#10;
+  Boilerplate:=StringReplace(StringReplace(Tr(ExceptionSource),'{ok}',Tr('确定'),[rfReplaceAll]),'{abort}',Tr('中止'),[rfReplaceAll]);
+  Text:=Text+'#: youtmd.dialog.exception'+#10+'msgid "'+Quote(ExceptionOriginal)+'"'+#10+'msgstr "'+Quote(Boilerplate)+'"'+#10#10;
   PO.ReadPOText(Text);TranslateUnitResourceStrings('LCLStrConsts',PO);
  finally PO.Free;end;
 end;

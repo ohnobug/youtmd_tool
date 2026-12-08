@@ -3,6 +3,7 @@ unit NativeClipboardText;
 interface
 uses Windows,SysUtils;
 type
+ ENativeClipboardError=class(EOSError);
  TClipboardTextAPI=record
   Open:function(Owner:HWND):BOOL;stdcall;
   Empty:function:BOOL;stdcall;
@@ -19,6 +20,7 @@ procedure WriteClipboardText(Owner:HWND;const Text:string);
 // ownership and failure-checking implementation used by production.
 procedure WriteClipboardTextUsing(Owner:HWND;const Text:string;const API:TClipboardTextAPI);
 implementation
+uses AppLanguage;
 function SystemClipboardTextAPI:TClipboardTextAPI;
 begin
  Result.Open:=@Windows.OpenClipboard;Result.Empty:=@Windows.EmptyClipboard;
@@ -27,16 +29,17 @@ begin
  Result.Unlock:=@Windows.GlobalUnlock;Result.Release:=@Windows.GlobalFree;
 end;
 procedure Failed(const Operation:string);
-var Code:DWORD;
-begin Code:=GetLastError;if Code=0 then Code:=ERROR_ACCESS_DENIED;raise EOSError.CreateFmt('%s: %s (%d)',[Operation,SysErrorMessage(Code),Code]);end;
+var Code:DWORD;Error:ENativeClipboardError;
+begin Code:=GetLastError;if Code=0 then Code:=ERROR_ACCESS_DENIED;
+ Error:=ENativeClipboardError.CreateFmt(Tr('剪贴板操作失败（%s，错误代码 %d）。'),[Operation,Code]);Error.ErrorCode:=Code;raise Error;end;
 procedure WriteClipboardTextUsing(Owner:HWND;const Text:string;const API:TClipboardTextAPI);
 var Value:UnicodeString;Data:THandle;P:Pointer;Size:PtrUInt;Closed:Boolean;
 begin
  if not Assigned(API.Open)or not Assigned(API.Empty)or not Assigned(API.Put)or not Assigned(API.Close)or
    not Assigned(API.Allocate)or not Assigned(API.Lock)or not Assigned(API.Unlock)or not Assigned(API.Release)then
-   raise EConvertError.Create('Incomplete clipboard backend');
- if Owner=0 then raise EConvertError.Create('Clipboard owner window is unavailable');
- if(Pos(#0,Text)>0)or(Length(Text)>1024*1024)then raise EConvertError.Create('Invalid clipboard text');
+   raise EConvertError.Create(Tr('剪贴板组件不完整。'));
+ if Owner=0 then raise EConvertError.Create(Tr('复制窗口当前不可用，请重新打开设置后重试。'));
+ if(Pos(#0,Text)>0)or(Length(Text)>1024*1024)then raise EConvertError.Create(Tr('复制文本无效或超过大小限制。'));
  Value:=UTF8Decode(Text);Size:=(Length(Value)+1)*SizeOf(WideChar);Data:=API.Allocate(GMEM_MOVEABLE or GMEM_ZEROINIT,Size);
  if Data=0 then Failed('GlobalAlloc');
  try

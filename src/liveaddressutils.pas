@@ -9,7 +9,7 @@ function LiveURLAddress(const URL:string):string;
 function ResolveLiveURL(URLs,Interfaces:TStrings;const Selected,Previous:string):string;
 function LivePreviewURL(Interfaces:TStrings;const Selected:string;Port:Integer;const AccessKey:string):string;
 implementation
-uses URIParser;
+uses URIParser,AppLanguage;
 function ValidLiveAccessKey(const Value:string;AllowEmpty:Boolean):Boolean;
 var C:Char;
 begin
@@ -19,9 +19,9 @@ begin
  Result:=True;
 end;
 function RandomLiveAccessKey:string;
-var G:TGUID;
+var G:TGUID;Code:LongInt;
 begin
- if CreateGUID(G)<>0 then raise EOSError.Create('Unable to generate a random live access key');
+ Code:=CreateGUID(G);if Code<>0 then raise Exception.CreateFmt(Tr('无法生成随机直播访问密钥（错误代码 0x%s）。'),[IntToHex(Cardinal(Code),8)]);
  Result:=StringReplace(StringReplace(StringReplace(GUIDToString(G),'{','',[rfReplaceAll]),'}','',[rfReplaceAll]),'-','',[rfReplaceAll]);
 end;
 function DecodeLiveAccessKey(const Value:string):string;

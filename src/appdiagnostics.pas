@@ -5,7 +5,7 @@ uses SysUtils;
 procedure RecordApplicationException(const Context:string;E:Exception);
 procedure InstallApplicationDiagnostics;
 implementation
-uses Classes,Windows,Forms,ConfigStore;
+uses Classes,Windows,Forms,ConfigStore,NativeErrors;
 type
  TExceptionReporter=class
   Previous:TExceptionEvent;
@@ -32,9 +32,12 @@ begin
  end;
 end;
 procedure TExceptionReporter.Report(Sender:TObject;E:Exception);
+var Original:string;
 begin
  RecordApplicationException('application',E);
- if Assigned(Previous)then Previous(Sender,E)else Application.ShowException(E);
+ Original:=E.Message;E.Message:=NativeExceptionMessage(E);
+ try if Assigned(Previous)then Previous(Sender,E)else Application.ShowException(E);
+ finally E.Message:=Original;end;
 end;
 procedure InstallApplicationDiagnostics;
 begin

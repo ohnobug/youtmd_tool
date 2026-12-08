@@ -47,6 +47,11 @@ try {
     & (Join-Path $LazarusDir 'lazbuild.exe') "--lazarusdir=$LazarusDir" '--ws=win32' '--build-all' '--build-mode=Release' "--opt=-O- -O1 -FU$productionUnits -obin/$OutputName.exe" 'OffWorkCountdown.lpi'
     if ($LASTEXITCODE -ne 0) { throw '项目编译失败' }
     if ($Test) {
+        # Native error localization checks load a separate DLL RTL beside the
+        # test executable; use the DLL from this same production build.
+        if (Test-Path -LiteralPath 'bin\DesktopLive.dll') {
+            Copy-Item -LiteralPath 'bin\DesktopLive.dll' -Destination 'lib\test-bin\DesktopLive.dll' -Force
+        }
         & (Join-Path $compilerBin 'fpc.exe') '-Mobjfpc' '-Sh' '-Fusrc' '-FUlib\tests' '-FElib\test-bin' 'tests\clock_tests.lpr'
         if ($LASTEXITCODE -ne 0) { throw '测试编译失败' }
         & '.\lib\test-bin\clock_tests.exe'
@@ -76,6 +81,7 @@ try {
         $nativeTests += @('live_layout_register_tests','empty_capture_tests','empty_edit_tests','live_hotkey_lifecycle_tests')
         $nativeTests += @('live_frame_visibility_tests','drawing_visibility_tests','capture_session_input_tests')
         $nativeTests += @('live_preview_tests','live_qr_ui_tests')
+        $nativeTests += @('fps_settings_tests','service_links_tests','remote_files_tests','native_error_i18n_tests')
         if ($InteractiveEffects) {
             # These legacy integration checks deliberately capture the desktop,
             # replace system cursors, or attach widgets to Explorer.
@@ -105,6 +111,18 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'recording_origin_tests 编译失败' }
         & '.\lib\test-bin\recording_origin_tests.exe'
         if ($LASTEXITCODE -ne 0) { throw 'recording_origin_tests 验证失败' }
+        $fpsUnits = 'lib\tests\synthetic-high-fps-units'
+        New-Item -ItemType Directory -Force -Path $fpsUnits | Out-Null
+        & (Join-Path $compilerBin 'fpc.exe') '-B' '-dOWC_SYNTHETIC_CAPTURE' '-Mobjfpc' '-Scghi' '-O-' '-O1' '-Fusrc' "-FU$fpsUnits" '-FElib\test-bin' 'tests\high_fps_tests.lpr'
+        if ($LASTEXITCODE -ne 0) { throw 'high_fps_tests 编译失败' }
+        & '.\lib\test-bin\high_fps_tests.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'high_fps_tests 验证失败' }
+        $shareFixture = 'lib\share-default-fixture\' + [guid]::NewGuid().ToString('N')
+        New-Item -ItemType Directory -Force -Path $shareFixture | Out-Null
+        & (Join-Path $compilerBin 'fpc.exe') '-B' '-Mobjfpc' '-Scghi' '-O-' '-O1' '-Fusrc' "-FU$shareFixture" "-FE$shareFixture" 'tests\share_default_directory_tests.lpr'
+        if ($LASTEXITCODE -ne 0) { throw 'share_default_directory_tests 编译失败' }
+        & (Join-Path $shareFixture 'share_default_directory_tests.exe')
+        if ($LASTEXITCODE -ne 0) { throw 'share_default_directory_tests 验证失败' }
     }
     Write-Output (Join-Path $PSScriptRoot ("bin\$OutputName.exe"))
 } finally {

@@ -12,15 +12,15 @@
     return {x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y))};
   }
   class DesktopRemoteControl {
-    constructor({video, button, textButton, composer, textInput, status, fileButton, fileInput, filePanel, fileProgress, fileCancel, shareLink, ball, location = global.location, WebSocketClass = global.WebSocket}) {
-      Object.assign(this, {video, button, textButton, composer, textInput, status, fileButton, fileInput, filePanel, fileProgress, fileCancel, shareLink, ball, location, WebSocketClass});
+    constructor({video, button, textButton, composer, textInput, status, fileButton, fileInput, filePanel, fileProgress, fileCancel, shareLink, ball, onOverlay, location = global.location, WebSocketClass = global.WebSocket}) {
+      Object.assign(this, {video, button, textButton, composer, textInput, status, fileButton, fileInput, filePanel, fileProgress, fileCancel, shareLink, ball, onOverlay, location, WebSocketClass});
       this.owned = false; this.pressed = new Set(); this.move = null;
       this.allowed = false; this.pasteAllowed = false;
       button.addEventListener("click", () => {
         if (this.owned) {this.send({type: "release"}); this.applyStatus({allowed: this.allowed, pasteAllowed: this.pasteAllowed});}
         else this.send({type: "claim"});
       });
-      textButton.addEventListener("click", () => {composer.hidden = !composer.hidden; if (!composer.hidden) textInput.focus();});
+      textButton.addEventListener("click", () => {composer.hidden = !composer.hidden; if (!composer.hidden) {this.onOverlay?.(); textInput.focus();}});
       composer.addEventListener("submit", event => {event.preventDefault(); if (this.owned && textInput.value) {this.send({type: "text", text: textInput.value.slice(0, 512)}); textInput.value = ""; video.focus();}});
       this.files = fileButton ? new global.DesktopRemoteFiles({send: value => this.send(value), canSend: () => this.owned && this.pasteAllowed,
         onBusy: busy => {fileCancel.textContent = t(busy ? "取消" : "关闭"); this.updateFileButton();},
@@ -30,7 +30,7 @@
           if (fileProgress.textContent !== caption) fileProgress.textContent = caption;
         }}) : null;
       if (this.files) {
-        fileButton.addEventListener("click", () => {if (!this.owned || !this.pasteAllowed || this.files.active) return; this.choosingFiles = true; this.releaseKeys(); fileInput.click();});
+        fileButton.addEventListener("click", () => {if (!this.owned || !this.pasteAllowed || this.files.active) return; this.onOverlay?.(); this.choosingFiles = true; this.releaseKeys(); fileInput.click();});
         fileInput.addEventListener("change", () => {this.choosingFiles = false; const selected = Array.from(fileInput.files); fileInput.value = ""; this.uploadFiles(selected);});
         fileInput.addEventListener("cancel", () => {this.choosingFiles = false;});
         fileCancel.addEventListener("click", () => {if (this.files.active) this.files.cancel(); else filePanel.hidden = true;});
@@ -40,7 +40,7 @@
         const selected = Array.from(event.clipboardData?.files || []);
         if (selected.length) {event.preventDefault(); this.releaseKeys(); this.uploadFiles(selected); return;}
         const text = event.clipboardData?.getData("text/plain");
-        if (text) {event.preventDefault(); this.releaseKeys(); composer.hidden = false; textInput.value = text.slice(0, 512); textInput.focus();}
+        if (text) {event.preventDefault(); this.releaseKeys(); this.onOverlay?.(); composer.hidden = false; textInput.value = text.slice(0, 512); textInput.focus();}
       });
       video.tabIndex = 0;
       video.addEventListener("pointerdown", event => {
@@ -119,7 +119,7 @@
       }
       this.status.textContent = t(this.owned ? "正在控制 · 点击画面操作" : value.allowed ? "可申请控制" : "仅观看");
       if (!this.owned) {this.move = null; this.pressed.clear(); this.composer.hidden = true;}
-      else if (!wasOwned) this.video.focus({preventScroll: true});
+      else if (!wasOwned) {this.onOverlay?.(); this.video.focus({preventScroll: true});}
     }
     send(value) {
       if (this.socket?.readyState !== 1 || this.socket.bufferedAmount > 32768) return false;
@@ -130,7 +130,7 @@
     updateFileButton() {if (!this.fileButton) return; this.fileButton.hidden = !this.owned; this.fileButton.disabled = !this.pasteAllowed || Boolean(this.files?.active); this.fileButton.title = t(this.pasteAllowed ? "选择文件或在画面上粘贴文件" : "请先在电脑端开启“允许粘贴文件”");}
     async uploadFiles(selected) {
       if (!selected.length || !this.files) return;
-      try {this.composer.hidden = true; await this.files.upload(selected);}
+      try {this.onOverlay?.(); this.composer.hidden = true; await this.files.upload(selected);}
       catch (error) {
         const messages = {denied: "请开启网页反控，并在电脑端允许粘贴文件", revoked: "粘贴权限或反控已关闭，传输已停止", cancelled: "已取消传输", connection: "连接中断，文件未确认传输完成", timeout: "传输超时，请重新选择文件", busy: "请等待当前文件传输结束", too_many: "一次最多选择 16 个文件", invalid_size: "单个文件不能超过 100 MiB", invalid_name: "文件名不受支持，请重命名后再试", target_unavailable: "请先在远程电脑打开目标文件夹或点击桌面", target_changed: "远程目标目录已改变，请重新粘贴", exists: "目标中已存在同名文件，请重命名后再试"};
         this.filePanel.hidden = false; this.fileProgress.textContent = t(messages[error.code] || "文件传输失败，请重试");

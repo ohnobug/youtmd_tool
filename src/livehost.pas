@@ -9,8 +9,9 @@ function Live_GetInfo(Buffer:PWideChar; Capacity:LongWord):LongWord; stdcall;
 procedure Live_SetControlAllowed(Allowed:LongBool);stdcall;
 procedure Live_SetPasteAllowed(Allowed:LongBool);stdcall;
 procedure Live_SetShareLink(URL:PWideChar;Available:LongBool);stdcall;
+procedure Live_SetLanguage(Language:PWideChar);stdcall;
 implementation
-uses Classes, SysUtils, Process, fpjson, jsonparser, fphttpclient, SyncObjs, Winsock, NativeLivePublisher, Types, SRSBridge,LiveAddressUtils;
+uses Classes, SysUtils, Process, fpjson, jsonparser, fphttpclient, SyncObjs, Winsock, NativeLivePublisher, Types, SRSBridge,LiveAddressUtils,NativeErrors;
 type
   TLiveHost=class;
   TLiveLogPump=class(TThread)
@@ -32,7 +33,7 @@ type
     FBridge:TSRSBridge;
     FLogPump:TLiveLogPump;FLogGuard:TCriticalSection;
     FLogs:array[0..2]of string;
-    FRoot,FSession,FToken,FPublicAccessKey,FPublishSecret,FAPISecret,FError:string;
+    FRoot,FSession,FToken,FPublicAccessKey,FPublishSecret,FAPISecret,FError,FErrorLanguage:string;
     FState,FPort,FRTMPPort,FAPIPort,FUDPPort,FTCPPort,FViewers:Integer;
     FX,FY,FW,FH,FFPS,FQuality,FMaxViewers:Integer;
     FStarted,FNextProbe:QWord;FControlAllowed,FPasteAllowed:Boolean;
@@ -41,7 +42,7 @@ type
     procedure Launch(Index:Integer; const Exe:string; Args:TStrings);
     procedure StartPublisher;
     procedure CreateConfigs;
-    procedure Fail(const S:string);
+    procedure Fail(const S:string;const SourceLanguageCode:string='');
     procedure Drain;
     function LogText(Index:Integer=-1):string;
     function ReadHTTP(const URL:string; out Body:string):Boolean;
@@ -66,14 +67,14 @@ end;
 function FreePort(SocketType:Integer; Preferred:Integer=0; PublicListener:Boolean=False):Integer;
 var S:TSocket; A:TSockAddrIn; N,Exclusive:Integer;
 begin
-  S:=Winsock.socket(AF_INET,SocketType,0); if S=INVALID_SOCKET then raise Exception.Create('Unable to allocate listener socket');
+  S:=Winsock.socket(AF_INET,SocketType,0); if S=INVALID_SOCKET then raise Exception.CreateFmt(Tr('无法创建直播监听套接字（错误代码 %d）。'),[WSAGetLastError]);
   try
     FillChar(A,SizeOf(A),0); A.sin_family:=AF_INET; A.sin_addr.S_addr:=htonl(INADDR_LOOPBACK);
     if PublicListener then A.sin_addr.S_addr:=INADDR_ANY;
     Exclusive:=1; setsockopt(S,SOL_SOCKET,LongInt($FFFFFFFB),PChar(@Exclusive),SizeOf(Exclusive));
     A.sin_port:=htons(Preferred);
     if Winsock.bind(S,A,SizeOf(A))<>0 then
-    begin A.sin_port:=0; if Winsock.bind(S,A,SizeOf(A))<>0 then raise Exception.Create('Unable to find free port'); end;
+    begin A.sin_port:=0; if Winsock.bind(S,A,SizeOf(A))<>0 then raise Exception.CreateFmt(Tr('无法分配直播端口（错误代码 %d）。'),[WSAGetLastError]); end;
     N:=SizeOf(A); getsockname(S,A,N); Result:=ntohs(A.sin_port);
   finally closesocket(S); end;
 end;
@@ -98,9 +99,9 @@ begin
       if(S[I+1]='u')and(I+5<=Length(S))and TryStrToInt('$'+Copy(S,I+2,4),U)then begin
         if U>=$80 then begin
           if(U>=$D800)and(U<=$DBFF)then begin
-            if(I+11>Length(S))or(Copy(S,I+6,2)<>'\u')or not TryStrToInt('$'+Copy(S,I+8,4),L)or(L<$DC00)or(L>$DFFF)then raise Exception.Create('Invalid Unicode path escape');
+            if(I+11>Length(S))or(Copy(S,I+6,2)<>'\u')or not TryStrToInt('$'+Copy(S,I+8,4),L)or(L<$DC00)or(L>$DFFF)then raise Exception.Create(Tr('直播路径含无效的 Unicode 转义。'));
             U:=$10000+((U-$D800)shl 10)+(L-$DC00);Inc(I,6);
-          end else if(U>=$DC00)and(U<=$DFFF)then raise Exception.Create('Invalid Unicode path escape');
+          end else if(U>=$DC00)and(U<=$DFFF)then raise Exception.Create(Tr('直播路径含无效的 Unicode 转义。'));
           AddCodepoint(U);Inc(I,6);Continue;
         end;
         Result:=Result+Copy(S,I,6);Inc(I,6);Continue;
@@ -142,18 +143,19 @@ begin
   FreeAndNil(FBridge);
   FState:=0; FViewers:=0; FURLs.Clear;
 end;
-procedure TLiveHost.Fail(const S:string);
+procedure TLiveHost.Fail(const S:string;const SourceLanguageCode:string);
 var MessageText:string;
 begin
   MessageText:=S;if FPublishSecret<>''then MessageText:=StringReplace(MessageText,FPublishSecret,'[redacted]',[rfReplaceAll]);
   if FAPISecret<>''then MessageText:=StringReplace(MessageText,FAPISecret,'[redacted]',[rfReplaceAll]);
   if FBridge<>nil then MessageText:=StringReplace(MessageText,FBridge.HookSecret,'[redacted]',[rfReplaceAll]);
+  FErrorLanguage:=SourceLanguageCode;if FErrorLanguage=''then FErrorLanguage:=CurrentLanguageCode;
   Stop;FError:=MessageText;FState:=-1;
 end;
 procedure TLiveHost.Launch(Index:Integer; const Exe:string; Args:TStrings);
 var I:Integer;Entry:string;
 begin
-  if not FileExists(Exe) then raise Exception.Create('Missing component: '+Exe);
+  if not FileExists(Exe) then raise Exception.CreateFmt(Tr('缺少直播组件：%s'),[Exe]);
   FProcesses[Index]:=TProcess.Create(nil); FProcesses[Index].Executable:=Exe;
   FProcesses[Index].CurrentDirectory:=FSession; FProcesses[Index].Parameters.Assign(Args);
   if Index=0 then begin
@@ -210,12 +212,16 @@ begin
 end;
 function TLiveHost.Start(const Config:string):Boolean;
 var Data:TJSONData; O:TJSONObject; Limits:TJobLimits; Args:TStringList;
-    Name:array[0..255]of AnsiChar; H:PHostEnt; Address:PPInAddr; IP:string; I:Integer;
+    Name:array[0..255]of AnsiChar; H:PHostEnt; Address:PPInAddr; IP:string; I,NetworkCode:Integer;
 begin
   Stop; FError:=''; FPublishSecret:=''; FAPISecret:=''; Result:=False;
   try
-    Data:=GetJSON(NormalizeUnicodeEscapes(Config));
+    try Data:=GetJSON(NormalizeUnicodeEscapes(Config));
+    except on E:Exception do raise Exception.Create(Tr('直播配置数据无效。'));end;
     try
+     try
+      if Data.JSONType<>jtObject then raise Exception.Create(Tr('直播配置数据无效。'));
+      SelectApplicationLanguage(TJSONObject(Data).Get('language',CurrentLanguageCode));
       O:=TJSONObject(Data); FRoot:=O.Get('root',''); FSession:=O.Get('session','');
       FX:=O.Get('left',0); FY:=O.Get('top',0); FW:=O.Get('width',0); FH:=O.Get('height',0);
       FFPS:=O.Get('fps',15); FQuality:=O.Get('quality',75); FPort:=O.Get('port',8765); FMaxViewers:=O.Get('maxViewers',10);FControlAllowed:=O.Get('remoteControl',False);
@@ -223,13 +229,16 @@ begin
       FShareURL:=O.Get('shareURL','');FShareAvailable:=O.Get('shareAvailable',False)and(LiveURLAddress(FShareURL)<>'');
       if not FShareAvailable then FShareURL:='';
       FPublicAccessKey:=O.Get('accessKey','');
+     except on E:Exception do raise Exception.Create(Tr('直播配置数据无效。'));end;
     finally Data.Free; end;
     if (FW<2)or(FH<2)or(Int64(FW)*FH>100000000)or(FFPS<1)or(FFPS>240)or
       (FPort<1024)or(FPort>65535)or(FMaxViewers<1)or(FMaxViewers>100)or(FQuality<30)or(FQuality>95) then
-      raise Exception.Create('Invalid stream settings');
-    if not ValidLiveAccessKey(FPublicAccessKey)then raise Exception.Create('Invalid public live access key');
-    if (FRoot='')or(FSession='') then raise Exception.Create('Missing stream paths');
-    if not ForceDirectories(FSession) then raise Exception.Create('Unable to create session folder');
+      raise Exception.Create(Tr('直播参数无效，请检查区域、帧率、端口和人数上限。'));
+    if not ValidLiveAccessKey(FPublicAccessKey)then raise Exception.Create(Tr('直播访问密钥无效。'));
+    if (FRoot='')or(FSession='') then raise Exception.Create(Tr('直播组件或会话目录未设置。'));
+    if not ForceDirectories(FSession) then raise Exception.CreateFmt(Tr('无法创建直播会话目录：%s'),[FSession]);
+    if not WSAActive then begin NetworkCode:=WSAStartup($0202,WSA);
+      if NetworkCode<>0 then raise Exception.CreateFmt(Tr('无法初始化直播网络（错误代码 %d）。'),[NetworkCode]);WSAActive:=True;end;
     FToken:=Token;FPublishSecret:=Token;FAPISecret:=Token;
     if FPublicAccessKey=''then FPublicAccessKey:=Token;
     FPort:=FreePort(SOCK_STREAM,FPort,True);
@@ -273,7 +282,7 @@ begin
     end;
     FURLs.Add('http://127.0.0.1:'+IntToStr(FPort)+'/'+FPublicAccessKey+'/');
     FStarted:=GetTickCount64; FNextProbe:=0; FState:=1; Result:=True;
-  except on E:Exception do Fail(E.Message); end;
+  except on E:Exception do Fail(NativeExceptionMessage(E)); end;
 end;
 function TLiveHost.ReadHTTP(const URL:string; out Body:string):Boolean;
 var C:TFPHTTPClient;
@@ -289,21 +298,26 @@ procedure TLiveHost.StartPublisher;
 begin
   FPublisher:=TNativeLivePublisher.Create(Types.Rect(FX,FY,FX+FW,FY+FH),FFPS,FQuality,FRTMPPort,'live/'+FToken,FPublishSecret);FPublisher.Start;
 end;
+function ServiceStatusJSON(const Body:string):TJSONData;
+begin
+ try Result:=GetJSON(Body);
+ except on E:Exception do raise Exception.Create(Tr('直播状态返回异常。'));end;
+end;
 function TLiveHost.Poll:Integer;
 var I:Integer;Body:string;Data,D:TJSONData;O,S:TJSONObject;A:TJSONArray;
 begin
   Result:=FState;if FState<=0 then Exit;Drain;
-  if(FPublisher<>nil)and(FPublisher.ErrorText<>'')then begin Fail(Tr('Windows 原生直播编码失败：')+FPublisher.ErrorText);Exit(FState);end;
-  for I:=0 to 2 do if Assigned(FProcesses[I])and not FProcesses[I].Running then begin Fail('Live component exited ('+IntToStr(I)+'): '+LogText(I));Exit(FState);end;
+  if(FPublisher<>nil)and(FPublisher.ErrorText<>'')then begin Fail(Tr('Windows 原生直播编码失败：')+LineEnding+FPublisher.ErrorText,FPublisher.ErrorLanguage);Exit(FState);end;
+  for I:=0 to 2 do if Assigned(FProcesses[I])and not FProcesses[I].Running then begin Fail(Format(Tr('直播组件意外退出（组件 %d，退出代码 %d）。请重新启动直播。'),[I,FProcesses[I].ExitStatus]));Exit(FState);end;
   if GetTickCount64<FNextProbe then Exit;FNextProbe:=GetTickCount64+500;
   if FState=1 then begin
     if(FPublisher=nil)and ReadHTTP('http://127.0.0.1:'+IntToStr(FAPIPort)+'/api/v1/versions',Body)
       and ReadHTTP('http://127.0.0.1:'+IntToStr(FPort)+'/'+FPublicAccessKey+'/',Body)and(Pos('DesktopWHEPReader',Body)>0)then
-      try StartPublisher;except on E:Exception do begin Fail(E.Message);Exit(FState);end;end;
-    if GetTickCount64-FStarted>30000 then begin Fail('Live startup timed out. '+LogText);Exit(FState);end;
+      try StartPublisher;except on E:Exception do begin Fail(NativeExceptionMessage(E));Exit(FState);end;end;
+    if GetTickCount64-FStarted>30000 then begin Fail(Tr('直播启动超时，请检查组件后重试。'));Exit(FState);end;
   end;
   if ReadHTTP('http://127.0.0.1:'+IntToStr(FAPIPort)+'/api/v1/streams/',Body)then begin
-    Data:=GetJSON(Body);try
+    Data:=ServiceStatusJSON(Body);try
       if Data.JSONType=jtObject then begin O:=TJSONObject(Data);D:=O.Find('streams');if(D<>nil)and(D.JSONType=jtArray)then begin A:=TJSONArray(D);
         for I:=0 to A.Count-1 do if A.Items[I].JSONType=jtObject then begin S:=TJSONObject(A.Items[I]);
           if(S.Get('app','')='live')and(S.Get('name','')=FToken)and(S.Find('publish')<>nil)and(S.Find('publish').JSONType=jtObject)and TJSONObject(S.Find('publish')).Get('active',False)and(FPublisher<>nil)and FPublisher.Ready and FBridge.Published then FState:=2;
@@ -312,7 +326,7 @@ begin
     finally Data.Free;end;
   end;
   if ReadHTTP('http://127.0.0.1:'+IntToStr(FAPIPort)+'/api/v1/clients/?start=0&count=1000',Body)then begin
-    Data:=GetJSON(Body);try if Data.JSONType=jtObject then begin D:=TJSONObject(Data).Find('clients');if(D<>nil)and(D.JSONType=jtArray)then FBridge.Reconcile(TJSONArray(D));end;finally Data.Free;end;
+    Data:=ServiceStatusJSON(Body);try if Data.JSONType=jtObject then begin D:=TJSONObject(Data).Find('clients');if(D<>nil)and(D.JSONType=jtArray)then FBridge.Reconcile(TJSONArray(D));end;finally Data.Free;end;
   end;
   FViewers:=FBridge.ViewerCount;Result:=FState;
 end;
@@ -321,7 +335,7 @@ var O:TJSONObject; A,P:TJSONArray; I:Integer;
 begin
   O:=TJSONObject.Create; A:=TJSONArray.Create; P:=TJSONArray.Create;
   try
-    O.Add('state',FState); O.Add('error',FError); O.Add('viewers',FViewers); O.Add('maxViewers',FMaxViewers);
+    O.Add('state',FState); O.Add('error',TranslateNativeError(FError,FErrorLanguage));O.Add('errorLanguage',CurrentLanguageCode);O.Add('language',CurrentLanguageCode); O.Add('viewers',FViewers); O.Add('maxViewers',FMaxViewers);
     O.Add('port',FPort); O.Add('mediaUDPPort',FUDPPort); O.Add('mediaTCPPort',FTCPPort);
     O.Add('encoder','Windows Media Foundation');O.Add('server','SRS');O.Add('httpServer','Free Pascal native');O.Add('remoteControlAllowed',FControlAllowed);O.Add('pasteFilesAllowed',FPasteAllowed);O.Add('captureSource',NativeLiveCaptureSource);
     {$ifdef OWC_SYNTHETIC_CAPTURE}
@@ -337,9 +351,9 @@ begin
   Guard.Acquire;
   try
     try
-      if not WSAActive then begin if WSAStartup($0202,WSA)<>0 then raise Exception.Create('Winsock initialization failed'); WSAActive:=True; end;
-      if Config=nil then Result:=0 else Result:=Ord(Host.Start(UTF8Encode(WideString(Config))));
-    except on E:Exception do begin Host.Fail(E.Message); Result:=0; end; end;
+      if Config=nil then begin Host.Fail(Tr('直播配置数据无效。'));Result:=0;end
+      else Result:=Ord(Host.Start(UTF8Encode(WideString(Config))));
+    except on E:Exception do begin Host.Fail(NativeExceptionMessage(E)); Result:=0; end; end;
   finally Guard.Release; end;
 end;
 procedure Live_Stop; stdcall;
@@ -358,8 +372,14 @@ end;
 function Live_Poll:LongInt; stdcall;
 begin
   Guard.Acquire;
-  try try Result:=Host.Poll; except on E:Exception do begin Host.Fail(E.Message); Result:=-1; end; end;
+  try try Result:=Host.Poll; except on E:Exception do begin Host.Fail(NativeExceptionMessage(E)); Result:=-1; end; end;
   finally Guard.Release; end;
+end;
+procedure Live_SetLanguage(Language:PWideChar);stdcall;
+begin
+ Guard.Acquire;
+ try if Language<>nil then SelectApplicationLanguage(UTF8Encode(UnicodeString(Language)));
+ finally Guard.Release;end;
 end;
 function Live_GetInfo(Buffer:PWideChar; Capacity:LongWord):LongWord; stdcall;
 var Text:UnicodeString; N:LongWord;
@@ -378,6 +398,7 @@ initialization
   DefaultSystemCodePage:=CP_UTF8;
   SetMultiByteConversionCodePage(CP_UTF8);
   SetMultiByteRTLFileSystemCodePage(CP_UTF8);
+  InitializeApplicationLanguage;
   Guard:=TCriticalSection.Create; Host:=TLiveHost.Create;
 finalization
   Host.Free; Guard.Free;

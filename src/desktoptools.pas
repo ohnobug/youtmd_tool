@@ -132,7 +132,7 @@ type
   end;
 const HK_CAPTURE=31001;HK_RECORD=31002;HK_LIVE=31003;HK_RECORD_STOP=31004;HK_RECORD_PAUSE=31005;HK_LIVE_STOP=31006;
 implementation
-uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics,ConfigStore;
+uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics,ConfigStore,NativeErrors;
 function NativeSetWindowDisplayAffinity(Wnd:HWND; Affinity:DWORD):BOOL;
   stdcall; external 'user32.dll' name 'SetWindowDisplayAffinity';
 procedure SavePNG(Image:TBitmap; const Path:string);
@@ -280,7 +280,7 @@ begin
      end;
     finally Image.Free;end;
    finally Selector.Free;FPreviousSelectorShow:=nil;end;
-  except on E:Exception do begin RecordApplicationException('capture',E);Notify(Tr('截屏失败：')+E.Message);end;end;
+  except on E:Exception do begin RecordApplicationException('capture',E);Notify(Tr('截屏失败：')+NativeExceptionMessage(E));end;end;
  finally
   { A modal selector may hide an owned topmost popup. Restore visibility only,
     never ShowPicker: that method resets Active/countdown/stream state. }
@@ -309,7 +309,7 @@ begin
     end;
   except on E:Exception do begin
     if Action=caOcr then FailScreenshotOCR(ScreenshotOCRTarget(Image));
-    Notify(E.Message);
+    Notify(NativeExceptionMessage(E));
   end;end;
 end;
 procedure TDesktopTools.WriteScreenshotClipboard(Image:TBitmap);
@@ -334,7 +334,7 @@ begin
   end else if Action in[caCopy,caPin]then begin
    if FConfig.SaveScreenshotHistory then ArchiveScreenshot(Image,'');Result:=True;
   end;
- except on E:Exception do Notify(Tr('截图已保留，但保存失败：')+E.Message);end;
+ except on E:Exception do Notify(Tr('截图已保留，但保存失败：')+NativeExceptionMessage(E));end;
 end;
 procedure TDesktopTools.ArchiveScreenshot(Image:TBitmap; const Path:string);
 var Target:string; G:TGUID;LibraryIndex:TRecordingLibrary;
@@ -421,7 +421,7 @@ begin
         end
         else ResultText:=Tr('识别失败：')+O.Get('error',Tr('未知错误'));
       finally Data.Free; end;
-  except on E:Exception do begin Succeeded:=False;ResultText:=Tr('读取识别结果失败：')+E.Message;end;end;
+  except on E:Exception do begin Succeeded:=False;ResultText:=Tr('读取识别结果失败：')+NativeExceptionMessage(E);end;end;
   // Inline extraction must not overwrite text the user is editing in an
   // already-open result window, or raise that unrelated window on completion.
   if FOcrTarget.Window=0 then CompleteOCRResult(ResultText);
@@ -439,7 +439,7 @@ begin
   try
     R:=InitialRecordingFrameRegion;FRecordPicker:=CreateRecordingPicker(R);
     FRecordPicker.OnStart:=@StartPickedRecord;FRecordPicker.OnRegionMoved:=@RecordRegionMoved; FRecordPicker.OnCancel:=@CancelPicker; FRecordPicker.OnAction:=@RegionAction; FRecordPicker.ShowPicker;
-  except on E:Exception do Notify(Tr('录屏失败：')+E.Message); end;
+  except on E:Exception do Notify(Tr('录屏失败：')+NativeExceptionMessage(E)); end;
   FSelecting:=False;
 end;
 procedure TDesktopTools.LiveVideo(Sender:TObject);
@@ -452,7 +452,7 @@ begin
   R:=InitialLiveFrameRegion;if(R.Right<=R.Left)or(R.Bottom<=R.Top)then Exit;FLivePicker:=CreateLivePicker(R);
   FLivePicker.OnStart:=@StartPickedLive;FLivePicker.OnCancel:=@CancelPicker;FLivePicker.OnAction:=@RegionAction;
   FLivePicker.ShowPicker;SyncLiveUI(lpsPreparing,'');
- except on E:Exception do begin RecordApplicationException('live-picker',E);SyncLiveUI(lpsFailed,E.Message);Notify(Tr('直播失败：')+E.Message);end;end;
+ except on E:Exception do begin RecordApplicationException('live-picker',E);SyncLiveUI(lpsFailed,NativeExceptionMessage(E));Notify(Tr('直播失败：')+NativeExceptionMessage(E));end;end;
 end;
 procedure TDesktopTools.ReselectLiveRegion;
 var Selector:TScreenSelector;Image:TBitmap;R:TRect;
@@ -470,7 +470,7 @@ begin
     if not MediaFoundationAvailable then raise Exception.Create(Tr('系统缺少 Media Foundation，请在 Windows 可选功能中安装媒体功能包。'));
     FRecordPicker.HidePicker; FRecordingBounds:=Bounds; FRecorder.Start(Bounds,FConfig);
     FRecordPicker.UpdateSession('00:00',Tr('暂停'),True,True);
-  except on E:Exception do begin FRecordPicker.ShowPicker; Notify(Tr('录屏失败：')+E.Message); end; end;
+  except on E:Exception do begin FRecordPicker.ShowPicker; Notify(Tr('录屏失败：')+NativeExceptionMessage(E)); end; end;
 end;
 procedure TDesktopTools.RecordRegionMoved(Sender:TObject;const Bounds:TRect);
 begin
@@ -482,7 +482,7 @@ begin
   try
     if not MediaFoundationAvailable then raise Exception.Create(Tr('系统缺少 Media Foundation，请在 Windows 可选功能中安装媒体功能包。'));
     StartLive(Bounds);
-  except on E:Exception do begin FLivePicker.ShowPicker;SyncLiveUI(lpsFailed,E.Message);Notify(Tr('直播失败：')+E.Message);end;end;
+  except on E:Exception do begin FLivePicker.ShowPicker;SyncLiveUI(lpsFailed,NativeExceptionMessage(E));Notify(Tr('直播失败：')+NativeExceptionMessage(E));end;end;
 end;
 procedure TDesktopTools.CancelPicker(Sender:TObject);
 var Picker:TRegionPicker;
@@ -694,7 +694,7 @@ begin
  Config:=LoadToolsConfig;EnsureLiveAccessKey(Config);
  FConfig.LiveAddress:=Config.LiveAddress;FConfig.LiveAccessKey:=Config.LiveAccessKey;FConfig.LivePort:=Config.LivePort;
  FLiveReady:=False;FLiveURL:='';FLiveURLs.Clear;FLastLiveHeartbeat:='';GetLiveInterfaces(FLiveInterfaces);SyncLiveUI(lpsStarting,'');
- try StartLivePublisher(Bounds);except on E:Exception do begin SyncLiveUI(lpsFailed,E.Message);raise;end;end;
+ try StartLivePublisher(Bounds);except on E:Exception do begin SyncLiveUI(lpsFailed,NativeExceptionMessage(E));raise;end;end;
  SyncLiveUI(lpsStarting,'');
  if Assigned(FLivePicker)then FLivePicker.UpdateSession(Tr('正在启动'),'',False,True);
 end;
@@ -770,7 +770,7 @@ begin
           FWorkspace.ShowFiles(mkRecording,FConfig.RecordDir,'',FRecorder.OutputFile); FWorkspace.ShowRestored;
           WorkspacePageChanged(nil);
         end;
-      except on E:Exception do Notify(Tr('录像已保存，但列表更新失败：')+E.Message);end
+      except on E:Exception do Notify(Tr('录像已保存，但列表更新失败：')+NativeExceptionMessage(E));end
       else begin
         LibraryIndex:=TRecordingLibrary.Create(ConfigFileName);
         try LibraryIndex.Add(FRecorder.OutputFile,FRecorder.ElapsedMS,FRecordingBounds.Right-FRecordingBounds.Left,FRecordingBounds.Bottom-FRecordingBounds.Top);finally LibraryIndex.Free;end;
@@ -812,7 +812,7 @@ begin
  Error:='';
  for I:=1 to 4 do begin
   try WriteLiveClipboard(URL);Result:=True;
-  except on E:Exception do Error:=E.Message;end;
+  except on E:Exception do Error:=NativeExceptionMessage(E);end;
   if Result then Break;if I<4 then Sleep(20);
  end;
  if Result then begin

@@ -1,7 +1,7 @@
 unit SRSBridge;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Windows,WinSock,SyncObjs,Contnrs,fpjson,RemoteControl,RemoteFiles;
+uses AppLanguage,Classes,SysUtils,Windows,WinSock,SyncObjs,Contnrs,fpjson,RemoteControl,RemoteFiles;
 type
   TSRSBridge=class;
   TSRSBridgeListener=class(TThread)
@@ -89,16 +89,16 @@ var A:TSockAddrIn;N,Exclusive:Integer;
 begin
   inherited Create;FSocket:=INVALID_SOCKET;FAPIPort:=APIPort;FLimit:=Limit;FToken:=Token;FSecret:=Secret;FAPISecret:=APISecret;FHookSecret:=RandomID;FWebRoot:=WebRoot;
   FPublicKey:=PublicAccessKey;if FPublicKey=''then FPublicKey:=FToken;
-  if not ValidLiveAccessKey(FPublicKey,False)then raise EConvertError.Create('Invalid public live access key');
+  if not ValidLiveAccessKey(FPublicKey,False)then raise EConvertError.Create(Tr('直播访问密钥无效。'));
   FRemote:=TDesktopRemoteControl.Create(Sink,Targets,FileSystem);
   FWorkers:=TThreadList.Create;FGuard:=TCriticalSection.Create;FViewers:=TObjectList.Create(True);FLeases:=TObjectList.Create(True);
   FSocket:=WinSock.socket(AF_INET,SOCK_STREAM,0);if FSocket=INVALID_SOCKET then RaiseLastOSError;
   Exclusive:=1;setsockopt(FSocket,SOL_SOCKET,LongInt($FFFFFFFB),PChar(@Exclusive),SizeOf(Exclusive));
   FillChar(A,SizeOf(A),0);A.sin_family:=AF_INET;A.sin_addr.S_addr:=htonl(INADDR_LOOPBACK);
   if PublicPort>0 then begin A.sin_addr.S_addr:=INADDR_ANY;A.sin_port:=htons(PublicPort);end;
-  if WinSock.bind(FSocket,A,SizeOf(A))<>0 then raise Exception.Create('Unable to bind the local SRS bridge');
-  N:=SizeOf(A);if getsockname(FSocket,A,N)<>0 then raise Exception.Create('Unable to query the local SRS bridge');FPort:=ntohs(A.sin_port);
-  if WinSock.listen(FSocket,64)<>0 then raise Exception.Create('Unable to listen on the local SRS bridge');
+  if WinSock.bind(FSocket,A,SizeOf(A))<>0 then raise Exception.CreateFmt(Tr('无法绑定直播服务端口（错误代码 %d）。'),[WSAGetLastError]);
+  N:=SizeOf(A);if getsockname(FSocket,A,N)<>0 then raise Exception.CreateFmt(Tr('无法读取直播服务端口（错误代码 %d）。'),[WSAGetLastError]);FPort:=ntohs(A.sin_port);
+  if WinSock.listen(FSocket,64)<>0 then raise Exception.CreateFmt(Tr('无法监听直播服务端口（错误代码 %d）。'),[WSAGetLastError]);
   FListener:=TSRSBridgeListener.Create(Self);FListener.Start;
 end;
 destructor TSRSBridge.Destroy;
@@ -172,11 +172,12 @@ begin
     // arbitrary filesystem paths. WHEP and session deletion remain below.
     if(FOwner.FWebRoot<>'')and(Method='GET')and((Path='/'+FOwner.FPublicKey+'/')or(Path='/'+FOwner.FPublicKey+'/index.html')or
       (Path='/'+FOwner.FPublicKey+'/reader.js')or(Path='/'+FOwner.FPublicKey+'/control.js')or
-      (Path='/'+FOwner.FPublicKey+'/remote-files.js')or(Path='/'+FOwner.FPublicKey+'/viewer-dock.js'))then begin
+      (Path='/'+FOwner.FPublicKey+'/remote-files.js')or(Path='/'+FOwner.FPublicKey+'/viewer-dock.js')or
+      (Path='/'+FOwner.FPublicKey+'/viewer-i18n.js'))then begin
       if(Path='/'+FOwner.FPublicKey+'/')or(Path='/'+FOwner.FPublicKey+'/index.html')then begin Line:='viewer.html';CT:='text/html';end
       else begin Line:=Copy(Path,Length(FOwner.FPublicKey)+3,MaxInt);CT:='application/javascript';end;
       Stream:=TFileStream.Create(IncludeTrailingPathDelimiter(FOwner.FWebRoot)+Line,fmOpenRead or fmShareDenyNone);
-      try if Stream.Size>1048576 then raise Exception.Create('Viewer asset too large');SetLength(Data,Stream.Size);if Length(Data)>0 then Stream.ReadBuffer(Data[1],Length(Data));finally Stream.Free;end;
+      try if Stream.Size>1048576 then raise Exception.Create(Tr('直播观看页面文件过大。'));SetLength(Data,Stream.Size);if Length(Data)>0 then Stream.ReadBuffer(Data[1],Length(Data));finally Stream.Free;end;
       Reply(FSocket,200,Data,'Content-Type: '+CT+'; charset=utf-8'#13#10'Referrer-Policy: no-referrer'#13#10);Exit;
     end;
     LengthBody:=0;ContentLengths:=0;for P:=1 to Headers.Count-1 do if SameText(Copy(Headers[P],1,15),'Content-Length:')then Inc(ContentLengths);

@@ -11,7 +11,7 @@ const root=path.resolve(__dirname,".."),{chromium}=require(path.join(root,"lib/r
   const url=await ready;clearTimeout(timer);
   for(const asset of ["","reader.js","control.js"]){const r=await fetch(url+asset,{signal:AbortSignal.timeout(5000)});const body=await r.text();assert.equal(r.status,200,asset);console.log("ASSET",asset||"viewer",body.length);}
   browser=await chromium.launch({headless:true,executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe"});
-  const page=await browser.newPage({viewport:{width:1100,height:760}});const pageErrors=[];page.on("pageerror",e=>{pageErrors.push(e.message);console.log("PAGEERROR",e.message);});
+  const page=await browser.newPage({locale: "zh-CN", viewport:{width:1100,height:760}});const pageErrors=[];page.on("pageerror",e=>{pageErrors.push(e.message);console.log("PAGEERROR",e.message);});
   page.on("websocket",ws=>{console.log("WS",ws.url());ws.on("framereceived",event=>console.log("WSFRAME",String(event.payload).slice(0,150)));ws.on("socketerror",error=>console.log("WSERROR",error));ws.on("close",()=>console.log("WSCLOSE"));});
   page.on("console",m=>{if(m.type()==="error")console.log("CONSOLE",m.text());});await page.goto(url);
   await page.evaluate(async()=>{reader.close();const c=document.createElement("canvas");c.width=1000;c.height=600;c.getContext("2d").fillRect(0,0,1000,600);video.srcObject=c.captureStream(10);await video.play();});

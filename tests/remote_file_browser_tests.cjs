@@ -18,7 +18,7 @@ const root = path.resolve(__dirname, ".."), {chromium} = require(path.join(root,
   try {
     const url = await ready; clearTimeout(timer);
     browser = await chromium.launch({headless: true, executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe"});
-    const page = await browser.newPage({viewport: {width: 390, height: 844}}), pageErrors = []; page.on("pageerror", e => pageErrors.push(e.message));
+    const page = await browser.newPage({locale: "zh-CN", viewport: {width: 390, height: 844}}), pageErrors = []; page.on("pageerror", e => pageErrors.push(e.message));
     await page.goto(url);
     await page.evaluate(async () => {reader?.close(); const c = document.createElement("canvas"); c.width = 1000; c.height = 600; c.getContext("2d").fillRect(0, 0, 1000, 600); video.srcObject = c.captureStream(5); await video.play();});
     await page.waitForFunction(() => !document.getElementById("control").disabled); await page.click("#dockToggle"); await page.click("#control"); await page.waitForFunction(() => remote.owned);

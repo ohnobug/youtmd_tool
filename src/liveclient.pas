@@ -14,8 +14,11 @@ type
     FControl:procedure(Allowed:LongBool);stdcall;
     FPaste:procedure(Allowed:LongBool);stdcall;
     FShareLink:procedure(URL:PWideChar;Available:LongBool);stdcall;
+    FLanguage:procedure(Language:PWideChar);stdcall;
+    FLastLanguage:string;
     FShareURL:string;FShareAvailable:Boolean;
     procedure Load;
+    procedure SyncLanguage;
   public
     destructor Destroy; override;
     procedure Start(const Bounds:TRect; const Config:TDesktopToolsConfig);
@@ -28,7 +31,7 @@ type
     procedure SetShareLink(const URL:string;Available:Boolean);
   end;
 implementation
-uses ScreenRecorder,LiveAddressUtils;
+uses ScreenRecorder,LiveAddressUtils,NativeErrors;
 procedure TLiveController.Load;
 var Path:string;
 begin
@@ -41,15 +44,24 @@ begin
   Pointer(FControl):=GetProcAddress(FLibrary,'Live_SetControlAllowed');
   Pointer(FPaste):=GetProcAddress(FLibrary,'Live_SetPasteAllowed');
   Pointer(FShareLink):=GetProcAddress(FLibrary,'Live_SetShareLink');
+  Pointer(FLanguage):=GetProcAddress(FLibrary,'Live_SetLanguage');
   if not Assigned(FStart)or not Assigned(FStop)or not Assigned(FPoll)or not Assigned(FInfo) then
   begin FreeLibrary(FLibrary); FLibrary:=0; raise Exception.Create(Tr('直播控制组件版本不兼容。')); end;
+  SyncLanguage;
+end;
+procedure TLiveController.SyncLanguage;
+var Code:string;Text:UnicodeString;
+begin
+ Code:=CurrentLanguageCode;
+ if(FLibrary=0)or not Assigned(FLanguage)or(Code=FLastLanguage)then Exit;
+ Text:=UTF8Decode(Code);FLanguage(PWideChar(Text));FLastLanguage:=Code;
 end;
 destructor TLiveController.Destroy;
 begin Stop; if FLibrary<>0 then FreeLibrary(FLibrary); inherited Destroy; end;
 procedure TLiveController.Start(const Bounds:TRect; const Config:TDesktopToolsConfig);
 var O,Status:TJSONObject; Text:UnicodeString;
 begin
-  Load; O:=TJSONObject.Create;
+  Load;SyncLanguage; O:=TJSONObject.Create;
   try
     O.Add('root',ToolsRoot); O.Add('session',NewSessionDirectory('live-native'));
     O.Add('left',Bounds.Left); O.Add('top',Bounds.Top); O.Add('width',Bounds.Right-Bounds.Left); O.Add('height',Bounds.Bottom-Bounds.Top);
@@ -58,6 +70,7 @@ begin
     O.Add('allowPasteFiles',Config.LivePasteAllowed);
     O.Add('shareURL',FShareURL);O.Add('shareAvailable',FShareAvailable);
     O.Add('accessKey',Config.LiveAccessKey);
+    O.Add('language',CurrentLanguageCode);
     Text:=UTF8Decode(O.AsJSON);
     if FStart(PWideChar(Text))=0 then
     begin
@@ -70,7 +83,7 @@ end;
 procedure TLiveController.Stop;
 begin if FLibrary<>0 then FStop; FState:=0; end;
 function TLiveController.Poll:Integer;
-begin if FLibrary=0 then Exit(0); FState:=FPoll(); Result:=FState; end;
+begin if FLibrary=0 then Exit(0);SyncLanguage; FState:=FPoll(); Result:=FState; end;
 function TLiveController.Active:Boolean;
 begin Result:=FState>0; end;
 procedure TLiveController.SetControlAllowed(Allowed:Boolean);
@@ -86,11 +99,27 @@ begin
  if(FLibrary<>0)and Assigned(FShareLink)then begin Text:=UTF8Decode(Next);FShareLink(PWideChar(Text),Available);end;
 end;
 function TLiveController.Info:TJSONObject;
-var N:LongWord; Text:UnicodeString;
+var N,Actual:LongWord;Text:UnicodeString;Data:TJSONData;Attempt:Integer;MessageText:string;
 begin
   if FLibrary=0 then Exit(TJSONObject.Create);
-  N:=FInfo(nil,0); if (N<2)or(N>100000) then raise Exception.Create(Tr('直播状态返回异常。'));
-  SetLength(Text,N); FInfo(PWideChar(Text),N); SetLength(Text,N-1);
-  Result:=TJSONObject(GetJSON(UTF8Encode(Text)));
+  SyncLanguage;Data:=nil;
+  // GetInfo's buffer-size query and fill are separate ABI calls. A changed
+  // viewer count or translated error can grow between them; retry that bounded
+  // snapshot instead of parsing a truncated UTF-16 JSON response.
+  for Attempt:=0 to 2 do begin
+   N:=FInfo(nil,0);if(N<2)or(N>100000)then Break;
+   SetLength(Text,N);Actual:=FInfo(PWideChar(Text),N);if Actual>N then Continue;
+   if Actual<2 then Break;SetLength(Text,Actual-1);
+   try Data:=GetJSON(UTF8Encode(Text));except on E:Exception do Data:=nil;end;
+   if(Data<>nil)and(Data.JSONType=jtObject)then begin
+    try
+     Result:=TJSONObject(Data);MessageText:=Result.Get('error','');
+     if MessageText<>''then Result.Strings['error']:=TranslateNativeError(MessageText,Result.Get('errorLanguage','zh-CN'));
+    except on E:Exception do begin Data.Free;raise Exception.Create(Tr('直播状态返回异常。'));end;end;
+    Exit;
+   end;
+   FreeAndNil(Data);Break;
+  end;
+  raise Exception.Create(Tr('直播状态返回异常。'));
 end;
 end.

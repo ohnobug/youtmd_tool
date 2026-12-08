@@ -11,11 +11,12 @@ function VideoWaitMS(Remaining:QWord):DWORD;
 function BeginVideoTimer:Boolean;
 procedure EndVideoTimer;
 implementation
+uses NativeErrors;
 var ClockFrequency:Int64;
 function NativeBeginPeriod(Period:UINT):UINT;stdcall;external 'winmm.dll' name 'timeBeginPeriod';
 function NativeEndPeriod(Period:UINT):UINT;stdcall;external 'winmm.dll' name 'timeEndPeriod';
 procedure CheckFPS(FPS:Integer);
-begin if(FPS<1)or(FPS>MaxVideoFPS)then raise EConvertError.Create('Video frame rate must be between 1 and 240.');end;
+begin if(FPS<1)or(FPS>MaxVideoFPS)then raise EConvertError.Create(FrameRateRangeError(FPS,MaxVideoFPS));end;
 function VideoClock100NS:QWord;
 var Ticks:Int64;
 begin
