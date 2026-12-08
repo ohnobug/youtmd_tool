@@ -223,8 +223,9 @@ Begin
   FSizeItem.Enabled := Editable;
   FAdjustItem.Enabled := Editable;
   FDelayItem.Enabled := Editable;
-  FTopItem.Checked := FormStyle=fsStayOnTop;
-  FShowItem.Checked := False;
+  FTopItem.Checked := FormStyle in[fsStayOnTop,fsSystemStayOnTop];
+  FTopItem.Enabled := not FIsLive;
+  FShowItem.Checked := FHeaderHidden;
   FHideItem.Checked := FHideWorkspace;
   Checks(FMenu.Items);
   Checks(FSizeMenu.Items);
@@ -263,6 +264,7 @@ Begin
     11: Action(rcSnapshot);
     12:
         Begin
+          if FIsLive then begin EnsureLiveWindowOrder;Exit;end;
           If FormStyle=fsStayOnTop Then
             Begin
               FormStyle := fsNormal;
@@ -294,7 +296,11 @@ Begin
     32: Action(rcCopyRegion);
     33: FHideWorkspace := Not FHideWorkspace;
     34:begin
-      if FIsLive then begin FHeaderHidden:=not FHeaderHidden;SetLayeredWindowAttributes(FHeader.Handle,0,IfThen(FHeaderHidden,51,Round(FOpacity*255/100)),LWA_ALPHA);end
+      if FIsLive then begin
+        FHeaderHidden:=not FHeaderHidden;
+        if not FHeaderHidden then SetLiveToolbarCollapsed(False);
+        EnsureLiveWindowOrder(True);
+      end
       else SetRecordToolbarHidden(not FHeaderHidden);
     end;
     103:

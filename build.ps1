@@ -74,6 +74,7 @@ try {
         $nativeTests += @('v16_native_scrollbar_tests')
         $nativeTests += @('native_ocr_tests','inline_ocr_tests','inline_ocr_worker_tests','remote_control_tests','native_clipboard_text_tests','live_address_tests','live_toolbar_tests','recording_toolbar_capture_tests','region_language_tests','live_language_tests')
         $nativeTests += @('live_layout_register_tests','empty_capture_tests','empty_edit_tests','live_hotkey_lifecycle_tests')
+        $nativeTests += @('live_frame_visibility_tests','drawing_visibility_tests','capture_session_input_tests')
         if ($InteractiveEffects) {
             # These legacy integration checks deliberately capture the desktop,
             # replace system cursors, or attach widgets to Explorer.

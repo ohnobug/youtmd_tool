@@ -276,11 +276,11 @@ begin
   { A modal selector may hide an owned topmost popup. Restore visibility only,
     never ShowPicker: that method resets Active/countdown/stream state. }
   if(RecordBefore<>nil)and(FRecordPicker=RecordBefore)then begin
-   RecordBefore.InputSuspended:=False;
+   RecordBefore.InputSuspended:=ScreenshotEditingActive;
    if RecordVisible and(RecordingActive or not RecordBefore.Active)then RecordBefore.RestoreVisibility;
   end;
   if(LiveBefore<>nil)and(FLivePicker=LiveBefore)then begin
-   LiveBefore.InputSuspended:=False;
+   LiveBefore.InputSuspended:=ScreenshotEditingActive;
    if LiveVisible and(LivePublisherActive or not LiveBefore.Active)then LiveBefore.RestoreVisibility;
   end;
   FSelecting:=False;
@@ -670,8 +670,15 @@ begin
  if FLiveReady then SyncLiveUI(lpsRunning,Status)else SyncLiveUI(lpsStarting,Tr('正在生成观看地址…'));
 end;
 procedure TDesktopTools.Poll;
-var S:string; Seconds:QWord;LibraryIndex:TRecordingLibrary;
+var S:string; Seconds:QWord;LibraryIndex:TRecordingLibrary;SuspendCaptureInputs:Boolean;
 begin
+  // The screenshot editor outlives the modal selector. Keep a live drawing
+  // canvas from intercepting its mouse until the actual edit session finishes.
+  SuspendCaptureInputs:=FSelecting or ScreenshotEditingActive;
+  if(FRecordPicker<>nil)and(FRecordPicker.InputSuspended<>SuspendCaptureInputs)then
+    FRecordPicker.InputSuspended:=SuspendCaptureInputs;
+  if(FLivePicker<>nil)and(FLivePicker.InputSuspended<>SuspendCaptureInputs)then
+    FLivePicker.InputSuspended:=SuspendCaptureInputs;
   // Native HWNDs can be recreated by DPI, style or language changes. Windows
   // releases registrations with the old owner; restore them at the next tick.
   if not FClosing and not FHotkeyInputActive and FOwner.HandleAllocated and(FRegisteredHotkeyOwner<>FOwner.Handle)then begin

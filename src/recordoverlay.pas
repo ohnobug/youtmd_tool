@@ -6,6 +6,9 @@ Interface
 Uses AppLanguage, Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,Buttons,StdCtrls,ComCtrls,Contnrs,Dialogs,CaptureIcons;
 
 Type
+  TRecordDrawingWindow=class(TForm)
+  protected procedure DoSendShowHideToInterface;override;
+  end;
   TV5Range=class(TCustomControl)
   private FPosition:Integer;FOnChange:TNotifyEvent;procedure SetPosition(V:Integer);procedure UpdateAt(X:Integer);
   protected procedure Paint;override;procedure MouseDown(Button:TMouseButton;Shift:TShiftState;X,Y:Integer);override;procedure MouseMove(Shift:TShiftState;X,Y:Integer);override;procedure MouseUp(Button:TMouseButton;Shift:TShiftState;X,Y:Integer);override;procedure KeyDown(var Key:Word;Shift:TShiftState);override;
@@ -17,7 +20,7 @@ Type
     Text: string;
     Points: array Of TPoint;
   End;
-  TRecordOverlay = Class(TForm)
+  TRecordOverlay = Class(TRecordDrawingWindow)
     Private
       FCommands: TObjectList;
       FRedo:TObjectList;
@@ -27,6 +30,7 @@ Type
       FTools: TForm;
       FRange: TV5Range;
       FToolDPI: Integer;
+      FInputSuspended,FSuspendedToolsVisible,FSuspendedTransparent:Boolean;
       FLastPixels: array Of DWORD;
       Procedure Command(Sender:TObject);
       Procedure WidthChanged(Sender:TObject);
@@ -43,6 +47,8 @@ Type
       Procedure Place(Const Region:TRect;BarY:Integer);
       Procedure Toggle;
       Procedure HideTools;
+      procedure RestoreWindowOrder(AboveWindow:HWND=0);
+      procedure SetInputSuspended(Value:Boolean);
       Function PixelAt(X,Y:Integer): DWORD;
       property Tools: TForm read FTools;
     protected
@@ -52,6 +58,16 @@ Type
 Implementation
 
 Uses V16Storage,fpjson,MultiMon,ActionShortcuts;
+procedure TRecordDrawingWindow.DoSendShowHideToInterface;
+var NewVisible:Boolean;
+begin
+  // Keep the same visibility cache as TWinControl, while replacing the Win32
+  // TForm widgetset's activating SW_SHOWNORMAL with a nonactivating show.
+  NewVisible:=HandleObjectShouldBeVisible;
+  if NewVisible=(wcfHandleVisible in FWinControlFlags)then Exit;
+  if NewVisible then begin Include(FWinControlFlags,wcfHandleVisible);ShowWindow(Handle,SW_SHOWNOACTIVATE);end
+  else begin Exclude(FWinControlFlags,wcfHandleVisible);ShowWindow(Handle,SW_HIDE);end;
+end;
 procedure TV5Range.SetPosition(V:Integer);begin V:=EnsureRange(V,1,15);if FPosition=V then Exit;FPosition:=V;Invalidate;if Assigned(FOnChange)then FOnChange(Self);end;
 procedure TV5Range.UpdateAt(X:Integer);begin Position:=Round(1+EnsureRange((X-Width*7/58)/(Width*44/58),0.0,1.0)*14);end;
 procedure TV5Range.Paint;
@@ -92,7 +108,9 @@ Begin
   ShowInTaskbar := stNever;
   Position := poDesigned;
   Scaled := False;
-  FormStyle := fsStayOnTop;
+  FormStyle := fsSystemStayOnTop;
+  Name:='RecordDrawingOverlay';
+  Caption:='';
   FCommands := TObjectList.Create(True);
   FRedo:=TObjectList.Create(True);KeyPreview:=True;OnKeyDown:=@KeyPressed;
   FWidth := 3;
@@ -112,13 +130,16 @@ SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)or WS_EX
 OnMouseDown := @DownAt;
 OnMouseMove := @MoveAt;
 OnMouseUp := @UpAt;
-FTools := TForm.CreateNew(Nil);
+FTools := TRecordDrawingWindow.CreateNew(Nil);
+FTools.Name:='RecordDrawingTools';
+FTools.Caption:='';
+FTools.PopupMode:=pmExplicit;FTools.PopupParent:=Self;
 FTools.KeyPreview:=True;FTools.OnKeyDown:=@KeyPressed;
 FTools.BorderStyle := bsNone;
 FTools.ShowInTaskbar := stNever;
 FTools.Position := poDesigned;
 FTools.Scaled := False;
-FTools.FormStyle := fsStayOnTop;
+FTools.FormStyle := fsSystemStayOnTop;
 FTools.Color := $362c23;
 FTools.ClientWidth := 66;
 FTools.ClientHeight := 319;
@@ -172,28 +193,91 @@ Begin
   SetWindowRgn(FTools.Handle,CreateRoundRectRgn(0,0,FTools.Width+1,FTools.Height+1,MulDiv(8,FToolDPI,96),MulDiv(8,FToolDPI,96)),True);
   Render;
 End;
+procedure TRecordOverlay.RestoreWindowOrder(AboveWindow:HWND);
+const Flags=SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER;
+var After:HWND;Style:PtrInt;
+begin
+  // fsStayOnTop is deliberately demoted by the Win32 LCL when the application
+  // deactivates. Drawing must remain usable over another active application.
+  FormStyle:=fsSystemStayOnTop;FTools.FormStyle:=fsSystemStayOnTop;
+  if HandleAllocated then begin
+    Style:=GetWindowLongPtrW(Handle,GWL_EXSTYLE);
+    SetWindowLongPtrW(Handle,GWL_EXSTYLE,(Style or WS_EX_TOOLWINDOW)and not WS_EX_APPWINDOW);
+    if(GetWindowLongPtrW(Handle,GWL_STYLE)and WS_CHILD)=0 then
+      SetWindowLongPtrW(Handle,GWLP_HWNDPARENT,0);
+    if IsWindowVisible(Handle)then begin
+      After:=HWND_TOPMOST;
+      if(AboveWindow<>0)and(AboveWindow<>Handle)and IsWindow(AboveWindow)and
+        ((GetWindowLongPtrW(AboveWindow,GWL_EXSTYLE)and WS_EX_TOPMOST)<>0)then After:=AboveWindow;
+      SetWindowPos(Handle,After,0,0,0,0,Flags);
+    end;
+  end;
+  if FTools.HandleAllocated then begin
+    Style:=GetWindowLongPtrW(FTools.Handle,GWL_EXSTYLE);
+    SetWindowLongPtrW(FTools.Handle,GWL_EXSTYLE,(Style or WS_EX_TOOLWINDOW)and not WS_EX_APPWINDOW);
+    if(GetWindowLongPtrW(FTools.Handle,GWL_STYLE)and WS_CHILD)=0 then
+      SetWindowLongPtrW(FTools.Handle,GWLP_HWNDPARENT,Handle);
+    // No SWP_SHOWWINDOW: ordering an active session must not reveal a palette
+    // that was explicitly closed or suspended for a screenshot.
+    if IsWindowVisible(FTools.Handle)then SetWindowPos(FTools.Handle,HWND_TOPMOST,0,0,0,0,Flags);
+  end;
+end;
+procedure ShowDrawingWindow(Form:TForm);
+var Previous:PtrInt;WasEnabled:Boolean;
+begin
+  // Keep LCL Visible in sync, while avoiding activation of the hidden main
+  // application. A later deliberate click may still focus a drawing control.
+  Previous:=GetWindowLongPtrW(Form.Handle,GWL_EXSTYLE);
+  WasEnabled:=Form.Enabled;Form.Enabled:=False;
+  SetWindowLongPtrW(Form.Handle,GWL_EXSTYLE,Previous or WS_EX_NOACTIVATE);
+  try Form.Visible:=True;ShowWindow(Form.Handle,SW_SHOWNOACTIVATE);
+  finally SetWindowLongPtrW(Form.Handle,GWL_EXSTYLE,Previous);Form.Enabled:=WasEnabled;end;
+end;
+procedure TRecordOverlay.SetInputSuspended(Value:Boolean);
+begin
+  if FInputSuspended=Value then Exit;
+  FInputSuspended:=Value;
+  if Value then begin
+    FSuspendedToolsVisible:=FTools.Visible;
+    FSuspendedTransparent:=(GetWindowLongPtrW(Handle,GWL_EXSTYLE)and WS_EX_TRANSPARENT)<>0;
+    FCurrent:=nil;CapturePointer(False);
+    FTools.Hide;
+    SetWindowLongPtrW(Handle,GWL_EXSTYLE,GetWindowLongPtrW(Handle,GWL_EXSTYLE)or WS_EX_TRANSPARENT);
+  end else begin
+    if FSuspendedTransparent then SetWindowLongPtrW(Handle,GWL_EXSTYLE,GetWindowLongPtrW(Handle,GWL_EXSTYLE)or WS_EX_TRANSPARENT)
+    else SetWindowLongPtrW(Handle,GWL_EXSTYLE,GetWindowLongPtrW(Handle,GWL_EXSTYLE)and not WS_EX_TRANSPARENT);
+    if FSuspendedToolsVisible and Visible and IsWindowVisible(Handle)then ShowDrawingWindow(FTools);
+    FSuspendedToolsVisible:=False;
+  end;
+  Render;
+  RestoreWindowOrder;
+end;
 Procedure TRecordOverlay.Toggle;
 Begin
+  if FInputSuspended then Exit;
   If FTools.Visible Then HideTools
   Else
     Begin
+      RestoreWindowOrder;
       If FMode>0 Then SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)and not WS_EX_TRANSPARENT)
-      ;
-      FTools.Show;
-      Show;
+      else SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)or WS_EX_TRANSPARENT);
+      ShowDrawingWindow(Self);
+      ShowDrawingWindow(FTools);
       Render;
-      FTools.BringToFront;
+      RestoreWindowOrder;
     End;
 End;
 Procedure TRecordOverlay.HideTools;
 Begin
+  if FInputSuspended then begin FSuspendedToolsVisible:=False;FSuspendedTransparent:=True;end;
   FTools.Hide;
   SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)or WS_EX_TRANSPARENT);
   Render;
 End;
 procedure TRecordOverlay.KeyPressed(Sender:TObject;var Key:Word;Shift:TShiftState);
 begin
- if EditorShortcutMatches(eaCancel,Key,Shift)then begin HideTools;Key:=0;Exit;end;
+ if FInputSuspended then Exit;
+ if(Key=VK_ESCAPE)or EditorShortcutMatches(eaCancel,Key,Shift)then begin HideTools;Key:=0;Exit;end;
  if EditorShortcutMatches(eaUndo,Key,Shift)then begin
   if FCommands.Count>0 then FRedo.Add(FCommands.Extract(FCommands[FCommands.Count-1]));FCurrent:=nil;Render;Key:=0;Exit;
  end;
@@ -218,6 +302,7 @@ Var I: Integer;
   C: TDrawCommand;
 Begin
   I := TComponent(Sender).Tag;
+  if FInputSuspended then begin if I=12 then HideTools;Exit;end;
   If I>=100 Then
     Begin
       FColor := Colors[I-100];
@@ -252,7 +337,7 @@ Procedure TRecordOverlay.DownAt(Sender:TObject;Button:TMouseButton;Shift:TShiftS
 
 Var S: string;
 Begin
-  If (Button<>mbLeft)Or(FMode=0)Then Exit;
+  If FInputSuspended Or(Button<>mbLeft)Or(FMode=0)Then Exit;
   FRedo.Clear;
   S := '';
   If FMode=8 Then If Not InputQuery(Tr('文字标注'),Tr('文字'),S)Or(S='')Then Exit;
@@ -278,6 +363,7 @@ Procedure TRecordOverlay.MoveAt(Sender:TObject;Shift:TShiftState;X,Y:Integer);
 
 Var N: Integer;
 Begin
+  if FInputSuspended then Exit;
   If FCurrent=Nil Then Exit;
   If FMode In[1,2,9]Then
     Begin
@@ -291,6 +377,7 @@ Begin
 End;
 Procedure TRecordOverlay.UpAt(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
 Begin
+  if FInputSuspended then Exit;
   If FCurrent<>Nil Then MoveAt(Sender,Shift,X,Y);
   FCurrent := Nil;
   CapturePointer(False);

@@ -25,7 +25,7 @@ Type
       FCanvasMenu:TForm;
       FStartItem,FStopItem,FResizeItem,FTopItem,FSizeItem,FShowItem,FHideItem,FDelayItem,FAdjustItem: TMenuItem;
       FActive,FIsLive,FPaused,FHeaderHidden,FHideWorkspace,FStartRequested,FOffscreenPreview: Boolean;
-      FGeometryUpdating,FInputSuspended,FRefreshingLanguage:Boolean;
+      FGeometryUpdating,FInputSuspended,FRefreshingLanguage,FLiveOrderUpdating:Boolean;
       FLiveAutoHide,FLiveToolbarCollapsed,FLiveButtonHeld,FSessionVisible,FLiveRunning:Boolean;
       FLiveLastInside,FLiveSuppressButtonsUntil:QWord;
       FLiveAutoHideTimer:TTimer;
@@ -42,6 +42,7 @@ Type
       FOnRegionMoved:TRegionStartEvent;
       FOnCancel: TNotifyEvent;
       procedure SetInputSuspended(Value:Boolean);
+      function ConsumeDrawingEscape(var Key:Word):Boolean;
       Procedure PaintFrame(Sender:TObject);
       Procedure PointerDown(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
       Procedure PointerMove(Sender:TObject;Shift:TShiftState;X,Y:Integer);
@@ -77,6 +78,9 @@ Type
       Function D(Value:Integer): Integer;
       Function StateName: string;
     Protected
+      procedure CreateWnd;override;
+      procedure DoSendShowHideToInterface;override;
+      procedure SetVisible(Value:Boolean);override;
       function PointerPosition:TPoint;virtual;
       function PointerButtonsDown:Boolean;virtual;
       function InteractionTick:QWord;virtual;
@@ -96,6 +100,7 @@ Type
       Procedure HidePicker;
       procedure RestoreVisibility;
       procedure RaiseForCapture;
+      procedure EnsureLiveWindowOrder(ForceOrder:Boolean=False);
       procedure DismissMenus;
       procedure SetLiveURL(const URL:string);
       Procedure Start;
@@ -139,7 +144,9 @@ type
     procedure Click;override;
   end;
   TRegionAccessory=class(TForm)
-  protected procedure WndProc(var M:TLMessage);override;
+  protected procedure CreateWnd;override;
+    procedure DoSendShowHideToInterface;override;
+    procedure WndProc(var M:TLMessage);override;
     function IsShortCut(var Message:TLMKey):Boolean;override;
   end;
   TRecordingMenuWindow=class(TForm)
@@ -186,12 +193,75 @@ external 'user32.dll' name 'SetWindowDisplayAffinity';
 Function MonitorDPI(M:HMONITOR;Kind:Integer;out X,Y:UINT): HRESULT;
 stdcall;
 external 'shcore.dll' name 'GetDpiForMonitor';
+function InstallWindowSubclass(W:HWND;Callback:Pointer;ID,Data:PtrUInt):BOOL;stdcall;
+external 'comctl32.dll' name 'SetWindowSubclass';
+function RemoveWindowSubclass(W:HWND;Callback:Pointer;ID:PtrUInt):BOOL;stdcall;
+external 'comctl32.dll' name 'RemoveWindowSubclass';
+function DefaultSubclassProc(W:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
+external 'comctl32.dll' name 'DefSubclassProc';
+function LiveSurfaceProc(W:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM;ID,Data:PtrUInt):LRESULT;stdcall;
+var Surface:TForm;Picker:TRegionPicker;
+begin
+ Surface:=TForm(Pointer(Data));Picker:=nil;
+ if Surface is TRegionPicker then Picker:=TRegionPicker(Surface)
+ else if Surface.PopupParent is TRegionPicker then Picker:=TRegionPicker(Surface.PopupParent);
+ if(Picker<>nil)and Picker.FIsLive and Picker.FSessionVisible and
+   not(csDestroying in Picker.ComponentState)and(Msg=WM_SYSCOMMAND)and
+   ((WP and $fff0)=SC_MINIMIZE)then Exit(0);
+ // The Win32 LCL always delegates WM_SYSCOMMAND to DefWindowProc even when
+ // the LCL WndProc consumed it. Intercept the native command before that path.
+ if Msg=WM_NCDESTROY then RemoveWindowSubclass(W,@LiveSurfaceProc,ID);
+ Result:=DefaultSubclassProc(W,Msg,WP,LP);
+ if(Picker<>nil)and(Msg=WM_SIZE)and(WP=SIZE_MINIMIZED)then Picker.EnsureLiveWindowOrder;
+end;
+procedure TRegionPicker.CreateWnd;
+begin
+ inherited CreateWnd;
+ if FIsLive then InstallWindowSubclass(Handle,@LiveSurfaceProc,1,PtrUInt(Self));
+end;
+procedure TRegionAccessory.CreateWnd;
+begin
+ inherited CreateWnd;
+ if(PopupParent is TRegionPicker)and TRegionPicker(PopupParent).FIsLive then
+  InstallWindowSubclass(Handle,@LiveSurfaceProc,1,PtrUInt(Self));
+end;
+procedure LiveShowHide(Surface:TForm;var Flags:TWinControlFlags);
+var NewVisible:Boolean;
+begin
+ // Mirror LCL's handle visibility cache, replacing its activating
+ // SW_SHOWNORMAL with the Win32 no-activation show operation for live UI.
+ NewVisible:=Surface.HandleObjectShouldBeVisible;
+ if NewVisible=(wcfHandleVisible in Flags)then Exit;
+ if NewVisible then Include(Flags,wcfHandleVisible)else Exclude(Flags,wcfHandleVisible);
+ if NewVisible then ShowWindow(Surface.Handle,SW_SHOWNOACTIVATE)
+ else ShowWindow(Surface.Handle,SW_HIDE);
+end;
+procedure TRegionPicker.DoSendShowHideToInterface;
+begin
+ if FIsLive then LiveShowHide(Self,FWinControlFlags)else inherited;
+end;
+procedure TRegionAccessory.DoSendShowHideToInterface;
+begin
+ if(PopupParent is TRegionPicker)and TRegionPicker(PopupParent).FIsLive then
+  LiveShowHide(Self,FWinControlFlags)
+ else inherited;
+end;
 Function VirtualDesktop: TRect;
 Begin
   Result := Types.Rect(GetSystemMetrics(SM_XVIRTUALSCREEN),GetSystemMetrics(SM_YVIRTUALSCREEN),0,0);
   Result.Right := Result.Left+GetSystemMetrics(SM_CXVIRTUALSCREEN);
   Result.Bottom := Result.Top+GetSystemMetrics(SM_CYVIRTUALSCREEN);
 End;
+procedure ShowLiveSurface(Surface:TForm);
+var Style:PtrInt;
+begin
+ Style:=GetWindowLongPtr(Surface.Handle,GWL_EXSTYLE);
+ SetWindowLongPtr(Surface.Handle,GWL_EXSTYLE,Style or WS_EX_NOACTIVATE);
+ try
+  Surface.Visible:=True;
+  ShowWindow(Surface.Handle,SW_SHOWNOACTIVATE);
+ finally SetWindowLongPtr(Surface.Handle,GWL_EXSTYLE,Style);end;
+end;
 procedure TLiveToolbarButton.TrackPointer;
 var P:TPoint;
 begin
@@ -224,6 +294,9 @@ procedure TLiveToolbarButton.Click;
 begin if(FPicker<>nil)and not FPicker.LiveButtonAllowed then Exit;inherited Click;end;
 procedure TRegionAccessory.WndProc(var M:TLMessage);
 begin
+  if(PopupParent is TRegionPicker)and TRegionPicker(PopupParent).FIsLive and
+    TRegionPicker(PopupParent).FSessionVisible and(M.Msg=WM_SYSCOMMAND)and
+    ((M.WParam and $fff0)=SC_MINIMIZE)then begin M.Result:=0;Exit;end;
   if(M.Msg=WM_CANCELMODE)or(M.Msg=WM_CAPTURECHANGED)then
     if(PopupParent is TRegionPicker)and TRegionPicker(PopupParent).FIsLive then
       TRegionPicker(PopupParent).FLiveButtonHeld:=False;
@@ -232,10 +305,16 @@ begin
     popup WM_DPICHANGED bounds would move the toolbar away from its frame. }
   if M.Msg=$02E0 then begin M.Result:=0;Exit;end;
   inherited WndProc(M);
+  if(PopupParent is TRegionPicker)and(M.Msg=WM_SIZE)and(M.WParam=SIZE_MINIMIZED)then
+    TRegionPicker(PopupParent).EnsureLiveWindowOrder;
 end;
 function TRegionAccessory.IsShortCut(var Message:TLMKey):Boolean;
 begin
- if PopupParent is TRegionPicker then begin TRegionPicker(PopupParent).SyncShortcuts;if TRegionPicker(PopupParent).InputSuspended then Exit(False);end;
+ if PopupParent is TRegionPicker then begin
+  TRegionPicker(PopupParent).SyncShortcuts;
+  if TRegionPicker(PopupParent).InputSuspended then Exit(False);
+  if TRegionPicker(PopupParent).ConsumeDrawingEscape(Message.CharCode)then Exit(True);
+ end;
  Result:=inherited IsShortCut(Message);
 end;
 function FitFrameToArea(const Saved,Area:TRect;DefaultWidth,DefaultHeight:Integer):TRect;
@@ -324,6 +403,7 @@ Begin
   // Keep the established raw constructor marker working in every locale;
   // translated display text never becomes a persisted mode identifier.
   FIsLive := (StartCaption='开始推流')or(StartCaption=Tr('开始推流'));
+  if FIsLive then FormStyle:=fsSystemStayOnTop;
   FDPI := 96;
   FOpacity := 100;
   FOffscreenPreview := OffscreenPreview;
@@ -334,7 +414,7 @@ Begin
     FHideWorkspace := O.Get('hideWorkspace',False);
     FLiveAutoHide:=FIsLive and O.Get('autoHideToolbar',False);
     FRatio := O.Get('ratio',0.0);
-    If Not O.Get('topmost',True)Then FormStyle := fsNormal;
+    If Not FIsLive and Not O.Get('topmost',True)Then FormStyle := fsNormal;
   Finally
     O.Free;
 End;
@@ -428,7 +508,7 @@ Begin
     O.Add('delay',FDelay);
     O.Add('hideWorkspace',FHideWorkspace);
     O.Add('ratio',FRatio);
-    O.Add('topmost',FormStyle=fsStayOnTop);
+    O.Add('topmost',FormStyle in[fsStayOnTop,fsSystemStayOnTop]);
     if FIsLive then O.Add('autoHideToolbar',FLiveAutoHide);
     O.Add('left',FRegion.Left);O.Add('top',FRegion.Top);O.Add('width',FRegion.Right-FRegion.Left);O.Add('height',FRegion.Bottom-FRegion.Top);
     SaveState(StateName,O);
@@ -558,7 +638,7 @@ begin
  FSize.Hint:=FSize.Caption+' '+FStatus;
  FRegionButton.Enabled:=not FActive and not FStartRequested;
  FPresetButton.Enabled:=FRegionButton.Enabled;FFullButton.Enabled:=FRegionButton.Enabled;
- if FOverlay<>nil then begin FOverlay.Place(FRegion,BarY);if FOverlay.Tools.Visible and not FRefreshingLanguage then FOverlay.Tools.BringToFront;end;
+  if FOverlay<>nil then begin FOverlay.Place(FRegion,BarY);if FOverlay.Tools.Visible and not FRefreshingLanguage then FOverlay.RestoreWindowOrder(Handle);end;
 end;
 procedure TRegionPicker.SuppressLiveButtons;
 begin
@@ -579,7 +659,7 @@ begin
  // Only the header disappears; the existing thin capture frame stays visible.
  if not FOffscreenPreview then begin
   if Value then ShowWindow(FHeader.Handle,SW_HIDE)
-  else if FSessionVisible then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
+  else if FSessionVisible and not FHeaderHidden then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
  end;
 end;
 procedure TRegionPicker.SetLiveAutoHide(Value:Boolean);
@@ -590,17 +670,17 @@ begin
  if Value then FLiveAutoHideButton.Hint:=Tr('自动隐藏工具条：已开启')
  else FLiveAutoHideButton.Hint:=Tr('自动隐藏工具条：已关闭');
  SetLiveToolbarCollapsed(False);
- FLiveAutoHideTimer.Enabled:=Value and FLiveRunning and FSessionVisible and not FOffscreenPreview;
+ FLiveAutoHideTimer.Enabled:=FSessionVisible and not FOffscreenPreview;
  SavePreferences;FLiveAutoHideButton.Invalidate;
 end;
 procedure TRegionPicker.LiveAutoHideClicked(Sender:TObject);
 begin SetLiveAutoHide(not FLiveAutoHide);end;
 procedure TRegionPicker.LiveAutoHideTick(Sender:TObject);
-begin CheckLiveAutoHide;end;
+begin CheckLiveAutoHide;EnsureLiveWindowOrder;end;
 procedure TRegionPicker.CheckLiveAutoHide;
 var P:TPoint;Wake:TRect;Now:QWord;
 begin
- if not FIsLive or not FSessionVisible or FInputSuspended then Exit;
+ if not FIsLive or not FSessionVisible or FInputSuspended or FHeaderHidden then Exit;
  if not FLiveAutoHide or not FLiveRunning then begin SetLiveToolbarCollapsed(False);Exit;end;
  Now:=InteractionTick;
  // Never hide/reveal under a held pointer or during a moving/resizing gesture.
@@ -745,12 +825,11 @@ Begin
   SetRegion(FRegion);
   If Not FOffscreenPreview Then
     Begin
-      Show;
-      FHeader.Show;
-      if not FIsLive then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
-  FGrip.Show;
-      FHeader.BringToFront;
+      if FIsLive then begin ShowLiveSurface(Self);ShowLiveSurface(FHeader);ShowLiveSurface(FGrip);end
+      else begin Show;FHeader.Show;ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);FGrip.Show;FHeader.BringToFront;end;
     End;
+  if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=not FOffscreenPreview;
+  EnsureLiveWindowOrder(True);
 End;
 procedure TRegionPicker.SetLiveURL(const URL:string);
 begin FLiveURL:=Trim(URL);if FLiveCopyButton<>nil then begin FLiveCopyButton.Enabled:=FIsLive and(FLiveURL<>'');FLiveCopyButton.Invalidate;end;end;
@@ -759,12 +838,73 @@ begin if FIsLive and(FLiveURL<>'')then Action(rcCopyURL);end;
 procedure TRegionPicker.RestoreVisibility;
 begin
  FSessionVisible:=True;
- if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=FLiveAutoHide and FLiveRunning and not FOffscreenPreview;
+ if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=not FOffscreenPreview;
  if FRecordRevealTimer<>nil then FRecordRevealTimer.Enabled:=FHeaderHidden and not FOffscreenPreview;
  if FOffscreenPreview then Exit;
  SetRegion(FRegion);ShowWindow(Handle,SW_SHOWNOACTIVATE);
  if not FHeaderHidden and not FLiveToolbarCollapsed then ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);
  if not FActive then ShowWindow(FGrip.Handle,SW_SHOWNOACTIVATE);
+ EnsureLiveWindowOrder(True);
+end;
+procedure TRegionPicker.SetVisible(Value:Boolean);
+begin
+ // Hiding the workspace, an owned popup or a parent application must not hide
+ // the live capture outline. HidePicker ends this visibility lease first.
+ if FIsLive and FSessionVisible and not Value and not(csDestroying in ComponentState)then Exit;
+ inherited SetVisible(Value);
+end;
+procedure TRegionPicker.EnsureLiveWindowOrder(ForceOrder:Boolean);
+const Flags=SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER;
+  function NeedsRepair(Surface:TForm;Wanted:Boolean):Boolean;
+  begin
+   Result:=False;if(Surface=nil)or not Surface.HandleAllocated then Exit;
+   if not Wanted then Exit(IsWindowVisible(Surface.Handle));
+   Result:=not IsWindowVisible(Surface.Handle)or IsIconic(Surface.Handle)or
+     (Surface.WindowState=wsMinimized)or
+     ((GetWindowLongPtr(Surface.Handle,GWL_EXSTYLE)and WS_EX_TOPMOST)=0);
+  end;
+  procedure KeepSurface(Surface:TForm;Wanted:Boolean);
+  begin
+   if(Surface=nil)or not Surface.HandleAllocated then Exit;
+   if not Wanted then begin
+    if IsWindowVisible(Surface.Handle)then ShowWindow(Surface.Handle,SW_HIDE);
+    Exit;
+   end;
+   if not Surface.Visible or IsIconic(Surface.Handle)or not IsWindowVisible(Surface.Handle)then
+    ShowLiveSurface(Surface);
+   SetWindowPos(Surface.Handle,HWND_TOPMOST,0,0,0,0,Flags);
+  end;
+  procedure RaiseMenu(Menu:TRecordingMenuWindow);
+  begin
+   if(Menu=nil)or not Menu.Visible then Exit;
+   SetWindowPos(Menu.Handle,HWND_TOPMOST,0,0,0,0,Flags);
+   if Menu.FShadow<>0 then SetWindowPos(Menu.FShadow,Menu.Handle,0,0,0,0,Flags);
+   RaiseMenu(Menu.FChild);
+  end;
+begin
+ if not FIsLive or not FSessionVisible or FOffscreenPreview or FLiveOrderUpdating or
+   (csDestroying in ComponentState)then Exit;
+ // The timer is a repair watchdog, not a repeated BringToFront loop. Steady
+ // state performs no native show, position, invalidation or activation calls.
+ if not ForceOrder and not NeedsRepair(Self,True)and
+   not NeedsRepair(FGrip,not FActive)and
+   not NeedsRepair(FHeader,not FHeaderHidden and not FLiveToolbarCollapsed)then begin
+  if FOverlay=nil then Exit;
+  if not(FOverlay.HandleAllocated and IsWindowVisible(FOverlay.Handle)and
+    NeedsRepair(FOverlay,True))and
+    not(FOverlay.Tools.HandleAllocated and IsWindowVisible(FOverlay.Tools.Handle)and
+    NeedsRepair(FOverlay.Tools,True))then Exit;
+ end;
+ FLiveOrderUpdating:=True;
+ try
+  // fsSystemStayOnTop also survives LCL's application-deactivation demotion.
+  // Repair native state without activating any frame, toolbar or drawing tool.
+  KeepSurface(Self,True);
+  KeepSurface(FGrip,not FActive);
+  KeepSurface(FHeader,not FHeaderHidden and not FLiveToolbarCollapsed);
+  if FOverlay<>nil then FOverlay.RestoreWindowOrder(Handle);
+  if FCanvasMenu<>nil then RaiseMenu(TRecordingMenuWindow(FCanvasMenu));
+ finally FLiveOrderUpdating:=False;end;
 end;
 procedure TRegionPicker.RaiseForCapture;
 begin
@@ -779,15 +919,22 @@ begin
  if FIsLive then FLiveLastInside:=InteractionTick;
  if Value and FDragging then begin FDragging:=False;CapturePointer(False);SuppressLiveButtons;SavePreferences;end;
  FInputSuspended:=Value;
+ if FOverlay<>nil then FOverlay.SetInputSuspended(Value);
  if Value then DismissMenus;
- if not Value and(FormStyle<>fsStayOnTop)then begin
+ if not Value and not FIsLive and(FormStyle<>fsStayOnTop)then begin
   SetWindowPos(Handle,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
   SetWindowPos(FHeader.Handle,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
   SetWindowPos(FGrip.Handle,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
  end;
+ if FIsLive then EnsureLiveWindowOrder;
 end;
 Procedure TRegionPicker.WndProc(Var Message:TLMessage);
 Begin
+  if FIsLive and FSessionVisible and not(csDestroying in ComponentState)then begin
+    if(Message.Msg=WM_SYSCOMMAND)and((Message.WParam and $fff0)=SC_MINIMIZE)then begin Message.Result:=0;Exit;end;
+    if(Message.Msg=WM_WINDOWPOSCHANGING)and(Message.LParam<>0)then
+      PWindowPos(Message.LParam)^.flags:=PWindowPos(Message.LParam)^.flags and not SWP_HIDEWINDOW;
+  end;
   if FIsLive and FDragging and((Message.Msg=WM_CANCELMODE)or(Message.Msg=WM_CAPTURECHANGED))then begin
     FDragging:=False;CapturePointer(False);SuppressLiveButtons;SavePreferences;
   end;
@@ -806,6 +953,7 @@ Begin
       Exit;
     End;
   inherited WndProc(Message);
+  if(Message.Msg=WM_SIZE)and(Message.WParam=SIZE_MINIMIZED)then EnsureLiveWindowOrder;
 End;
 Procedure TRegionPicker.UpdateSession(Const StatusText,ActionCaption:String;ActionEnabled,StopEnabled:Boolean);
 
@@ -840,7 +988,7 @@ Begin
       FStartButton.GlyphInk := $98dcaf;
     End;
   if not WasActive then SetRegion(FRegion)else if Length(FStartButton.Caption)<>OldLength then LayoutBar;
-  If Not FOffscreenPreview Then
+  If Not FOffscreenPreview and not FIsLive Then
     Begin
       If Not Visible Then Show;
       If Not FHeaderHidden And Not FLiveToolbarCollapsed Then
@@ -851,7 +999,8 @@ Begin
     End;
   FStartButton.Invalidate;
   FStopButton.Invalidate;
-  if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=FLiveAutoHide and FLiveRunning and not FOffscreenPreview;
+  if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=not FOffscreenPreview;
+  EnsureLiveWindowOrder;
   Invalidate;
 End;
 Procedure TRegionPicker.HidePicker;
@@ -1028,13 +1177,21 @@ Begin
         ApplyOpacity;
       except FreeAndNil(FOverlay);raise;end;
     End;
+  FOverlay.SetInputSuspended(FInputSuspended);
   if not FOffscreenPreview then FOverlay.Toggle;
+  EnsureLiveWindowOrder(True);
   FDrawButton.Down := False;
 End;
 function TRegionPicker.IsShortCut(var Message:TLMKey):Boolean;
 begin
  SyncShortcuts;if FInputSuspended then Exit(False);
+ if ConsumeDrawingEscape(Message.CharCode)then Exit(True);
  Result:=inherited IsShortCut(Message);
+end;
+function TRegionPicker.ConsumeDrawingEscape(var Key:Word):Boolean;
+begin
+ Result:=not FInputSuspended and(Key=VK_ESCAPE)and(FOverlay<>nil)and FOverlay.Tools.Visible;
+ if Result then begin FOverlay.HideTools;Key:=0;end;
 end;
 Procedure TRegionPicker.KeyPressed(Sender:TObject;Var Key:Word;Shift:TShiftState);
 var Index,CommandID:Integer;
@@ -1043,6 +1200,7 @@ var Index,CommandID:Integer;
  begin Item:=TMenuItem.Create(nil);try Item.Tag:=ID;MenuClicked(Item);finally Item.Free;end;end;
 begin
  if FInputSuspended then begin Key:=0;Exit;end;
+ if ConsumeDrawingEscape(Key)then Exit;
  if(Key=VK_ESCAPE)and(FCanvasMenu<>nil)and FCanvasMenu.Visible then begin DismissMenus;Key:=0;Exit;end;
  if FActive and(Key=VK_ESCAPE)then begin Key:=0;Exit;end;
  if EditorShortcutMatches(eaCancel,Key,Shift)then begin
