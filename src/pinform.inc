@@ -100,7 +100,7 @@ var I:Integer;B:TButton;Item:TMenuItem;CaptionText:string;
 begin
   CaptionText:=Tr('提取文本');
   if FOCRPending then CaptionText:=Tr('识别中…')
-  else if FOCR.Visible then CaptionText:=Tr('返回原图')
+  else if FOCR.Visible then CaptionText:=Tr('退出选字')
   else if FOCR.Document<>nil then CaptionText:=Tr('选取文字');
   for I:=0 to ComponentCount-1 do if Components[I]is TButton then begin
     B:=TButton(Components[I]);

@@ -2,7 +2,7 @@ program InlineOCRTests;
 {$mode objfpc}{$H+}{$codepage utf8}
 {$R ../app.res}
 uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,StdCtrls,ExtCtrls,
- Buttons,Menus,fpjson,jsonparser,OCRTextLayer,ScreenSelector,TestWindowIsolation;
+ Buttons,Menus,fpjson,jsonparser,FPImage,IntfGraphics,OCRTextLayer,ScreenSelector,TestWindowIsolation;
 type
  TLayer=class(TOCRTextLayer)
  public Written:string;
@@ -13,10 +13,19 @@ type
  public Count:Integer;Target:TOCRCaptureTarget;Image:TBitmap;
   procedure Receive(Action:TCaptureAction;Bitmap:TBitmap);
  end;
-var F,Editor:TForm;Layer:TLayer;Image,Render:TBitmap;Data:TJSONObject;
+var F,Editor:TForm;Layer:TLayer;Image,Render,Reference:TBitmap;Data:TJSONObject;
  Doc:TOCRTextDocument;Commands:TCommands;TextLayer:TOCRTextLayer;Button:TButton;Transform:TMenuItem;
  PPI,I,J,Checks,BaseForms:Integer;Key:Word;Before:TRect;Target,OldTarget:TOCRCaptureTarget;
  OldBase,Base,Expected:string;
+function PixelHash(Bitmap:TBitmap):QWord;
+var Pixels:TLazIntfImage;X,Y:Integer;C:TFPColor;
+begin
+ Result:=QWord(14695981039346656037);Pixels:=Bitmap.CreateIntfImage;
+ try for Y:=0 to Pixels.Height-1 do for X:=0 to Pixels.Width-1 do begin
+  C:=Pixels.Colors[X,Y];Result:=(Result xor C.Red)*QWord(1099511628211);
+  Result:=(Result xor C.Green)*QWord(1099511628211);Result:=(Result xor C.Blue)*QWord(1099511628211);
+ end;finally Pixels.Free;end;
+end;
 procedure Check(OK:Boolean;const S:string);
 begin Inc(Checks);if not OK then raise Exception.Create('FAIL '+S);WriteLn('PASS ',S);end;
 procedure TLayer.WriteClipboard(const Value:string);begin Written:=Value;end;
@@ -47,9 +56,11 @@ begin
   Application.Initialize;HideTestApplicationWindow;
   OldBase:=SysUtils.GetEnvironmentVariable('LOCALAPPDATA');Base:=ExpandFileName('lib\tests\inline-ocr-'+IntToStr(GetCurrentProcessID));ForceDirectories(Base);
   SetEnvironmentVariable('LOCALAPPDATA',PChar(Base));ForceDirectories('lib\inline-ocr');
-  Data:=Fixture;Image:=TBitmap.Create;Render:=TBitmap.Create;Commands:=TCommands.Create;
+  Data:=Fixture;Image:=TBitmap.Create;Render:=TBitmap.Create;Reference:=TBitmap.Create;Commands:=TCommands.Create;
   try
    Image.SetSize(500,200);Image.Canvas.Brush.Color:=clNavy;Image.Canvas.FillRect(0,0,500,200);
+   Image.Canvas.Font.Name:='KaiTi';Image.Canvas.Font.Height:=-26;Image.Canvas.Font.Color:=clYellow;
+   Image.Canvas.TextOut(20,20,'原位选择');Image.Canvas.TextOut(20,80,'Hello OCR');
    Doc:=TOCRTextDocument.Create(Data,500,200);
    try
     Check(Doc.Count=16,'document keeps codepoints and line boundaries');
@@ -64,9 +75,22 @@ begin
      Layer:=TLayer.Create(F);Layer.Parent:=F;Layer.Align:=alClient;Layer.LoadResult(Image,Data);
      F.HandleNeeded;SetWindowLongPtrW(F.Handle,GWL_EXSTYLE,(GetWindowLongPtrW(F.Handle,GWL_EXSTYLE)and not WS_EX_APPWINDOW)or WS_EX_NOACTIVATE or WS_EX_TOOLWINDOW);
      F.Visible:=True;ShowWindow(F.Handle,SW_SHOWNOACTIVATE);Application.ProcessMessages;HideTestApplicationWindow;
+     Render.SetSize(Layer.Width,Layer.Height);Reference.SetSize(Layer.Width,Layer.Height);
+     Reference.Canvas.Brush.Color:=clWhite;Reference.Canvas.FillRect(0,0,Reference.Width,Reference.Height);
+     Reference.Canvas.StretchDraw(Reference.Canvas.ClipRect,Image);Layer.PaintTo(Render.Canvas,0,0);
+     Check(PixelHash(Render)=PixelHash(Reference),'OCR without selection preserves every displayed image pixel at '+IntToStr(PPI));
      Layer.Down(Scale(21),Scale(30));Layer.MoveTo(Scale(79),Scale(30));Layer.Up(Scale(79),Scale(30));
      Check(Layer.SelectedText='原位','native pointer drag selects characters at the original image coordinates at '+IntToStr(PPI));
      Layer.CopyText;Check(Layer.Written='原位','copy emits text through the clipboard abstraction');
+     Layer.PaintTo(Render.Canvas,0,0);
+     Check(Render.Canvas.Pixels[Scale(21),Scale(21)]<>Reference.Canvas.Pixels[Scale(21),Scale(21)],'selection tints original image pixels');
+     Check((Render.Canvas.Pixels[Scale(21),Scale(21)]<>$E2904A)and(Render.Canvas.Pixels[Scale(21),Scale(21)]<>$DE763A),
+       'selection is translucent rather than replacing the original area');
+     Check(Render.Canvas.Pixels[Scale(110),Scale(30)]=Reference.Canvas.Pixels[Scale(110),Scale(30)],'unselected text retains its original pixels');
+     Layer.Down(Scale(450),Scale(180));Layer.Up(Scale(450),Scale(180));Layer.PaintTo(Render.Canvas,0,0);
+     Check((Layer.SelectedText='')and(PixelHash(Render)=PixelHash(Reference)),'clicking image whitespace clears selection and restores original pixels');
+     Layer.MoveTo(Scale(21),Scale(30));Check(Layer.Cursor=crIBeam,'text areas expose a selection cursor');
+     Layer.MoveTo(Scale(450),Scale(180));Check(Layer.Cursor=crDefault,'ordinary image areas keep the normal cursor');
      Layer.Down(Scale(139),Scale(30));Layer.MoveTo(Scale(21),Scale(30));Layer.Up(Scale(21),Scale(30));
      Check(Layer.SelectedText='原位选择','reverse drag preserves reading order');
      Layer.Down(Scale(21),Scale(30));Layer.MoveTo(Scale(199),Scale(90));Layer.Up(Scale(199),Scale(90));
@@ -80,7 +104,7 @@ begin
      Layer.Down(Scale(21),Scale(30));Layer.DoubleClick;Check(Layer.SelectedText='原','double click selects the actual CJK character under the pointer');
      Render.SetSize(Layer.Width,Layer.Height);Layer.PaintTo(Render.Canvas,0,0);
      with TPortableNetworkGraphic.Create do try Assign(Render);SaveToFile('lib\inline-ocr\selection-'+IntToStr(PPI)+'.png');finally Free;end;
-     Check(Image.Canvas.Pixels[30,30]=clNavy,'recognition and text selection never modify original screenshot pixels');
+     Check(Image.Canvas.Pixels[450,180]=clNavy,'recognition and text selection never modify original screenshot pixels');
      Check(GetCapture<>Layer.Handle,'offscreen native text tests never capture the user mouse');
      Layer.Clear;Check(not Layer.Visible and(Layer.Document=nil),'returning to an empty layer releases result data');
     finally F.Free;end;
@@ -113,6 +137,6 @@ begin
    Check(not ApplyScreenshotOCR(OldTarget,Data),'a previous screenshot result cannot attach to a new window');
    Editor.Close;Application.ProcessMessages;Check(Screen.FormCount=BaseForms,'closing screenshots releases their toolbar, layer and mask');
    WriteLn('PASS ',Checks,' inline OCR selection, native editor and async lifecycle checks');
-  finally Commands.Free;Render.Free;Image.Free;Data.Free;SetEnvironmentVariable('LOCALAPPDATA',PChar(OldBase));HideTestApplicationWindow;end;
+  finally Commands.Free;Reference.Free;Render.Free;Image.Free;Data.Free;SetEnvironmentVariable('LOCALAPPDATA',PChar(OldBase));HideTestApplicationWindow;end;
  except on E:Exception do begin WriteLn(E.ClassName,': ',E.Message);DumpExceptionBackTrace(Output);Halt(1);end;end;
 end.

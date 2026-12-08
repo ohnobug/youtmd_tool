@@ -7,7 +7,6 @@ type
   TOCRTextDocument=class
   private
     FText:UnicodeString;FCells:array of TOCRCell;FWidth,FHeight:Integer;
-    FLines:array of TRect;
     function GetCount:Integer;
     function GetCell(Index:Integer):TOCRCell;
     procedure AddLine(const Text:UnicodeString;const Bounds:TRect;Characters:TJSONArray);
@@ -23,17 +22,15 @@ type
   end;
   TOCRTextLayer=class(TCustomControl)
   private
-    FImage:TBitmap;FDocument:TOCRTextDocument;
+    FImage,FTint:TBitmap;FDocument:TOCRTextDocument;
     FAnchor,FCaret:Integer;FSelecting:Boolean;
     FLastPointer:TPoint;
-    FLayoutWidth,FLayoutHeight:Integer;FGlyphHeights:array of Integer;
-    procedure EnsureLayout;
     function DisplayBounds(Index:Integer):TRect;
     function HitPosition(const P:TPoint):Integer;
+    function OverText(const P:TPoint):Boolean;
     procedure SetSelection(Anchor,Caret:Integer);
   protected
     procedure Paint;override;
-    procedure Resize;override;
     procedure WndProc(var Message:TLMessage);override;
     procedure MouseDown(Button:TMouseButton;Shift:TShiftState;X,Y:Integer);override;
     procedure MouseMove(Shift:TShiftState;X,Y:Integer);override;
@@ -56,6 +53,8 @@ type
   end;
 implementation
 uses Clipbrd;
+function BlendTextSelection(DC:HDC;X,Y,W,H:Integer;Source:HDC;SX,SY,SW,SH:Integer;Blend:BLENDFUNCTION):BOOL;
+  stdcall;external 'msimg32.dll' name 'AlphaBlend';
 
 function QuadBounds(Value:TJSONData;W,H:Integer;out R:TRect):Boolean;
 var A,P:TJSONArray;I,X,Y:Integer;
@@ -90,7 +89,6 @@ procedure TOCRTextDocument.AddLine(const Text:UnicodeString;const Bounds:TRect;C
 var Offset,I,N,CharCount,J,Start,Len:Integer;Cell:TOCRCell;O:TJSONObject;R:TRect;S:UnicodeString;
 begin
   if FText<>''then FText:=FText+#10;Offset:=Length(FText);FText:=FText+Text;I:=1;N:=Length(FCells);
-  SetLength(FLines,Length(FLines)+1);FLines[High(FLines)]:=Bounds;
   while I<=Length(Text)do begin
     CharCount:=1;if(Ord(Text[I])>=$D800)and(Ord(Text[I])<=$DBFF)and(I<Length(Text))and
       (Ord(Text[I+1])>=$DC00)and(Ord(Text[I+1])<=$DFFF)then CharCount:=2;
@@ -123,23 +121,22 @@ begin A:=Boundary(Min(First,Last),-1);B:=Boundary(Max(First,Last),1);Result:=UTF
 constructor TOCRTextLayer.Create(AOwner:TComponent);
 begin
   inherited;Name:='ScreenshotOCRText';ControlStyle:=ControlStyle+[csOpaque,csDoubleClicks];
-  DoubleBuffered:=True;TabStop:=True;Cursor:=crIBeam;Font.Name:='Microsoft YaHei UI';
+  DoubleBuffered:=True;TabStop:=True;Cursor:=crDefault;
+  FTint:=TBitmap.Create;FTint.PixelFormat:=pf24bit;FTint.SetSize(1,1);FTint.Canvas.Pixels[0,0]:=$E2904A;
 end;
 destructor TOCRTextLayer.Destroy;
-begin FSelecting:=False;FImage:=nil;FreeAndNil(FDocument);inherited;end;
+begin FSelecting:=False;FImage:=nil;FreeAndNil(FDocument);FTint.Free;inherited;end;
 procedure TOCRTextLayer.LoadResult(Image:TBitmap;Data:TJSONObject);
 var Doc:TOCRTextDocument;
 begin
   Doc:=TOCRTextDocument.Create(Data,Image.Width,Image.Height);
-  FDocument.Free;FDocument:=Doc;FImage:=Image;FAnchor:=0;FCaret:=0;FLayoutWidth:=0;Invalidate;
+  FDocument.Free;FDocument:=Doc;FImage:=Image;FAnchor:=0;FCaret:=0;Invalidate;
 end;
 procedure TOCRTextLayer.Clear;
 begin
   FSelecting:=False;if HandleAllocated and(GetCapture=Handle)then Windows.ReleaseCapture;
   FreeAndNil(FDocument);FImage:=nil;FAnchor:=0;FCaret:=0;Visible:=False;
 end;
-procedure TOCRTextLayer.Resize;
-begin FLayoutWidth:=0;inherited;end;
 procedure TOCRTextLayer.WndProc(var Message:TLMessage);
 begin
   if Message.Msg in[WM_CAPTURECHANGED,WM_CANCELMODE]then FSelecting:=False;
@@ -153,49 +150,37 @@ begin
   Result:=Types.Rect(MulDiv(R.Left,ClientWidth,FDocument.ImageWidth),MulDiv(R.Top,ClientHeight,FDocument.ImageHeight),
     MulDiv(R.Right,ClientWidth,FDocument.ImageWidth),MulDiv(R.Bottom,ClientHeight,FDocument.ImageHeight));
 end;
-procedure TOCRTextLayer.EnsureLayout;
-var I,H:Integer;R:TRect;Cell:TOCRCell;S:UnicodeString;
-begin
-  if(FDocument=nil)or((FLayoutWidth=ClientWidth)and(FLayoutHeight=ClientHeight))then Exit;
-  SetLength(FGlyphHeights,FDocument.Count);Canvas.Font.Assign(Font);
-  for I:=0 to FDocument.Count-1 do begin
-    Cell:=FDocument.Cells[I];R:=DisplayBounds(I);H:=Max(1,R.Bottom-R.Top-1);
-    S:=Copy(FDocument.Text,Cell.Start+1,Cell.Count);Canvas.Font.Height:=-H;
-    while(Canvas.TextWidth(UTF8Encode(S))>R.Right-R.Left)and(H>6)do begin Dec(H);Canvas.Font.Height:=-H;end;
-    FGlyphHeights[I]:=H;
-  end;
-  FLayoutWidth:=ClientWidth;FLayoutHeight:=ClientHeight;
-end;
 procedure TOCRTextLayer.Paint;
-var I,Saved,GlyphHeight:Integer;R:TRect;Cell:TOCRCell;GlyphText:UnicodeString;Selected:Boolean;
+var I,Saved:Integer;R:TRect;Cell:TOCRCell;Selected,HasSelection:Boolean;Region,CellRegion:HRGN;Blend:BLENDFUNCTION;
 begin
   Canvas.Brush.Color:=clWhite;Canvas.FillRect(ClientRect);
   if FImage<>nil then Canvas.StretchDraw(ClientRect,FImage);
-  if FDocument=nil then Exit;
-  EnsureLayout;
-  Canvas.Font.Assign(Font);Canvas.Pen.Style:=psClear;
-  // Cover the complete detected line first, including spaces between its
-  // character boxes, so original glyph fragments cannot show through.
-  Canvas.Brush.Color:=$FFFCF8;
-  for I:=0 to High(FDocument.FLines)do begin
-    R:=FDocument.FLines[I];
-    R:=Types.Rect(MulDiv(R.Left,ClientWidth,FDocument.ImageWidth),MulDiv(R.Top,ClientHeight,FDocument.ImageHeight),
-      MulDiv(R.Right,ClientWidth,FDocument.ImageWidth),MulDiv(R.Bottom,ClientHeight,FDocument.ImageHeight));
-    InflateRect(R,1,1);Canvas.FillRect(R);
-  end;
-  for I:=0 to FDocument.Count-1 do begin
-    Cell:=FDocument.Cells[I];R:=DisplayBounds(I);
-    Selected:=(Cell.Start<Max(FAnchor,FCaret))and(Cell.Start+Cell.Count>Min(FAnchor,FCaret));
-    Canvas.Brush.Color:=$FFFCF8;Canvas.Font.Color:=$3B2B20;
-    if Selected then begin Canvas.Brush.Color:=$DE763A;Canvas.Font.Color:=clWhite;end;
-    Canvas.FillRect(R);GlyphHeight:=FGlyphHeights[I];Canvas.Font.Height:=-GlyphHeight;
-    GlyphText:=Copy(FDocument.Text,Cell.Start+1,Cell.Count);
+  if(FDocument=nil)or(FAnchor=FCaret)then Exit;
+  Region:=CreateRectRgn(0,0,0,0);CellRegion:=CreateRectRgn(0,0,0,0);HasSelection:=False;
+  try
+    for I:=0 to FDocument.Count-1 do begin
+      Cell:=FDocument.Cells[I];
+      Selected:=(Cell.Start<Max(FAnchor,FCaret))and(Cell.Start+Cell.Count>Min(FAnchor,FCaret));
+      if not Selected then Continue;
+      R:=DisplayBounds(I);SetRectRgn(CellRegion,R.Left,R.Top,R.Right,R.Bottom);
+      CombineRgn(Region,Region,CellRegion,RGN_OR);HasSelection:=True;
+    end;
+    if not HasSelection then Exit;
+    // OCR supplies invisible hit targets only. Tint the original pixels once
+    // through the union of selected boxes; never erase or re-typeset a glyph.
     Saved:=SaveDC(Canvas.Handle);
     try
-      SetBkMode(Canvas.Handle,TRANSPARENT);SetTextColor(Canvas.Handle,ColorToRGB(Canvas.Font.Color));
-      DrawTextW(Canvas.Handle,PWideChar(GlyphText),Length(GlyphText),R,DT_CENTER or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);
+      ExtSelectClipRgn(Canvas.Handle,Region,RGN_AND);
+      FillChar(Blend,SizeOf(Blend),0);Blend.BlendOp:=AC_SRC_OVER;Blend.SourceConstantAlpha:=90;
+      BlendTextSelection(Canvas.Handle,0,0,ClientWidth,ClientHeight,FTint.Canvas.Handle,0,0,1,1,Blend);
     finally RestoreDC(Canvas.Handle,Saved);end;
-  end;
+  finally DeleteObject(CellRegion);DeleteObject(Region);end;
+end;
+function TOCRTextLayer.OverText(const P:TPoint):Boolean;
+var I:Integer;
+begin
+  Result:=False;if FDocument=nil then Exit;
+  for I:=0 to FDocument.Count-1 do if PtInRect(DisplayBounds(I),P)then Exit(True);
 end;
 function TOCRTextLayer.HitPosition(const P:TPoint):Integer;
 var I,DX,DY:Integer;R:TRect;Distance,Best:Int64;Cell:TOCRCell;
@@ -220,12 +205,18 @@ procedure TOCRTextLayer.MouseDown(Button:TMouseButton;Shift:TShiftState;X,Y:Inte
 var P:Integer;
 begin
   inherited;if(Button<>mbLeft)or(FDocument=nil)then Exit;
-  FLastPointer:=Types.Point(X,Y);P:=HitPosition(FLastPointer);if ssShift in Shift then SetSelection(FAnchor,P)else SetSelection(P,P);
+  FLastPointer:=Types.Point(X,Y);
+  if not OverText(FLastPointer)then begin FSelecting:=False;SetSelection(0,0);Exit;end;
+  P:=HitPosition(FLastPointer);if ssShift in Shift then SetSelection(FAnchor,P)else SetSelection(P,P);
   FSelecting:=True;
   if IsVisible and(GetForegroundWindow=GetAncestor(Handle,2))then begin SetFocus;Windows.SetCapture(Handle);end;
 end;
 procedure TOCRTextLayer.MouseMove(Shift:TShiftState;X,Y:Integer);
-begin inherited;if FSelecting then SetSelection(FAnchor,HitPosition(Types.Point(X,Y)));end;
+begin
+  inherited;
+  if FSelecting then SetSelection(FAnchor,HitPosition(Types.Point(X,Y)))
+  else if OverText(Types.Point(X,Y))then Cursor:=crIBeam else Cursor:=crDefault;
+end;
 procedure TOCRTextLayer.MouseUp(Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
 begin
   inherited;if(Button<>mbLeft)or not FSelecting then Exit;
