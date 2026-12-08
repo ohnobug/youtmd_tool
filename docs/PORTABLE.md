@@ -2,9 +2,9 @@
 
 官方网站：[https://youtmd.com](https://youtmd.com) · 作者 ohnobug · [项目源码](https://github.com/ohnobug/youtmd_tool)
 
-当前版本 **1.1.0**。主程序采用 Lazarus 原生界面，不需要 WebView2、Electron 或系统 Python。完整解压便携 ZIP 后运行 **`妮挺萌哒.exe`**，截屏、贴图、二维码、录屏、时钟、光标和 IM文件共享可以直接使用。
+当前版本 **1.1.1**。主程序采用 Lazarus 原生界面，不需要 WebView2、Electron 或系统 Python。完整解压便携 ZIP 后运行 **`妮挺萌哒.exe`**，截屏、贴图、二维码、录屏、时钟、光标和 IM文件共享可以直接使用。
 
-[轻量版下载](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64.zip) · [含完整 OCR 版下载](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64-ocr.zip) · [SHA256 校验](https://youtmd.com/downloads/SHA256SUMS.txt)
+[轻量版下载](https://youtmd.com/downloads/youtmd-tool-1.1.1-windows-x64.zip) · [含完整 OCR 版下载](https://youtmd.com/downloads/youtmd-tool-1.1.1-windows-x64-ocr.zip) · [SHA256 校验](https://youtmd.com/downloads/SHA256SUMS.txt)
 
 单击托盘图标打开同一个“妮挺萌哒”窗口，默认进入录像列表。左侧选择列表或配置，右侧切换内容。托盘右键菜单为“设置”“截屏”“录屏”“桌面直播”“退出”；功能旁显示当前保存的快捷键，停用时不显示。快捷键页与功能页用同步下拉框选择六项全局动作。
 
@@ -24,7 +24,7 @@
 | 录屏系统检查 | Media Foundation；Windows N 需媒体功能包 | 录屏设置 → 检查组件 |
 | 桌面直播 | 原生 HTTP、SRS；系统 H.264 编码 | 桌面直播 → 安装 / 修复组件 |
 
-组件只写入程序目录下的 `runtime`；OCR 使用 `runtime/ocr`，软件不安装 Python、pip、NumPy 或 Pillow。轻量版附带原生桥接组件，首次安装 OCR 时下载原生推理库与原始模型；离线完整版已经包含全部组件。安装过程中不更改系统 PATH，不设置系统自启动。
+组件只写入程序目录下的 `runtime`；OCR 使用 `runtime/ocr`，软件不安装 Python、pip、NumPy 或 Pillow。轻量版附带原生桥接组件，首次安装 OCR 时下载原生推理库与 INT8 权重量化模型；离线完整版已经包含全部组件。安装过程中不更改系统 PATH，不设置系统自启动。
 
 如需登录后后台启动，可自行在**帮助与关于 → 启动设置 → 开机启动**勾选并保存，默认关闭，不需要管理员权限。移动软件目录后打开设置并保存，以更新启动路径。
 
@@ -39,5 +39,7 @@ IM聊天只在共享网页提供，原生窗口负责服务配置。“开启聊
 直播组件可使用与本版匹配的 SRS `live-runtime-windows-x64.zip`：放到程序根目录或 `components` 子目录后，点击直播组件安装。没有离线包时，从固定校验值对应的来源下载；不再安装 MediaMTX。SRS 固定为 Windows 原生 `v8.0-d3`（开发版），不需要 WSL 或 Docker。
 
 录屏和直播采用中空细边框与顶部控制条。顶部菜单提供重新选区、尺寸、置顶、不透明度、截取区域、输出文件夹/观看地址、录像列表与设置。录制和暂停时可以拖动顶部工具条移动录制区域，尺寸和文件保持不变；直播开始后范围固定。缩放均需停止后调整；当前只采集画面。
+
+直播描框保持置顶，切换到其他软件或最小化设置窗口不会收起描框。工具栏的自动隐藏开关只影响顶部工具栏，鼠标移到描框顶部边缘可唤出；手动隐藏工具栏后，可通过“显示/隐藏工具栏”快捷键恢复。绘制模式会立即打开画板和工具条，按 Esc 退出绘图并保留已经画出的内容，不停止直播。要结束直播，请按当前配置的“停止直播”快捷键或点击停止直播。
 
 ![统一的左侧导航与录像列表](screenshots/v16-recordings.png)

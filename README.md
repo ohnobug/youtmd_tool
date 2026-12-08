@@ -1,6 +1,6 @@
 # 妮挺萌哒 · 原生 Windows 桌面工具
 
-截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.1.0**，通过官网和 GitHub Releases 提供下载。软件源码仓库为 `youtmd_tool`。
+截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.1.1**，通过官网和 GitHub Releases 提供下载。软件源码仓库为 `youtmd_tool`。
 
 官网：[https://youtmd.com](https://youtmd.com)
 
@@ -14,19 +14,21 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 
 第一次使用请看 **[妮挺萌哒图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
 
-## 下载 1.1.0
+## 下载 1.1.1
 
-软件通过官网和 [GitHub Release v1.1.0](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.0) 提供下载；源码在 `dev` 分支维护。
+软件通过官网和 [GitHub Release v1.1.1](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.1) 提供下载；源码在 `dev` 分支维护。
 
 | 下载 | 内容 |
 | --- | --- |
-| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64.zip) | 不预装 OCR 推理库、模型或 SRS；日常功能直接使用，附加组件在设置中按需安装。 |
-| [完整离线版](https://youtmd.com/downloads/youtmd-tool-1.1.0-windows-x64-ocr.zip) | 包含原生 OCR、INT8 权重和 SRS，不需要 Python 或 lighttpd。 |
+| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.1.1-windows-x64.zip) | 不预装 OCR 推理库、模型或 SRS；日常功能直接使用，附加组件在设置中按需安装。 |
+| [完整离线版](https://youtmd.com/downloads/youtmd-tool-1.1.1-windows-x64-ocr.zip) | 包含原生 OCR、INT8 权重和 SRS，不需要 Python 或 lighttpd。 |
 | [SHA256 校验文件](https://youtmd.com/downloads/SHA256SUMS.txt) | 对照同名 ZIP 的 SHA256，核对下载完整性。 |
 
 完整解压后运行 `妮挺萌哒.exe`，不要直接在压缩包中打开。
 
 ## 使用
+
+1.1.1 修复直播框未出现、绘制模式需要点击任务栏后才显示的问题。直播描框持续置顶；自动或手动隐藏顶部工具栏时，描框仍保留。停止直播或关闭直播框才结束本次会话。
 
 1.1.0：OCR 模型采用逐通道 INT8 权重量化（激活仍为 FP32），约 15.4 → 4.3 MiB；主程序及支持的组件经 UPX 压缩，启用 CFG 的微软 DLL 保留原样。直播网页和 WebSocket 由 Free Pascal 原生服务提供。到**桌面直播 → 允许网页控制 → 保存**启用反控，观看端点击**控制桌面**后操作当前直播区域；同一时间仅一个观看端控制，关闭权限、断线或停止直播后释放输入。中文可用网页的**输入文字**入口发送。
 
@@ -134,12 +136,12 @@ Lazarus 4.8 / Free Pascal 3.2.2，Windows x64：
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.1.0'
+.\package-release.ps1 -Version '1.1.1'
 # 含 OCR / 直播组件的离线包：
 .\tools\build-native-ocr.ps1
-.\package-release.ps1 -Version '1.1.0' -FullRuntime
+.\package-release.ps1 -Version '1.1.1' -FullRuntime
 # 含 SRS 直播组件，不含 OCR 运行时：
-.\package-release.ps1 -Version '1.1.0' -NoOCR
+.\package-release.ps1 -Version '1.1.1' -NoOCR
 ```
 
 打开 `OffWorkCountdown.lpi` 也可开发。所有界面由代码创建，无 `.lfm` 或 WebView。测试涵盖截图编辑、区域框、原生媒体、文件共享、时钟、光标、持久化及 100/150/200% 布局；物理多显示器和不同驱动仍需各环境验收。详细记录见 [V16 迁移验收](docs/V16-MIGRATION.md)。
