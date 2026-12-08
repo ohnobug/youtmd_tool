@@ -54,6 +54,8 @@ try:
     headers = {'X-CSRF-Token': csrf, 'Origin': base}
     check(request('/' + key + '/sub/sample.txt') == (200, b'original content'),
           'native download resolves the path after the key')
+    check(request('/' + key + '/sub/?im=qrcode')[0] == 200,
+          'subdirectory QR generation remains available under the request key')
     check(request('/' + key + '/sub/%2e%2e/%2e%2e/outside.txt')[0] == 403,
           'key routing does not weaken directory traversal checks')
     check(request('/' + key + '/sent.txt', 'PUT', b'test upload', headers)[0] == 201,

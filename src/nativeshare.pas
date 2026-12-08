@@ -42,7 +42,7 @@ type
     function BeginChat(out Permit:QWord):Boolean;
     function ChatPermitValid(Permit:QWord):Boolean;
     function GetChatEnabled:Boolean;
-    function DirectoryURL(const Relative:string):string;
+    function DirectoryURL(const Relative,AccessKey:string):string;
   public
     constructor Create;
     destructor Destroy; override;
@@ -299,7 +299,7 @@ begin
       if Query<>'im=qrcode'then begin Fail(400);Exit;end;
       if Method<>'GET'then begin Fail(405);Exit;end;
       if not DirectoryExists(Full)then begin Fail(404);Exit;end;
-      try ChatResponse:=ShareQRCodeSVG(FOwner.DirectoryURL(Rel));
+      try ChatResponse:=ShareQRCodeSVG(FOwner.DirectoryURL(Rel,AccessKey));
       except on Exception do begin Fail(500);Exit;end;end;
       Reply(FSocket,200,ChatResponse,'Content-Type: image/svg+xml; charset=utf-8'#13#10+
         'Content-Security-Policy: default-src ''none''; sandbox'#13#10,@FOwner.FStopping);Exit;
@@ -675,10 +675,12 @@ begin
   finally FPermissionGuard.Release;end;
   Configure(Candidate); // Transactional bind + persistence before replacement.
 end;
-function TNativeShare.DirectoryURL(const Relative:string):string;
-var Tail:string;
+function TNativeShare.DirectoryURL(const Relative,AccessKey:string):string;
+var Tail,Address:string;Port:Integer;
 begin
   Tail:=Relative;if(Tail<>'')and(Tail[Length(Tail)]<>'/')then Tail:=Tail+'/';
-  Result:=URL+URLSafe(Tail);
+  FPermissionGuard.Acquire;try Address:=FConfig.Address;Port:=FConfig.Port;finally FPermissionGuard.Release;end;
+  // A request admitted before a key rotation must never disclose the new key.
+  Result:=ShareAccessURL(Address,Port,AccessKey)+URLSafe(Tail);
 end;
 end.
