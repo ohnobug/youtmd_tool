@@ -88,6 +88,7 @@ type
     FMenu:TPopupMenu;
     FTool:TAnnotationTool;
     FDrawing,FLocked,FShowTools,FMovePending,FEditing,FInteractive:Boolean;
+    FPinSelected:Boolean;FPinScaleX,FPinScaleY:Double;
     FMoveDown,FMoveOrigin:TPoint;
     FZoom:Integer;
     FFrozen:TBitmap;FSourceArea,FShownViewport,FResizeStart,FResizeWindow:TRect;
@@ -121,6 +122,8 @@ type
     procedure Command(Sender:TObject);
     procedure PositionToolbar(Sender:TObject);
     procedure CloseToolbar(Sender:TObject; var AAction:TCloseAction);
+    procedure PinActivated(Sender:TObject);
+    procedure PinDeactivated(Sender:TObject);
     function ResizeHit(const P:TPoint):Integer;
     procedure BeginResize(Sender:TControl;Index:Integer;const P:TPoint);
     procedure UpdateResize(const P:TPoint);

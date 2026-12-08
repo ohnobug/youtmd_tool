@@ -14,7 +14,7 @@ begin
     if DesktopSource<>nil then begin FFrozen.SetSize(DesktopSource.Width,DesktopSource.Height);FFrozen.Canvas.Draw(0,0,DesktopSource);FSourceArea:=DesktopArea;end
     else begin FFrozen.SetSize(Image.Width,Image.Height);FFrozen.Canvas.Draw(0,0,Image);FSourceArea:=FEditor.Viewport;end;
   end;
-  FZoom:=100; FShowTools:=True; FTool:=atMove;FEditing:=Editing;FInteractive:=ShowNow;
+  FZoom:=100;FPinScaleX:=1;FPinScaleY:=1; FShowTools:=True; FTool:=atMove;FEditing:=Editing;FInteractive:=ShowNow;
   BorderStyle:=bsNone; FormStyle:=fsStayOnTop; ShowInTaskbar:=stNever; Scaled:=False;DoubleBuffered:=True;
   Caption:=Tr('截图 · 拖动图片移动'); Color:=$00251B11; Font.Name:='Microsoft YaHei UI';
   if FEditing then Caption:=Tr('截图编辑');
@@ -26,6 +26,7 @@ begin
   FToolbar.Font.Assign(Font); FToolbar.Font.PixelsPerInch:=96; FToolbar.PopupMode:=pmExplicit; FToolbar.PopupParent:=Self;
   FToolbar.SetBounds(0,0,CaptureToolbarWidth,CaptureToolbarHeight);FToolbar.OnMouseDown:=@MoveImage;FToolbar.OnMouseMove:=@PaintMove;FToolbar.OnMouseUp:=@PaintUp;
   FToolbar.OnClose:=@CloseToolbar; FToolbar.KeyPreview:=True; FToolbar.OnKeyDown:=@ClosePin;
+  FToolbar.OnActivate:=@PinActivated;FToolbar.OnDeactivate:=@PinDeactivated;
   for I:=0 to 11 do
   begin
     S:=TCaptureIconButton.Create(Self); S.Parent:=FToolbar; TCaptureIconButton(S).Kind:=I;
@@ -70,6 +71,7 @@ begin
   BuildMenu; FPicture.PopupMenu:=FMenu; PopupMenu:=FMenu;
   FOCR.PopupMenu:=FMenu;
   OnKeyDown:=@ClosePin;OnClose:=@ReleasePin;KeyPreview:=True;
+  OnActivate:=@PinActivated;OnDeactivate:=@PinDeactivated;
   FShadow:=TImageShadow.Create(Handle);FShadow.SetVisible(False);
   if FEditing then begin
     FOverlay:=TCaptureEditOverlay.CreateOverlay(Self,DesktopSource,DesktopArea);
@@ -161,6 +163,16 @@ begin
   AAction:=Forms.caNone;if FEditing then begin FShowTools:=True;FToolbar.Visible:=FInteractive;Exit;end;
   FShowTools:=False;FToolbar.Hide;
 end;
+procedure TPinForm.PinActivated(Sender:TObject);
+begin
+ if FEditing or FPinSelected then Exit;
+ FPinSelected:=True;if FPicture<>nil then FPicture.Invalidate;
+end;
+procedure TPinForm.PinDeactivated(Sender:TObject);
+begin
+ if FEditing or not FPinSelected then Exit;
+ FPinSelected:=False;if FPicture<>nil then FPicture.Invalidate;
+end;
 procedure TPinForm.DrawResizePreview(TargetCanvas:TCanvas;const TargetRect:TRect);
 var Source,Overlap,Target,OldViewport:TRect;W,H,TW,TH:Integer;DC:HDC;
   function DisplayRect(const R:TRect):TRect;
@@ -211,9 +223,9 @@ var DPI,W,H:Integer;
 begin
  if FResizing and(FFrozen<>nil)then DrawResizePreview(FPicture.Canvas,FPicture.ClientRect)
  else FPicture.Canvas.StretchDraw(FPicture.ClientRect,FEditor.Bitmap);
- if FEditing then begin
+ if FEditing or(FPinSelected and not FLocked and not FOCR.Visible)then begin
   DPI:=Screen.MonitorFromRect(BoundsRect).PixelsPerInch;DrawCaptureSelection(FPicture.Canvas,FPicture.ClientRect,DPI);
-  if(FOverlay<>nil)and(Top-MulDiv(42,DPI,96)<FOverlay.Top)then begin
+  if FEditing and(FOverlay<>nil)and(Top-MulDiv(42,DPI,96)<FOverlay.Top)then begin
    if FResizing then begin W:=FResizeViewport.Right-FResizeViewport.Left;H:=FResizeViewport.Bottom-FResizeViewport.Top;end else begin W:=FEditor.Bitmap.Width;H:=FEditor.Bitmap.Height;end;
    DrawCaptureSize(FPicture.Canvas,FPicture.ClientRect,FPicture.ClientRect,W,H,DPI);
   end;
@@ -229,14 +241,17 @@ begin
   NewLeft:=Left;NewTop:=Top;Viewport:=FEditor.Viewport;
   if FEditing then begin Inc(NewLeft,Round((Viewport.Left-FShownViewport.Left)*FZoom/100));Inc(NewTop,Round((Viewport.Top-FShownViewport.Top)*FZoom/100));end;
   FShownViewport:=Viewport;
-  SetBounds(NewLeft,NewTop,Max(1,Round(FEditor.Bitmap.Width*FZoom/100)),Max(1,Round(FEditor.Bitmap.Height*FZoom/100)));
+  if FEditing then SetBounds(NewLeft,NewTop,Max(1,Round(FEditor.Bitmap.Width*FZoom/100)),Max(1,Round(FEditor.Bitmap.Height*FZoom/100)))
+  else SetBounds(NewLeft,NewTop,Max(1,Round(FEditor.Bitmap.Width*FPinScaleX)),Max(1,Round(FEditor.Bitmap.Height*FPinScaleY)));
   FUndoButton.Enabled:=FEditor.CanUndo; FRedoButton.Enabled:=FEditor.CanRedo;
   FPicture.Invalidate;
 end;
 function TPinForm.ResizeHit(const P:TPoint):Integer;
 var DPI:Integer;
 begin
- Result:=0;if not FEditing or(FFrozen=nil)or(FFrozen.Width<2)or(FFrozen.Height<2)then Exit;
+ Result:=0;
+ if FEditing then begin if(FFrozen=nil)or(FFrozen.Width<2)or(FFrozen.Height<2)then Exit;end
+ else if not FPinSelected or FLocked or FOCR.Visible then Exit;
  DPI:=Screen.MonitorFromRect(BoundsRect).PixelsPerInch;Result:=CaptureHandleAt(BoundsRect,P,Max(5,MulDiv(6,DPI,96)));
 end;
 function TPinForm.CropFrozen(const Viewport:TRect):TBitmap;
@@ -282,6 +297,17 @@ procedure TPinForm.UpdateResize(const P:TPoint);
 var Viewport,R:TRect;DX,DY:Integer;
 begin
  if not FResizing then Exit;
+ if not FEditing then begin
+  // A pinned image changes only its displayed rectangle. Never re-enter the
+  // frozen desktop crop/history path used by an unfinished screenshot.
+  DX:=P.X-FResizeDown.X;DY:=P.Y-FResizeDown.Y;R:=FResizeWindow;
+  if FResizeHandle in[1,7,8]then R.Left:=EnsureRange(FResizeWindow.Left+DX,FResizeWindow.Right-32760,FResizeWindow.Right-16);
+  if FResizeHandle in[3,4,5]then R.Right:=EnsureRange(FResizeWindow.Right+DX,FResizeWindow.Left+16,FResizeWindow.Left+32760);
+  if FResizeHandle in[1,2,3]then R.Top:=EnsureRange(FResizeWindow.Top+DY,FResizeWindow.Bottom-32760,FResizeWindow.Bottom-16);
+  if FResizeHandle in[5,6,7]then R.Bottom:=EnsureRange(FResizeWindow.Bottom+DY,FResizeWindow.Top+16,FResizeWindow.Top+32760);
+  if not EqualRect(R,BoundsRect)then begin SetBounds(R.Left,R.Top,R.Right-R.Left,R.Bottom-R.Top);FPicture.Invalidate;end;
+  Exit;
+ end;
  DX:=Round((P.X-FResizeDown.X)*100/FZoom);DY:=Round((P.Y-FResizeDown.Y)*100/FZoom);
  if FResizeHandle=0 then begin
    DX:=EnsureRange(DX,FSourceArea.Left-FResizeStart.Left,FSourceArea.Right-FResizeStart.Right);DY:=EnsureRange(DY,FSourceArea.Top-FResizeStart.Top,FSourceArea.Bottom-FResizeStart.Bottom);
@@ -299,7 +325,10 @@ begin
  if not FResizing then Exit;
  if(FResizeCapture<>nil)and(GetCaptureControl=FResizeCapture)then SetCaptureControl(nil);FResizeCapture:=nil;
  try
-  if not EqualRect(FResizeStart,FResizeViewport)then begin Base:=CropFrozen(FResizeViewport);try FEditor.Reframe(Base,FResizeViewport);finally Base.Free;end;end;
+  if not FEditing then begin
+   FPinScaleX:=Width/Max(1,FEditor.Bitmap.Width);FPinScaleY:=Height/Max(1,FEditor.Bitmap.Height);
+   FZoom:=Max(1,Round(FPinScaleX*100));
+  end else if not EqualRect(FResizeStart,FResizeViewport)then begin Base:=CropFrozen(FResizeViewport);try FEditor.Reframe(Base,FResizeViewport);finally Base.Free;end;end;
   FShownViewport:=FEditor.Viewport;
   if FFixedDrag then begin R:=ResizeWindowBounds(FEditor.Viewport);SetBounds(R.Left,R.Top,R.Right-R.Left,R.Bottom-R.Top);end;
  finally
@@ -329,8 +358,10 @@ procedure TPinForm.OverlayUp(Sender:TObject;Button:TMouseButton;Shift:TShiftStat
 begin if(Button=mbLeft)and FResizing then begin UpdateResize(FOverlay.ClientToScreen(Types.Point(X,Y)));EndResize;end;end;
 function TPinForm.SourcePoint(X,Y:Integer):TPoint;
 begin
-  Result:=Types.Point(EnsureRange(Round(X*100/FZoom),0,FEditor.Bitmap.Width-1),
-    EnsureRange(Round(Y*100/FZoom),0,FEditor.Bitmap.Height-1));
+  if FEditing then Result:=Types.Point(EnsureRange(Round(X*100/FZoom),0,FEditor.Bitmap.Width-1),
+    EnsureRange(Round(Y*100/FZoom),0,FEditor.Bitmap.Height-1))
+  else Result:=Types.Point(EnsureRange(Round(X/FPinScaleX),0,FEditor.Bitmap.Width-1),
+    EnsureRange(Round(Y/FPinScaleY),0,FEditor.Bitmap.Height-1));
 end;
 procedure TPinForm.WidthChanged(Sender:TObject);
 const Widths:array[0..3]of Integer=(2,3,6,10);
@@ -432,7 +463,7 @@ begin
       PositionToolbar(nil); Exit;
     end;
     5:begin if FInteractive then FShadow.SetVisible(not IsWindowVisible(FShadow.Handle));Exit;end;
-    6:begin FLocked:=not FLocked; Exit; end;
+    6:begin FLocked:=not FLocked;FPicture.Invalidate; Exit; end;
     7:begin
       if Clipboard.HasFormat(CF_BITMAP) then
       begin B:=TBitmap.Create; try B.Assign(Clipboard); FEditor.Replace(B); RefreshImage; finally B.Free; end; end;
@@ -448,7 +479,7 @@ begin
     13:begin if Assigned(FHandler)then FHandler(caOcrText,FEditor.Bitmap);Exit;end;
     14:begin FOCR.CopyText(True);Exit;end;
     100..103:begin FEditor.Transform(CommandId-100); RefreshImage; Exit; end;
-    525..900:begin FZoom:=CommandId-500; RefreshImage; Exit; end;
+    525..900:begin FZoom:=CommandId-500;FPinScaleX:=FZoom/100;FPinScaleY:=FPinScaleX; RefreshImage; Exit; end;
     1025..1100:begin
       SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)or WS_EX_LAYERED);
       SetLayeredWindowAttributes(Handle,0,Round((CommandId-1000)*255/100),LWA_ALPHA); Exit;
@@ -468,6 +499,7 @@ begin
     if FEditing then begin FMoveDown:=FToolbar.ClientToScreen(Types.Point(X,Y));FMoveOrigin:=Types.Point(Left,Top);FMovePending:=True;if FInteractive and Visible then SetCaptureControl(FToolbar);Exit;end;
     SetCaptureControl(nil); Windows.ReleaseCapture; SendMessage(Handle,WM_NCLBUTTONDOWN,HTCAPTION,0); Exit;
   end;
+  PinActivated(Self);
   P:=FPicture.ClientToScreen(Types.Point(X,Y));Index:=ResizeHit(P);
   if Index<>0 then begin BeginResize(FPicture,Index,P);Exit;end;
   if FTool=atMove then
@@ -541,6 +573,7 @@ begin
   end else FreeAndNil(FOverlay);
   FreeAndNil(FFrozen);
   FEditing:=False;Caption:=Tr('截图 · 拖动图片移动');FTool:=atMove;FPicture.Cursor:=crSizeAll;
+  FPinSelected:=False;FPinScaleX:=FZoom/100;FPinScaleY:=FPinScaleX;
   FMovePending:=False;FDrawing:=False;if GetCaptureControl=FPicture then SetCaptureControl(nil);
   FShowTools:=False;FToolbar.Hide;FPinMenu.Visible:=False;
   FPicture.Invalidate;
