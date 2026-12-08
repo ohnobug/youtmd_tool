@@ -38,12 +38,12 @@ begin
   LabelAt(RecordPage,'快捷键',24,24); FRecordKey:=EditAt(RecordPage,FTools.RecordKey,24,50,180);
   LabelAt(RecordPage,'保存目录',24,110); FRecordDir:=EditAt(RecordPage,FTools.RecordDir,24,136,440);
   ButtonAt(RecordPage,'浏览',480,134,80,@BrowseFolder,1);
-  LabelAt(RecordPage,'帧率',24,210); FRecordFPS:=HourSpin(RecordPage,24,236,60,FTools.RecordFPS); FRecordFPS.MinValue:=1; FRecordFPS.Width:=140;
+  LabelAt(RecordPage,'帧率',24,210); FRecordFPS:=HourSpin(RecordPage,24,236,240,FTools.RecordFPS); FRecordFPS.MinValue:=1; FRecordFPS.Width:=140;
   FRecordCursor:=CheckAt(RecordPage,'录制鼠标光标',240,238,FTools.RecordCursor);
   ButtonAt(RecordPage,'安装 / 修复组件',24,310,160,@InstallComponents,1);
   LabelAt(Live,'快捷键',24,24); FLiveKey:=EditAt(Live,FTools.LiveKey,24,50,180);
   LabelAt(Live,'端口',24,126); FLivePort:=HourSpin(Live,24,152,65535,FTools.LivePort); FLivePort.MinValue:=1024; FLivePort.Width:=140;
-  LabelAt(Live,'帧率',216,126); FLiveFPS:=HourSpin(Live,216,152,30,FTools.LiveFPS); FLiveFPS.MinValue:=1; FLiveFPS.Width:=140;
+  LabelAt(Live,'帧率',216,126); FLiveFPS:=HourSpin(Live,216,152,240,FTools.LiveFPS); FLiveFPS.MinValue:=1; FLiveFPS.Width:=140;
   LabelAt(Live,'画质',408,126); FLiveQuality:=HourSpin(Live,408,152,95,FTools.LiveQuality); FLiveQuality.MinValue:=30; FLiveQuality.Width:=140;
   LabelAt(Live,'观看人数上限',24,228); FLiveMaxViewers:=HourSpin(Live,24,254,100,FTools.LiveMaxViewers); FLiveMaxViewers.MinValue:=1; FLiveMaxViewers.Width:=140;
   ButtonAt(Live,'安装 / 修复组件',24,330,160,@InstallComponents,2);

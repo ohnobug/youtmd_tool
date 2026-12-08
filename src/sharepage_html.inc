@@ -33,6 +33,7 @@ const SharePageTemplate =
 '@media(max-width:760px){.upload-top>.primary{height:44px;min-height:44px}.chat-retry,.transfer-retry{min-width:44px}.nickname-form input{height:44px}}'+#10+
 '@media(max-width:760px){.compact-height .chat-identity{display:none}.compact-height .chat-head{padding:7px 12px}.compact-height .chat-transfers{max-height:64px;padding-bottom:4px}.compact-height .chat-compose{padding:8px 10px;max-height:65%;overflow:auto;flex-shrink:0}.compact-height .chat-compose textarea{height:50px;min-height:44px;max-height:70px}.compact-height .chat-compose-bottom{margin-top:5px}}'+#10+
 '.brand h1{margin:0;font:inherit;letter-spacing:normal}'+#10+
+'.service-bar{display:flex;justify-content:flex-end;flex-shrink:0;margin:0 0 12px}.desktop-share{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:40px;padding:0 13px;border:1px solid #c9d9f4;border-radius:9px;background:#edf3ff;color:#245bbf;font-size:13px;font-weight:600}.desktop-share:hover:enabled{background:#e2ecff;border-color:#a9c3ef}.desktop-share:disabled{opacity:1;background:#f0f3f7;border-color:#e0e6ee;color:#7b8798}.desktop-share .icon{width:18px;height:18px}.desktop-share-state{padding-left:9px;border-left:1px solid #ccd8eb;font-size:11px;font-weight:400;color:#59729b}.desktop-share:disabled .desktop-share-state{border-color:#dce2eb;color:#7b8798}@media(max-width:760px){.service-bar{margin-bottom:9px}.desktop-share{width:100%;min-height:44px;font-size:12px}.desktop-share-state{font-size:11px}}'+#10+
 '.summary-actions,.chat-head-actions{display:flex;align-items:center;gap:8px}.chat-collapse{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:6px;color:#71839a;background:transparent}.chat-collapse:hover{color:var(--primary);background:#edf3ff}.chat-collapse .icon{width:17px;height:17px}.summary .chat-expand{display:flex;align-items:center;gap:5px;border:1px solid #dce5f3;background:#f7faff;color:var(--primary);border-radius:6px;min-height:28px;padding:0 9px}.summary .chat-expand .icon{width:15px;height:15px}.sharing-layout[data-chat-enabled=false]{grid-template-columns:minmax(0,1fr)}.sharing-layout[data-chat-enabled=false] .chat-panel{display:none}.sharing-layout[data-chat-enabled=false] .files-panel{display:flex}.pane-switch[data-chat-enabled=false]{display:none}'+#10+
 '@media(min-width:1061px){.sharing-layout[data-chat-expanded=false]{grid-template-columns:minmax(0,1fr)}.sharing-layout[data-chat-expanded=false] .chat-panel{display:none}}'+#10+
 '@media(max-width:1060px){.chat-collapse,.summary .chat-expand{min-width:44px;min-height:44px}}'+#10+
@@ -67,9 +68,11 @@ const SharePageTemplate =
 '<symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-7 18-4-8-8-4zM10 13 21 3"/></symbol>'+#10+
 '<symbol id="i-attach" viewBox="0 0 24 24"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-6 11 7-7"/></symbol>'+#10+
 '<symbol id="i-qrcode" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3v3h-6zM12 3v4m0 5h5m4 0v3M3 12h4m5 3v6M6 6h.01M18 6h.01M6 18h.01"/></symbol>'+#10+
+'<symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M8 21h8m-4-5v5"/></symbol>'+#10+
 '</defs></svg>'+#10+
 '<header class="topbar"><div class="topbar-inner"><div class="brand-group"><a class="brand" href="{{ROOT_URL}}"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg></span><h1>妮挺萌哒</h1></a><a class="product-site" href="https://youtmd.com" target="_blank" rel="noopener noreferrer" aria-label="妮挺萌哒官网 https://youtmd.com"><span class="site-url">https://youtmd.com</span><span class="site-label">官网</span></a></div><div class="head-actions"><span class="permission {{PERMISSION_CLASS}}"><svg class="icon" aria-hidden="true"><use href="#{{PERMISSION_ICON}}"/></svg>{{PERMISSION_TEXT}}</span><button type="button" class="qr-open" id="qr-open" aria-haspopup="dialog" aria-controls="qr-dialog"><svg class="icon" aria-hidden="true"><use href="#i-qrcode"/></svg>扫码打开</button>{{UPLOAD_ACTION}}</div></div></header>'+#10+
 '<main>'+#10+
+'<div class="service-bar"><button type="button" class="desktop-share" id="desktop-share" disabled aria-describedby="desktop-share-state" title="桌面共享未开始"><svg class="icon" aria-hidden="true"><use href="#i-desktop"/></svg><span>观看桌面共享</span><span class="desktop-share-state" id="desktop-share-state" role="status" aria-live="polite">未开播</span></button></div>'+#10+
 '<div class="pane-switch" role="group" aria-label="共享内容" data-chat-enabled="{{CHAT_ENABLED}}"><button type="button" data-pane-button="files" aria-pressed="true" aria-controls="files-panel"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>文件</button><button type="button" data-pane-button="chat" aria-pressed="false" aria-controls="chat-panel"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>聊天<span id="chat-badge" class="chat-badge" hidden></span></button></div>'+#10+
 '<div class="sharing-layout" id="sharing-layout" data-pane="files" data-chat-enabled="{{CHAT_ENABLED}}" data-chat-expanded="true"><div class="files-panel" id="files-panel">'+#10+
 '<section class="workspace {{GRID_CLASS}}" id="workspace" aria-label="共享文件">'+#10+
@@ -103,6 +106,50 @@ const SharePageTemplate =
 'function announce(text){const t=$(''#toast'');t.textContent=text;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4500)}'+#10+
 'function fitVisibleViewport(){const viewport=window.visualViewport,compact=matchMedia(''(max-width:1060px)'').matches,height=viewport&&viewport.scale===1?Math.round(viewport.height):innerHeight;document.documentElement.style.setProperty(''--app-height'',compact?height+''px'':''100dvh'');document.documentElement.classList.toggle(''compact-height'',compact&&height<580)}'+#10+
 'fitVisibleViewport();window.visualViewport?.addEventListener(''resize'',fitVisibleViewport);window.addEventListener(''resize'',fitVisibleViewport);'+#10+
+'// Desktop availability is independent of file/chat permission and uses only'+#10+
+'// the host''s actual ready session; a configured preview is never a live link.'+#10+
+'(()=>{'+#10+
+' const button=$(''#desktop-share''),label=$(''#desktop-share-state''),endpoint=new URL(location.pathname,location.origin);endpoint.search=''?services=1'';'+#10+
+' let destination='''',controller=null,timer=null,disposed=false,epoch=0,retryDelay=2000,terminal=false;'+#10+
+' function show(address,text){destination=address;button.disabled=!address;button.title=address?''在新标签页观看桌面共享'':''桌面共享当前不可用'';if(label.textContent!==text)label.textContent=text}'+#10+
+' function safeViewingURL(value){'+#10+
+'  if(typeof value!==''string''||!value||value.length>2048||/[\\\u0000-\u0020\u007f]/u.test(value))return '''';'+#10+
+'  try{'+#10+
+'   const url=new URL(value),parts=url.hostname.split(''.'');'+#10+
+'   if(url.protocol!==''http:''||url.username||url.password||url.search||url.hash||parts.length!==4||parts.some(part=>!/^\d{1,3}$/.test(part)||Number(part)>255)||Number(parts[0])===0||Number(parts[0])>=224)return '''';'+#10+
+'   if(!/^\/[A-Za-z0-9_.~-]{1,64}\/$/.test(url.pathname))return '''';'+#10+
+'   const key=url.pathname.slice(1,-1);if(key===''.''||key===''..'')return '''';'+#10+
+'   return url.href;'+#10+
+'  }catch{return ''''}'+#10+
+' }'+#10+
+' async function readAvailability(signal){'+#10+
+'  const response=await fetch(endpoint,{cache:''no-store'',credentials:''same-origin'',redirect:''error'',signal});'+#10+
+'  if(!response.ok){const error=Error(''service-status'');error.status=response.status;throw error}'+#10+
+'  if(!response.headers.get(''content-type'')?.toLowerCase().startsWith(''application/json''))throw Error(''service-format'');'+#10+
+'  const data=await response.json();if(!data||typeof data.desktopAvailable!==''boolean''||typeof data.desktopURL!==''string'')throw Error(''service-format'');'+#10+
+'  if(!data.desktopAvailable)return '''';'+#10+
+'  const address=safeViewingURL(data.desktopURL);if(!address)throw Error(''service-url'');return address;'+#10+
+' }'+#10+
+' function schedule(delay){clearTimeout(timer);if(!disposed&&!terminal&&!document.hidden&&navigator.onLine!==false)timer=setTimeout(poll,delay)}'+#10+
+' async function poll(){'+#10+
+'  if(disposed||terminal||document.hidden||navigator.onLine===false||controller)return;'+#10+
+'  const request=new AbortController(),version=epoch;controller=request;const timeout=setTimeout(()=>request.abort(),5000);'+#10+
+'  try{'+#10+
+'   const address=await readAvailability(request.signal);if(disposed||version!==epoch)return;'+#10+
+'   show(address,address?''直播中'':''未开播'');retryDelay=2000;schedule(2000);'+#10+
+'  }catch(error){'+#10+
+'   if(disposed||version!==epoch)return;'+#10+
+'   show('''',''暂不可用'');terminal=[400,401,403,404,410].includes(error.status);'+#10+
+'   if(!terminal){retryDelay=Math.min(10000,retryDelay*2);schedule(retryDelay)}'+#10+
+'  }finally{clearTimeout(timeout);if(controller===request)controller=null}'+#10+
+' }'+#10+
+' function pause(){epoch++;clearTimeout(timer);controller?.abort();controller=null;show('''',''暂不可用'')}'+#10+
+' button.addEventListener(''click'',()=>{if(!button.disabled&&destination&&!document.hidden)window.open(destination,''_blank'',''noopener,noreferrer'')});'+#10+
+' document.addEventListener(''visibilitychange'',()=>{if(document.hidden)pause();else schedule(0)});'+#10+
+' window.addEventListener(''offline'',pause);window.addEventListener(''online'',()=>schedule(0));window.addEventListener(''focus'',()=>schedule(0));'+#10+
+' window.addEventListener(''pagehide'',()=>{disposed=true;pause()});window.addEventListener(''pageshow'',event=>{if(event.persisted){disposed=false;terminal=false;schedule(0)}});'+#10+
+' schedule(0);'+#10+
+'})();'+#10+
 'const qrDialog=$(''#qr-dialog''),qrImage=$(''#qr-image''),qrStatus=$(''#qr-status''),currentDirectoryURL=new URL(location.pathname,location.origin).href;let qrFocus=null;'+#10+
 'function qrFeedback(text){qrStatus.textContent=text;qrStatus.hidden=!text}'+#10+
 'function closeQR(){if(qrDialog.open&&qrDialog.close)qrDialog.close();else qrDialog.removeAttribute(''open'');if(qrFocus?.isConnected)qrFocus.focus()}'+#10+

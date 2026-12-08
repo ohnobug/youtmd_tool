@@ -49,6 +49,9 @@ type
     FOcrTarget:TOCRCaptureTarget;
     FOcrStarted:QWord;
     FLiveReady,FClosing:Boolean;
+    FNextServiceSync,FNextLiveHeartbeat:QWord;
+    FServiceSharing,FServiceDesktopReady:Boolean;
+    FLastLiveHeartbeat:string;
     FLivePageState:TLivePageState;FLiveStatusText:string;
     FPreviousState:TRecordingState;
     FNotice:TToolsNotice;
@@ -74,6 +77,7 @@ type
     procedure SyncLiveUI(State:TLivePageState;const Status:string);
     procedure EnsureLiveAccessKey(var Config:TDesktopToolsConfig);
     function PreviewLiveURL:string;
+    procedure SyncServiceLinks(Force:Boolean=True);
     procedure ReselectLiveRegion;
     function MakeBar(const Title:string; Height:Integer):TForm;
   protected
@@ -90,13 +94,14 @@ type
     procedure GetLiveInterfaces(List:TStrings);virtual;
     procedure StartLivePublisher(const Bounds:TRect);virtual;
     procedure StopLivePublisher;virtual;
+    procedure PublishShareLink(const URL:string;Available:Boolean);virtual;
     procedure WriteLiveClipboard(const Text:string);virtual;
     function CreateLivePicker(const Bounds:TRect):TRegionPicker;virtual;
     function CreateScreenshotSelector:TScreenSelector;virtual;
     function CreateRegionSelector(Mode:TSelectMode):TScreenSelector;virtual;
     function CreateRecordingPicker(const Bounds:TRect):TRegionPicker;virtual;
     function InteractiveSessionWindows:Boolean;virtual;
-    procedure ApplyLiveStatus(State:Integer;Info:TJSONObject);
+    procedure ApplyLiveStatus(State:Integer;Info:TJSONObject;Force:Boolean=True);
   public
     constructor Create(Owner:TForm; Notice:TToolsNotice);
     destructor Destroy; override;
@@ -235,6 +240,8 @@ function TDesktopTools.RecordingActive:Boolean;begin Result:=FRecorder.Active;en
 function TDesktopTools.LivePublisherActive:Boolean;begin Result:=FLive.Active;end;
 procedure TDesktopTools.StartLivePublisher(const Bounds:TRect);begin FLive.Start(Bounds,FConfig);end;
 procedure TDesktopTools.StopLivePublisher;begin FLive.Stop;end;
+procedure TDesktopTools.PublishShareLink(const URL:string;Available:Boolean);
+begin FLive.SetShareLink(URL,Available);end;
 procedure TDesktopTools.GetLiveInterfaces(List:TStrings);begin ShareAddresses(List);end;
 procedure TDesktopTools.WriteLiveClipboard(const Text:string);begin WriteClipboardText(FOwner.Handle,Text);end;
 function TDesktopTools.CreateLivePicker(const Bounds:TRect):TRegionPicker;begin Result:=TRegionPicker.CreatePicker(Bounds,Tr('开始推流'));end;
@@ -640,6 +647,23 @@ begin
  URL:='';if(FLivePicker<>nil)or(FWorkspace<>nil)then URL:=CurrentLiveURL;
  if FLivePicker<>nil then FLivePicker.SetLiveURL(URL);
  if FWorkspace<>nil then FWorkspace.UpdateLiveState(State,URL,Status);
+ SyncServiceLinks;
+end;
+procedure TDesktopTools.SyncServiceLinks(Force:Boolean);
+var ShareURL,DesktopURL:string;Sharing,DesktopReady:Boolean;NowTick:QWord;
+begin
+ if FClosing then Exit;
+ Sharing:=Services.Share.Running;DesktopReady:=FLiveReady and LivePublisherActive;NowTick:=GetTickCount64;
+ // Background heartbeats must not enumerate NICs/DNS ten times a second.
+ // Service shutdown is cheap to detect and clears both links immediately.
+ if not Force and(NowTick<FNextServiceSync)and(Sharing=FServiceSharing)and(DesktopReady=FServiceDesktopReady)then Exit;
+ FNextServiceSync:=NowTick+1000;FServiceSharing:=Sharing;FServiceDesktopReady:=DesktopReady;
+ ShareURL:='';if Sharing then ShareURL:=Services.Share.URL;
+ Sharing:=Sharing and(LiveURLAddress(ShareURL)<>'');if not Sharing then ShareURL:='';
+ PublishShareLink(ShareURL,Sharing);
+ DesktopURL:='';if DesktopReady then DesktopURL:=CurrentLiveURL;
+ DesktopReady:=DesktopReady and(LiveURLAddress(DesktopURL)<>'');if not DesktopReady then DesktopURL:='';
+ Services.Share.SetDesktopLink(DesktopURL,DesktopReady);
 end;
 procedure TDesktopTools.EnsureLiveAccessKey(var Config:TDesktopToolsConfig);
 var Store:TJsonSettings;Key:string;
@@ -669,7 +693,7 @@ var Config:TDesktopToolsConfig;
 begin
  Config:=LoadToolsConfig;EnsureLiveAccessKey(Config);
  FConfig.LiveAddress:=Config.LiveAddress;FConfig.LiveAccessKey:=Config.LiveAccessKey;FConfig.LivePort:=Config.LivePort;
- FLiveReady:=False;FLiveURL:='';FLiveURLs.Clear;GetLiveInterfaces(FLiveInterfaces);SyncLiveUI(lpsStarting,'');
+ FLiveReady:=False;FLiveURL:='';FLiveURLs.Clear;FLastLiveHeartbeat:='';GetLiveInterfaces(FLiveInterfaces);SyncLiveUI(lpsStarting,'');
  try StartLivePublisher(Bounds);except on E:Exception do begin SyncLiveUI(lpsFailed,E.Message);raise;end;end;
  SyncLiveUI(lpsStarting,'');
  if Assigned(FLivePicker)then FLivePicker.UpdateSession(Tr('正在启动'),'',False,True);
@@ -679,10 +703,10 @@ var State:Integer;O:TJSONObject;
 begin
  State:=FLive.Poll;
  if State=0 then begin if FLivePageState in[lpsStarting,lpsRunning]then StopLiveClicked(nil);Exit;end;
- O:=FLive.Info;try ApplyLiveStatus(State,O);finally O.Free;end;
+ O:=FLive.Info;try ApplyLiveStatus(State,O,False);finally O.Free;end;
 end;
-procedure TDesktopTools.ApplyLiveStatus(State:Integer;Info:TJSONObject);
-var A:TJSONData;I:Integer;Before,URL,Error,Status:string;CandidateURLs:TStringList;
+procedure TDesktopTools.ApplyLiveStatus(State:Integer;Info:TJSONObject;Force:Boolean);
+var A:TJSONData;I:Integer;Before,URL,Error,Status,Heartbeat:string;CandidateURLs:TStringList;NowTick:QWord;
 begin
  if State<0 then begin Error:=Info.Get('error',Tr('未知错误'));StopLiveClicked(nil);SyncLiveUI(lpsFailed,Error);Notify(Tr('直播失败：')+Error);Exit;end;
  if State<>2 then Exit;
@@ -691,6 +715,10 @@ begin
   if A is TJSONArray then for I:=0 to TJSONArray(A).Count-1 do begin
    URL:=Trim(TJSONArray(A).Strings[I]);if LiveURLAddress(URL)<>''then CandidateURLs.Add(URL);
   end;
+  Status:=Format(Tr('直播中 · %d / %d 人观看'),[Info.Get('viewers',0),Info.Get('maxViewers',10)]);
+  Heartbeat:=CandidateURLs.Text+#1+Status+#1+IntToStr(Ord(LivePublisherActive));NowTick:=GetTickCount64;
+  if not Force and(Heartbeat=FLastLiveHeartbeat)and(NowTick<FNextLiveHeartbeat)then begin SyncServiceLinks(False);Exit;end;
+  FLastLiveHeartbeat:=Heartbeat;FNextLiveHeartbeat:=NowTick+1000;
   if CandidateURLs.Count>0 then FLiveURLs.Assign(CandidateURLs);
  finally CandidateURLs.Free;end;
  // A partial running status is not a new session or a stop event. Once ready,
@@ -699,7 +727,6 @@ begin
  if not LivePublisherActive then begin FLiveURL:='';FLiveURLs.Clear;end
  else FLiveURL:=ResolveLiveURL(FLiveURLs,FLiveInterfaces,FConfig.LiveAddress,Before);
  FLiveReady:=(FLiveURLs.Count>0)and LivePublisherActive;
- Status:=Format(Tr('直播中 · %d / %d 人观看'),[Info.Get('viewers',0),Info.Get('maxViewers',10)]);
  if FLiveReady and(CurrentLiveURL='')then Status:=Tr('所选网络接口当前不可用，请选择其他接口');
  if Assigned(FLivePicker)then FLivePicker.UpdateSession(Format(Tr('%d 人观看'),[Info.Get('viewers',0)]),'',FLiveReady,True);
  if FLiveReady then SyncLiveUI(lpsRunning,Status)else SyncLiveUI(lpsStarting,Tr('正在生成观看地址…'));
@@ -753,7 +780,7 @@ begin
     begin FRecordBar.Hide; FreeAndNil(FRecordFrame); if Assigned(FRecordPicker) then FRecordPicker.ShowPicker; Notify(FRecorder.ErrorText); end;
     FPreviousState:=FRecorder.State;
   end;
-  PollOCR; PollLive;
+  PollOCR; PollLive;SyncServiceLinks(False);
 end;
 procedure TDesktopTools.PauseClicked(Sender:TObject);
 begin FRecorder.TogglePause; end;

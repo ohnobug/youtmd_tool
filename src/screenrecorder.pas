@@ -60,7 +60,7 @@ function RecorderCaptureSource:string;
 
 implementation
 
-uses Math,AppConfig,WinMediaFoundation;
+uses Math,AppConfig,WinMediaFoundation,VideoTiming;
 
 function GetNativeCursorInfo(var Info:TCursorInfo):BOOL;stdcall;external 'user32.dll' name 'GetCursorInfo';
 function RecorderCaptureSource:string;
@@ -77,7 +77,7 @@ end;
 constructor TRecordingWorker.Create(const Path:string;const Bounds:TRect;const Config:TDesktopToolsConfig);
 begin
   inherited Create(True);FreeOnTerminate:=False;FGuard:=TCriticalSection.Create;
-  FPath:=Path;FBounds:=Bounds;FFPS:=EnsureRange(Config.RecordFPS,1,60);FCursor:=Config.RecordCursor;FState:=rsRecording;
+  FPath:=Path;FBounds:=Bounds;FFPS:=Config.RecordFPS;FCursor:=Config.RecordCursor;FState:=rsRecording;
   FCaptureWidth:=Bounds.Right-Bounds.Left;FCaptureHeight:=Bounds.Bottom-Bounds.Top;
 end;
 
@@ -113,17 +113,18 @@ begin FGuard.Acquire;try Result:=FBounds;finally FGuard.Release;end;end;
 
 procedure TRecordingWorker.Execute;
 var Writer:TMFVideoWriter;DC,MemoryDC:HDC;Bitmap,Previous:HBITMAP;Info:TBitmapInfo;Pixels:Pointer;
-    Width,Height,CaptureWidth,CaptureHeight,Bytes:Integer;StartedAt,PauseAt,PausedTotal,Elapsed,NextFrame,FrameDuration:QWord;
-    WasPaused,Initialized,HasFrame:Boolean;CI:TCursorInfo;II:TIconInfo;Cursor:HCURSOR;ErrorText:string;FrameBounds:TRect;
+    Width,Height,CaptureWidth,CaptureHeight,Bytes:Integer;StartedAt,PauseAt,PausedTotal,Elapsed,NextFrame,Elapsed100NS,Frames:QWord;
+    WasPaused,Initialized,HasFrame,TimerActive:Boolean;CI:TCursorInfo;II:TIconInfo;Cursor:HCURSOR;ErrorText:string;FrameBounds:TRect;
     {$ifdef OWC_SYNTHETIC_CAPTURE}Synthetic:array of DWORD;Pixel:DWORD;I:Integer;{$endif}
 begin
-  Writer:=nil;DC:=0;MemoryDC:=0;Bitmap:=0;Previous:=0;Initialized:=False;Elapsed:=0;
+  Writer:=nil;DC:=0;MemoryDC:=0;Bitmap:=0;Previous:=0;Initialized:=False;TimerActive:=False;Elapsed:=0;
   try
     try
+      if(FFPS<1)or(FFPS>MaxVideoFPS)then raise EConvertError.Create(Tr('请检查帧率设置。'));
       MFThreadStartup;Initialized:=True;
       CaptureWidth:=FCaptureWidth;CaptureHeight:=FCaptureHeight;
       Width:=(CaptureWidth+1)and not 1;Height:=(CaptureHeight+1)and not 1;Bytes:=Width*Height*4;
-      Writer:=TMFVideoWriter.Create(FPath,Width,Height,FFPS,EnsureRange(Width*Height*FFPS div 8,800000,25000000));
+      Writer:=TMFVideoWriter.Create(FPath,Width,Height,FFPS,Integer(EnsureRange(Int64(Width)*Height*FFPS div 8,Int64(800000),Int64(25000000))));
       FillChar(Info,SizeOf(Info),0);Info.bmiHeader.biSize:=SizeOf(Info.bmiHeader);Info.bmiHeader.biWidth:=Width;
       Info.bmiHeader.biHeight:=-Height;Info.bmiHeader.biPlanes:=1;Info.bmiHeader.biBitCount:=32;Info.bmiHeader.biCompression:=BI_RGB;
       {$ifdef OWC_SYNTHETIC_CAPTURE}
@@ -132,17 +133,17 @@ begin
       DC:=GetDC(0);MemoryDC:=CreateCompatibleDC(DC);Bitmap:=CreateDIBSection(DC,Info,DIB_RGB_COLORS,Pixels,0,0);
       if(DC=0)or(MemoryDC=0)or(Bitmap=0)then RaiseLastOSError;Previous:=SelectObject(MemoryDC,Bitmap);
       {$endif}
-      StartedAt:=GetTickCount64;PausedTotal:=0;PauseAt:=0;WasPaused:=False;HasFrame:=False;NextFrame:=0;FrameDuration:=10000000 div FFPS;
+      TimerActive:=BeginVideoTimer;StartedAt:=VideoClock100NS;PausedTotal:=0;PauseAt:=0;WasPaused:=False;HasFrame:=False;NextFrame:=0;Frames:=0;
       repeat
         if HasFrame and(Terminated or(InterlockedCompareExchange(FStop,0,0)<>0))then Break;
         if HasFrame and(InterlockedCompareExchange(FPaused,0,0)<>0)then
         begin
-          if not WasPaused then begin PauseAt:=GetTickCount64;Elapsed:=PauseAt-StartedAt-PausedTotal;WasPaused:=True;Update(rsPaused,Elapsed);end;
+          if not WasPaused then begin PauseAt:=VideoClock100NS;Elapsed100NS:=PauseAt-StartedAt-PausedTotal;Elapsed:=Elapsed100NS div 10000;WasPaused:=True;Update(rsPaused,Elapsed);end;
           Sleep(5);Continue;
         end;
-        if WasPaused then begin Inc(PausedTotal,GetTickCount64-PauseAt);WasPaused:=False;NextFrame:=Elapsed;end;
-        Elapsed:=GetTickCount64-StartedAt-PausedTotal;
-        if Elapsed<NextFrame then begin Sleep(1);Continue;end;
+        if WasPaused then begin Inc(PausedTotal,VideoClock100NS-PauseAt);WasPaused:=False;NextFrame:=Elapsed100NS;end;
+        Elapsed100NS:=VideoClock100NS-StartedAt-PausedTotal;Elapsed:=Elapsed100NS div 10000;
+        if Elapsed100NS<NextFrame then begin Sleep(VideoWaitMS(NextFrame-Elapsed100NS));Continue;end;
         FillChar(Pixels^,Bytes,0);
         // One short critical-section snapshot supplies both capture and cursor
         // translation. The writer, dimensions and timestamps never change.
@@ -168,8 +169,10 @@ begin
         {$endif}
         // Timestamps use a monotonic clock with paused spans removed. Dropped
         // captures create a time gap instead of silently slowing the movie.
-        Writer.WriteRGB32(Pixels,Bytes,Elapsed*10000,FrameDuration);HasFrame:=True;Update(rsRecording,Elapsed);
-        NextFrame:=Elapsed+Max(QWord(1),QWord(1000 div FFPS));
+        Writer.WriteRGB32(Pixels,Bytes,Elapsed100NS,VideoFrameDuration(Frames,FFPS));Inc(Frames);HasFrame:=True;Update(rsRecording,Elapsed);
+        // Advance beyond the completed frame's time. A slow encode drops
+        // overdue capture slots instead of running a busy catch-up loop.
+        NextFrame:=VideoNextDeadline(VideoClock100NS-StartedAt-PausedTotal,FFPS);
       until False;
       Update(rsFinishing,Elapsed);Writer.Finish;Update(rsIdle,Elapsed);
     except
@@ -185,7 +188,7 @@ begin
       end;
     end;
   finally
-    Writer.Free;
+    if TimerActive then EndVideoTimer;Writer.Free;
     if Previous<>0 then SelectObject(MemoryDC,Previous);
     if Bitmap<>0 then DeleteObject(Bitmap);if MemoryDC<>0 then DeleteDC(MemoryDC);if DC<>0 then ReleaseDC(0,DC);
     if Initialized then MFThreadShutdown;
@@ -204,6 +207,7 @@ var G:TGUID;
 begin
   Poll;if Active then raise Exception.Create(Tr('已有录屏正在进行。'));
   if not MediaFoundationAvailable then raise Exception.Create(Tr('系统未安装 Media Foundation；Windows N 版请安装 Media Feature Pack。'));
+  if(Config.RecordFPS<1)or(Config.RecordFPS>MaxVideoFPS)then raise EConvertError.Create(Tr('请检查帧率设置。'));
   if(Bounds.Right-Bounds.Left<2)or(Bounds.Bottom-Bounds.Top<2)or(Bounds.Right-Bounds.Left>16384)or(Bounds.Bottom-Bounds.Top>16384)then raise Exception.Create(Tr('录屏区域尺寸无效。'));
   if not ForceDirectories(Config.RecordDir)then raise Exception.Create(Tr('无法创建录屏保存目录。'));
   if FWorker<>nil then begin FWorker.WaitFor;FreeAndNil(FWorker);end;

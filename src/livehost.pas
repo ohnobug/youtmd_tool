@@ -8,6 +8,7 @@ function Live_Poll:LongInt; stdcall;
 function Live_GetInfo(Buffer:PWideChar; Capacity:LongWord):LongWord; stdcall;
 procedure Live_SetControlAllowed(Allowed:LongBool);stdcall;
 procedure Live_SetPasteAllowed(Allowed:LongBool);stdcall;
+procedure Live_SetShareLink(URL:PWideChar;Available:LongBool);stdcall;
 implementation
 uses Classes, SysUtils, Process, fpjson, jsonparser, fphttpclient, SyncObjs, Winsock, NativeLivePublisher, Types, SRSBridge,LiveAddressUtils;
 type
@@ -35,6 +36,7 @@ type
     FState,FPort,FRTMPPort,FAPIPort,FUDPPort,FTCPPort,FViewers:Integer;
     FX,FY,FW,FH,FFPS,FQuality,FMaxViewers:Integer;
     FStarted,FNextProbe:QWord;FControlAllowed,FPasteAllowed:Boolean;
+    FShareURL:string;FShareAvailable:Boolean;
     FURLs:TStringList;
     procedure Launch(Index:Integer; const Exe:string; Args:TStrings);
     procedure StartPublisher;
@@ -218,9 +220,11 @@ begin
       FX:=O.Get('left',0); FY:=O.Get('top',0); FW:=O.Get('width',0); FH:=O.Get('height',0);
       FFPS:=O.Get('fps',15); FQuality:=O.Get('quality',75); FPort:=O.Get('port',8765); FMaxViewers:=O.Get('maxViewers',10);FControlAllowed:=O.Get('remoteControl',False);
       FPasteAllowed:=O.Get('allowPasteFiles',False);
+      FShareURL:=O.Get('shareURL','');FShareAvailable:=O.Get('shareAvailable',False)and(LiveURLAddress(FShareURL)<>'');
+      if not FShareAvailable then FShareURL:='';
       FPublicAccessKey:=O.Get('accessKey','');
     finally Data.Free; end;
-    if (FW<2)or(FH<2)or(Int64(FW)*FH>100000000)or(FFPS<1)or(FFPS>30)or
+    if (FW<2)or(FH<2)or(Int64(FW)*FH>100000000)or(FFPS<1)or(FFPS>240)or
       (FPort<1024)or(FPort>65535)or(FMaxViewers<1)or(FMaxViewers>100)or(FQuality<30)or(FQuality>95) then
       raise Exception.Create('Invalid stream settings');
     if not ValidLiveAccessKey(FPublicAccessKey)then raise Exception.Create('Invalid public live access key');
@@ -238,6 +242,7 @@ begin
     FBridge:=TSRSBridge.Create(FAPIPort,FMaxViewers,FToken,FPublishSecret,FAPISecret,FPort,FRoot+'\web',nil,FPublicAccessKey);
     FBridge.Remote.Configure(Types.Rect(FX,FY,FX+FW,FY+FH),FControlAllowed);
     FBridge.Remote.SetPasteAllowed(FPasteAllowed);
+    FBridge.Remote.SetShareLink(FShareURL,FShareAvailable);
     CreateConfigs;
     Args:=TStringList.Create;
     try
@@ -343,6 +348,13 @@ procedure Live_SetControlAllowed(Allowed:LongBool);stdcall;
 begin Guard.Acquire;try Host.FControlAllowed:=Allowed;if Host.FBridge<>nil then Host.FBridge.Remote.SetAllowed(Allowed);finally Guard.Release;end;end;
 procedure Live_SetPasteAllowed(Allowed:LongBool);stdcall;
 begin Guard.Acquire;try Host.FPasteAllowed:=Allowed;if Host.FBridge<>nil then Host.FBridge.Remote.SetPasteAllowed(Allowed);finally Guard.Release;end;end;
+procedure Live_SetShareLink(URL:PWideChar;Available:LongBool);stdcall;
+var Link:string;
+begin
+ Link:='';if URL<>nil then Link:=UTF8Encode(WideString(URL));Available:=Available and(LiveURLAddress(Link)<>'');if not Available then Link:='';
+ Guard.Acquire;
+ try Host.FShareURL:=Link;Host.FShareAvailable:=Available;if Host.FBridge<>nil then Host.FBridge.Remote.SetShareLink(Link,Available);finally Guard.Release;end;
+end;
 function Live_Poll:LongInt; stdcall;
 begin
   Guard.Acquire;

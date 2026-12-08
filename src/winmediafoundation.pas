@@ -212,6 +212,7 @@ var OutputType,InputType:IMFMediaType;A:IMFAttributes;
   end;
 begin
   inherited Create;FWidth:=Width;FHeight:=Height;
+  if(FPS<1)or(FPS>240)then raise EConvertError.Create(Tr('请检查帧率设置。'));
   MFCheck(MFCreateAttributes(A,1),Tr('创建编码参数'));
   // The inbox software H.264 encoder is available independently of GPU vendor
   // drivers. Keep the portable tool deterministic across normal Win11 machines.
@@ -223,7 +224,9 @@ begin
   MFCheck(MFCreateMediaType(InputType),Tr('创建 RGB 类型'));VideoType(InputType,MFVideoFormat_RGB32);
   // RGB32 is bottom-up by default; our GDI DIB is explicitly top-down.
   MFCheck(InputType.SetUINT32(MF_MT_DEFAULT_STRIDE,DWORD(Width*4)),Tr('设置 RGB 行距'));
-  MFCheck(FWriter.SetInputMediaType(FStream,InputType,nil),Tr('设置系统颜色转换'));
+  MFCheck(FWriter.SetInputMediaType(FStream,InputType,nil),
+    Format('%s (%dx%d, %d FPS). %s',[Tr('无法配置 Windows H.264 编码器'),Width,Height,FPS,
+      Tr('当前编码器可能不支持此组合，请降低帧率或缩小区域。')]));
   MFCheck(FWriter.BeginWriting,Tr('开始 MP4 录制'));
 end;
 destructor TMFVideoWriter.Destroy;

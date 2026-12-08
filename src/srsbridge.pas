@@ -1,7 +1,7 @@
 unit SRSBridge;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
-uses Classes,SysUtils,Windows,WinSock,SyncObjs,Contnrs,fpjson,RemoteControl;
+uses Classes,SysUtils,Windows,WinSock,SyncObjs,Contnrs,fpjson,RemoteControl,RemoteFiles;
 type
   TSRSBridge=class;
   TSRSBridgeListener=class(TThread)
@@ -27,7 +27,7 @@ type
     function Hook(const Body:string):Boolean;
     procedure WHEP(const Method,Path,Query,Body,ContentType:string;out Status:Integer;out Data,Extra:string);
   public
-    constructor Create(APIPort,Limit:Integer;const Token,Secret,APISecret:string;PublicPort:Integer=0;const WebRoot:string='';Sink:TRemoteInputSink=nil;const PublicAccessKey:string='');
+    constructor Create(APIPort,Limit:Integer;const Token,Secret,APISecret:string;PublicPort:Integer=0;const WebRoot:string='';Sink:TRemoteInputSink=nil;const PublicAccessKey:string='';Targets:TRemoteFileTargetResolver=nil;FileSystem:TRemoteFileSystem=nil);
     destructor Destroy;override;
     function ViewerCount:Integer;
     function Published:Boolean;
@@ -84,13 +84,13 @@ begin
     if N<0 then Break;if N=0 then Continue;N:=recv(Socket,Buffer,SizeOf(Buffer),0);if N<=0 then Break;
   end;
 end;
-constructor TSRSBridge.Create(APIPort,Limit:Integer;const Token,Secret,APISecret:string;PublicPort:Integer;const WebRoot:string;Sink:TRemoteInputSink;const PublicAccessKey:string);
+constructor TSRSBridge.Create(APIPort,Limit:Integer;const Token,Secret,APISecret:string;PublicPort:Integer;const WebRoot:string;Sink:TRemoteInputSink;const PublicAccessKey:string;Targets:TRemoteFileTargetResolver;FileSystem:TRemoteFileSystem);
 var A:TSockAddrIn;N,Exclusive:Integer;
 begin
   inherited Create;FSocket:=INVALID_SOCKET;FAPIPort:=APIPort;FLimit:=Limit;FToken:=Token;FSecret:=Secret;FAPISecret:=APISecret;FHookSecret:=RandomID;FWebRoot:=WebRoot;
   FPublicKey:=PublicAccessKey;if FPublicKey=''then FPublicKey:=FToken;
   if not ValidLiveAccessKey(FPublicKey,False)then raise EConvertError.Create('Invalid public live access key');
-  FRemote:=TDesktopRemoteControl.Create(Sink);
+  FRemote:=TDesktopRemoteControl.Create(Sink,Targets,FileSystem);
   FWorkers:=TThreadList.Create;FGuard:=TCriticalSection.Create;FViewers:=TObjectList.Create(True);FLeases:=TObjectList.Create(True);
   FSocket:=WinSock.socket(AF_INET,SOCK_STREAM,0);if FSocket=INVALID_SOCKET then RaiseLastOSError;
   Exclusive:=1;setsockopt(FSocket,SOL_SOCKET,LongInt($FFFFFFFB),PChar(@Exclusive),SizeOf(Exclusive));
@@ -171,7 +171,8 @@ begin
     // Exact routes only: the native server exposes no directory listing or
     // arbitrary filesystem paths. WHEP and session deletion remain below.
     if(FOwner.FWebRoot<>'')and(Method='GET')and((Path='/'+FOwner.FPublicKey+'/')or(Path='/'+FOwner.FPublicKey+'/index.html')or
-      (Path='/'+FOwner.FPublicKey+'/reader.js')or(Path='/'+FOwner.FPublicKey+'/control.js'))then begin
+      (Path='/'+FOwner.FPublicKey+'/reader.js')or(Path='/'+FOwner.FPublicKey+'/control.js')or
+      (Path='/'+FOwner.FPublicKey+'/remote-files.js')or(Path='/'+FOwner.FPublicKey+'/viewer-dock.js'))then begin
       if(Path='/'+FOwner.FPublicKey+'/')or(Path='/'+FOwner.FPublicKey+'/index.html')then begin Line:='viewer.html';CT:='text/html';end
       else begin Line:=Copy(Path,Length(FOwner.FPublicKey)+3,MaxInt);CT:='application/javascript';end;
       Stream:=TFileStream.Create(IncludeTrailingPathDelimiter(FOwner.FWebRoot)+Line,fmOpenRead or fmShareDenyNone);

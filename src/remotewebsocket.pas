@@ -9,7 +9,7 @@ function Header(Headers:TStrings;const Key:string):string;
 var I,P:Integer;
 begin Result:='';for I:=1 to Headers.Count-1 do begin P:=Pos(':',Headers[I]);if(P>0)and SameText(Copy(Headers[I],1,P-1),Key)then Exit(Trim(Copy(Headers[I],P+1,MaxInt)));end;end;
 procedure ServeRemoteWebSocket(Socket:TSocket;Headers:TStrings;Control:TDesktopRemoteControl;Stopping:PBoolean);
-var Key,Decoded,AcceptKey,Raw,ID,Payload,MessageType:string;Digest:TSHA1Digest;G:TGUID;
+var Key,Decoded,AcceptKey,Raw,ID,Payload,MessageType,FileReply:string;Digest:TSHA1Digest;G:TGUID;
  N,Opcode,State:Integer;LastSeen,NextStatus:QWord;D:TJSONData;
  function Send(const Bytes:RawByteString):Boolean;
  var At,Count:Integer;Ready:TFDSet;Timeout:TTimeVal;Deadline:QWord;
@@ -58,6 +58,7 @@ begin
  CreateGUID(G);ID:=GUIDToString(G);Raw:='';LastSeen:=GetTickCount64;NextStatus:=0;
  try
   while not Stopping^and(GetTickCount64-LastSeen<8000)do begin
+   FileReply:=Control.FileTick(ID);if(FileReply<>'')and not Frame(FileReply)then Break;
    if GetTickCount64>=NextStatus then begin if not Frame(Control.Status(ID))then Break;NextStatus:=GetTickCount64+1000;end;
    State:=ReadFrame(Payload,Opcode);if State<0 then Break;if State=0 then Continue;LastSeen:=GetTickCount64;
    if Opcode=8 then begin Frame('',8);Break;end;
@@ -69,6 +70,7 @@ begin
      D:=GetJSON(Payload);if D.JSONType<>jtObject then Break;MessageType:=TJSONObject(D).Get('type','');
      if MessageType='claim'then Control.Claim(ID)
      else if MessageType='release'then Control.Release(ID)
+     else if Copy(MessageType,1,5)='file_'then begin FileReply:=Control.FileMessage(ID,TJSONObject(D));if not Frame(FileReply)then Break;end
      else Control.Accept(ID,TJSONObject(D));
      if(MessageType='claim')or(MessageType='release')or(MessageType='reset')then begin if not Frame(Control.Status(ID))then Break;end;
     except

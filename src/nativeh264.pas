@@ -34,7 +34,7 @@ type
   end;
   TNativeH264Encoder=class
   private
-    FTransform:IMFTransform;FWidth,FHeight,FFPS:Integer;FOutputInfo:TMFTOutputInfo;
+    FTransform:IMFTransform;FWidth,FHeight,FFPS:Integer;FFrames:QWord;FOutputInfo:TMFTOutputInfo;
     FOnPacket:TH264PacketEvent;FHeader:RawByteString;
     procedure Drain;
     procedure ReadHeader;
@@ -46,7 +46,7 @@ type
   end;
 procedure BGRAtoNV12(Source,Dest:Pointer;Width,Height:Integer);
 implementation
-uses Math;
+uses Math,VideoTiming;
 type
   ICodecAPI=interface(IUnknown)
     ['{901DB4C7-31CE-41A2-85DC-8FA0BF41B8DA}']
@@ -82,12 +82,15 @@ var InputType,OutputType:IMFMediaType;A:IMFAttributes;Codec:ICodecAPI;
   begin FillChar(V,SizeOf(V),0);V.vt:=VT_UI4;V.ulVal:=Value;MFCheck(Codec.SetValue(Key,@V),Tr('配置 Windows H.264 编码器'));end;
 begin
   inherited Create;FWidth:=Width;FHeight:=Height;FFPS:=FPS;FOnPacket:=Handler;
+  if(FPS<1)or(FPS>MaxVideoFPS)then raise EConvertError.Create(Tr('请检查帧率设置。'));
   MFCheck(CoCreateInstance(EncoderCLSID,nil,CLSCTX_INPROC_SERVER,IMFTransform,FTransform),Tr('创建 Windows H.264 编码器'));
   if FTransform.GetAttributes(A)>=0 then A.SetUINT32(LowLatency,1);
   MFCheck(FTransform.QueryInterface(ICodecAPI,Codec),Tr('获取编码配置'));CodecUInt(GOPSize,FPS*2);CodecUInt(BFrames,0);
   MFCheck(MFCreateMediaType(OutputType),Tr('创建 H.264 输出类型'));SetVideo(OutputType,MFVideoFormat_H264);
   MFCheck(OutputType.SetUINT32(MF_MT_AVG_BITRATE,Bitrate),Tr('设置直播码率'));MFCheck(OutputType.SetUINT32(Profile,66),Tr('设置浏览器兼容编码'));
-  MFCheck(FTransform.SetOutputType(0,OutputType,0),Tr('设置 H.264 输出'));
+  MFCheck(FTransform.SetOutputType(0,OutputType,0),
+    Format('%s (%dx%d, %d FPS). %s',[Tr('无法配置 Windows H.264 编码器'),Width,Height,FPS,
+      Tr('当前编码器可能不支持此组合，请降低帧率或缩小区域。')]));
   MFCheck(MFCreateMediaType(InputType),Tr('创建 NV12 输入类型'));SetVideo(InputType,MFVideoFormat_NV12);
   MFCheck(FTransform.SetInputType(0,InputType,0),Tr('设置 NV12 输入'));
   MFCheck(FTransform.GetOutputStreamInfo(0,FOutputInfo),Tr('获取编码缓冲区'));
@@ -124,7 +127,7 @@ procedure TNativeH264Encoder.EncodeNV12(Data:Pointer;Bytes:DWORD;Time100NS:Int64
 var S:IMFSample;B:IMFMediaBuffer;P:Pointer;
 begin
   MFCheck(MFCreateSample(S),Tr('创建原始视频帧'));MFCheck(MFCreateMemoryBuffer(Bytes,B),Tr('创建原始视频缓冲'));MFCheck(B.Lock(P,nil,nil),Tr('访问原始视频缓冲'));try Move(Data^,P^,Bytes);finally B.Unlock;end;
-  MFCheck(B.SetCurrentLength(Bytes),Tr('设置原始视频长度'));MFCheck(S.AddBuffer(B),Tr('绑定原始视频缓冲'));MFCheck(S.SetSampleTime(Time100NS),Tr('设置直播时间戳'));MFCheck(S.SetSampleDuration(10000000 div FFPS),Tr('设置直播帧时长'));MFCheck(FTransform.ProcessInput(0,S,0),Tr('编码直播视频'));Drain;
+  MFCheck(B.SetCurrentLength(Bytes),Tr('设置原始视频长度'));MFCheck(S.AddBuffer(B),Tr('绑定原始视频缓冲'));MFCheck(S.SetSampleTime(Time100NS),Tr('设置直播时间戳'));MFCheck(S.SetSampleDuration(VideoFrameDuration(FFrames,FFPS)),Tr('设置直播帧时长'));MFCheck(FTransform.ProcessInput(0,S,0),Tr('编码直播视频'));Inc(FFrames);Drain;
 end;
 procedure BGRAtoNV12(Source,Dest:Pointer;Width,Height:Integer);
 type TBGRA=packed record B,G,R,A:Byte;end;PBGRA=^TBGRA;

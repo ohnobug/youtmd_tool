@@ -99,6 +99,9 @@ begin
       else if Line='configure-upload-off'then begin C:=S.Config;C.Upload:=False;S.Configure(C);WriteLn(S.URL);Flush(Output);end
       else if Line='chat-off'then begin S.SetChatEnabled(False);C:=S.Config;WriteLn(S.URL);Flush(Output);end
       else if Line='chat-on'then begin S.SetChatEnabled(True);C:=S.Config;WriteLn(S.URL);Flush(Output);end
+      else if Line='desktop-on'then begin S.SetDesktopLink(S.URL+'synthetic-viewer/',True);WriteLn(S.URL);Flush(Output);end
+      else if Line='desktop-off'then begin S.SetDesktopLink('',False);WriteLn(S.URL);Flush(Output);end
+      else if Copy(Line,1,13)='desktop-link='then begin S.SetDesktopLink(Copy(Line,14,MaxInt),True);WriteLn(S.URL);Flush(Output);end
       else if Copy(Line,1,11)='access-url='then begin
         try S.SetAccessURL(Copy(Line,12,MaxInt));C:=S.Config;WriteLn(S.URL);
         except on E:Exception do WriteLn('REJECTED ',StringReplace(StringReplace(E.Message,#13,' ',[rfReplaceAll]),#10,' ',[rfReplaceAll]));end;Flush(Output);

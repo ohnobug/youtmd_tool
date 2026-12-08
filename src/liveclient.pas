@@ -13,6 +13,8 @@ type
     FInfo:function(Buffer:PWideChar; Capacity:LongWord):LongWord; stdcall;
     FControl:procedure(Allowed:LongBool);stdcall;
     FPaste:procedure(Allowed:LongBool);stdcall;
+    FShareLink:procedure(URL:PWideChar;Available:LongBool);stdcall;
+    FShareURL:string;FShareAvailable:Boolean;
     procedure Load;
   public
     destructor Destroy; override;
@@ -23,9 +25,10 @@ type
     function Active:Boolean;
     procedure SetControlAllowed(Allowed:Boolean);
     procedure SetPasteAllowed(Allowed:Boolean);
+    procedure SetShareLink(const URL:string;Available:Boolean);
   end;
 implementation
-uses ScreenRecorder;
+uses ScreenRecorder,LiveAddressUtils;
 procedure TLiveController.Load;
 var Path:string;
 begin
@@ -37,6 +40,7 @@ begin
   Pointer(FPoll):=GetProcAddress(FLibrary,'Live_Poll'); Pointer(FInfo):=GetProcAddress(FLibrary,'Live_GetInfo');
   Pointer(FControl):=GetProcAddress(FLibrary,'Live_SetControlAllowed');
   Pointer(FPaste):=GetProcAddress(FLibrary,'Live_SetPasteAllowed');
+  Pointer(FShareLink):=GetProcAddress(FLibrary,'Live_SetShareLink');
   if not Assigned(FStart)or not Assigned(FStop)or not Assigned(FPoll)or not Assigned(FInfo) then
   begin FreeLibrary(FLibrary); FLibrary:=0; raise Exception.Create(Tr('直播控制组件版本不兼容。')); end;
 end;
@@ -52,6 +56,7 @@ begin
     O.Add('fps',Config.LiveFPS); O.Add('quality',Config.LiveQuality); O.Add('port',Config.LivePort); O.Add('maxViewers',Config.LiveMaxViewers);
     O.Add('remoteControl',Config.LiveRemoteControl);
     O.Add('allowPasteFiles',Config.LivePasteAllowed);
+    O.Add('shareURL',FShareURL);O.Add('shareAvailable',FShareAvailable);
     O.Add('accessKey',Config.LiveAccessKey);
     Text:=UTF8Decode(O.AsJSON);
     if FStart(PWideChar(Text))=0 then
@@ -72,6 +77,14 @@ procedure TLiveController.SetControlAllowed(Allowed:Boolean);
 begin if(FLibrary<>0)and Assigned(FControl)then FControl(Allowed);end;
 procedure TLiveController.SetPasteAllowed(Allowed:Boolean);
 begin if(FLibrary<>0)and Assigned(FPaste)then FPaste(Allowed);end;
+procedure TLiveController.SetShareLink(const URL:string;Available:Boolean);
+var Next:string;Text:UnicodeString;
+begin
+ Next:=Trim(URL);Available:=Available and(LiveURLAddress(Next)<>'');if not Available then Next:='';
+ if(Next=FShareURL)and(Available=FShareAvailable)then Exit;
+ FShareURL:=Next;FShareAvailable:=Available;
+ if(FLibrary<>0)and Assigned(FShareLink)then begin Text:=UTF8Decode(Next);FShareLink(PWideChar(Text),Available);end;
+end;
 function TLiveController.Info:TJSONObject;
 var N:LongWord; Text:UnicodeString;
 begin

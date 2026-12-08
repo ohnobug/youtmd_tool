@@ -11,6 +11,9 @@ begin
  Page:=RenderSharePage('','','test-csrf',E,True);
  Check(Pos('<title>IM文件共享 · 妮挺萌哒</title>',Page)>0,'share page retains its function title and current product brand');
  Check((Pos('<h1>妮挺萌哒</h1>',Page)>0)and(Pos('href="https://youtmd.com"',Page)>0),'single brand heading includes a real official website link');
+ Check((Pos('id="desktop-share" disabled',Page)>0)and(Pos('观看桌面共享',Page)>0),'desktop viewer entry starts genuinely disabled before host readiness is known');
+ Check((Pos('endpoint.search=''?services=1''',Page)>0)and(Pos('typeof data.desktopAvailable!==''boolean''',Page)>0),'desktop availability comes from its authenticated current-directory metadata contract');
+ Check((Pos('safeViewingURL',Page)>0)and(Pos('window.open(destination,''_blank'',''noopener,noreferrer'')',Page)>0),'viewer navigation is an explicit isolated action with a validated address');
  Check((Pos('id="chat-panel"',Page)>0)and(Pos('id="chat-compose"',Page)>0),'chat includes actual history and compose controls');
  Check((Pos('data-root="/"',Page)>0)and(Pos('href="//',Page)=0)and(Pos('src="//',Page)=0),'empty service prefix uses exactly one root slash and never a network-path URL');
  Check((Pos('data-chat-enabled="true"',Page)>0)and(Pos('id="chat-collapse"',Page)>0)and(Pos('id="chat-expand"',Page)>0),'enabled chat includes distinct collapse and expand actions');

@@ -30,6 +30,7 @@ type
     FChat:TNativeChat;
     FUploadGeneration:QWord;
     FChatEnabled:Boolean;FChatGeneration:QWord;
+    FDesktopURL:string;FDesktopAvailable:Boolean;
     FStopping,FWinsock:Boolean; FError:string;
     procedure JournalUpload(const Path,Root:string;Add:Boolean);
     procedure RecoverUploads;
@@ -56,6 +57,8 @@ type
     procedure SetUploadAllowed(Value:Boolean);
     function UploadAllowed:Boolean;
     procedure SetChatEnabled(Value:Boolean);
+    procedure SetDesktopLink(const Value:string;Available:Boolean);
+    function DesktopLinkStatus:TJSONObject;
     property ChatEnabled:Boolean read GetChatEnabled;
     property Config:TShareConfig read FConfig;
     property ErrorText:string read FError;
@@ -71,7 +74,7 @@ function PreferredShareAddress(Addresses:TStrings):string;
 function ShareAccessURL(const Address:string;Port:Integer;const AccessKey:string=''):string;
 function ValidShareAccessKey(const Value:string):Boolean;
 implementation
-uses SharePage,ShareQREncoder,ToolsConfig;
+uses SharePage,ShareQREncoder,ToolsConfig,LiveAddressUtils;
 function DefaultShareRoot:string;
 begin Result:=IncludeTrailingPathDelimiter(ToolsRoot)+'share_data';end;
 function ValidShareAccessKey(const Value:string):Boolean;
@@ -154,6 +157,8 @@ var I,N:Integer;
 begin Result:=''; I:=1; while I<=Length(S) do begin if S[I]='%' then begin if (I+2>Length(S))or not TryStrToInt('$'+Copy(S,I+1,2),N) then raise Exception.Create('Bad URL'); Result:=Result+Chr(N); Inc(I,3); end else begin Result:=Result+S[I]; Inc(I); end; end; end;
 function IsAttachmentQuery(const Query:string):Boolean;
 begin Result:=Pos('&im=attachment&','&'+Query+'&')>0;end;
+function IsServicesQuery(const Query:string):Boolean;
+begin Result:=(Pos('&services=','&'+Query)>0)or(Pos('&services&','&'+Query+'&')>0);end;
 function AttachmentNickname(const Query:string;out Nickname:UTF8String):Boolean;
 var Parts:TStringList;I,P:Integer;Key,Value:string;HasIM,HasName:Boolean;
 begin
@@ -298,6 +303,14 @@ begin
     if AttachmentUpload and(Method<>'PUT')then begin Fail(405);Exit;end;
     Rel:=DecodeURL(Copy(Target,2,MaxInt));
     if not SafeSharePath(FOwner.FConfig.Root,Rel,Full) then begin Fail(403); Exit; end;
+    // A metadata query belongs to a real, already authenticated directory.
+    // Files with this query retain their ordinary download/HEAD semantics.
+    if DirectoryExists(Full)and IsServicesQuery(Query)then begin
+      if Query<>'services=1'then begin Fail(400);Exit;end;
+      if Method<>'GET'then begin Fail(405);Exit;end;
+      with FOwner.DesktopLinkStatus do try ChatResponse:=AsJSON;finally Free;end;
+      Reply(FSocket,200,ChatResponse,'Content-Type: application/json; charset=utf-8'#13#10+'Cache-Control: no-store'#13#10,@FOwner.FStopping);Exit;
+    end;
     if Pos('&im=qrcode&','&'+Query+'&')>0 then begin
       if Query<>'im=qrcode'then begin Fail(400);Exit;end;
       if Method<>'GET'then begin Fail(405);Exit;end;
@@ -464,6 +477,22 @@ begin
 end;
 procedure TNativeShare.Save;
 begin SaveConfig(FConfig);end;
+procedure TNativeShare.SetDesktopLink(const Value:string;Available:Boolean);
+var Next:string;
+begin
+  Next:=Trim(Value);Available:=Available and(LiveURLAddress(Next)<>'');if not Available then Next:='';
+  FPermissionGuard.Acquire;
+  try FDesktopURL:=Next;FDesktopAvailable:=Available;finally FPermissionGuard.Release;end;
+end;
+function TNativeShare.DesktopLinkStatus:TJSONObject;
+var Available:Boolean;Link:string;
+begin
+ FPermissionGuard.Acquire;
+ try
+  Available:=FDesktopAvailable and Running and not FStopping;Link:='';if Available then Link:=FDesktopURL;
+  Result:=TJSONObject.Create(['desktopAvailable',Available,'desktopURL',Link]);
+ finally FPermissionGuard.Release;end;
+end;
 procedure TNativeShare.SaveConfig(const C:TShareConfig);
 begin
   FPermissionGuard.Acquire;

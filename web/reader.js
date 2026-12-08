@@ -3,7 +3,7 @@
 
 class DesktopWHEPError extends Error {
   constructor(message, retryable = true) {
-    super(message);
+    super(globalThis.DesktopViewerI18n?.t(message) ?? message);
     this.retryable = retryable;
   }
 }

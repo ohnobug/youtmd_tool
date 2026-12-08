@@ -124,10 +124,10 @@ begin
       if (Copy(Result.RecordDir,2,1)<>':')and(Copy(Result.RecordDir,1,1)<>'\') then Result.RecordDir:=AbsoluteUTF8Path(Base+Result.RecordDir);
     end;
     Result.RecordFPS := I.ReadInteger('Recording','FPS',30);
-    if (Result.RecordFPS < 1) or (Result.RecordFPS > 60) then Result.RecordFPS := 30;
+    if (Result.RecordFPS < 1) or (Result.RecordFPS > 240) then Result.RecordFPS := 30;
     Result.RecordCursor := I.ReadBool('Recording','Cursor',True);
     Result.LiveFPS := I.ReadInteger('Live','FPS',15);
-    if (Result.LiveFPS < 1) or (Result.LiveFPS > 30) then Result.LiveFPS := 15;
+    if (Result.LiveFPS < 1) or (Result.LiveFPS > 240) then Result.LiveFPS := 15;
     Result.LivePort := I.ReadInteger('Live','Port',8765);
     if (Result.LivePort < 1024) or (Result.LivePort > 65535) then Result.LivePort := 8765;
     Result.LiveQuality := I.ReadInteger('Live','Quality',75);
@@ -236,7 +236,7 @@ begin
   end;
   if (Trim(C.ScreenshotDir) = '') or (Trim(C.RecordDir) = '') then
   begin ErrorText := Tr('请选择截图和录屏保存目录。'); Exit; end;
-  if (C.RecordFPS < 1) or (C.RecordFPS > 60) or (C.LiveFPS < 1) or (C.LiveFPS > 30) then
+  if (C.RecordFPS < 1) or (C.RecordFPS > 240) or (C.LiveFPS < 1) or (C.LiveFPS > 240) then
   begin ErrorText := Tr('请检查帧率设置。'); Exit; end;
   if (C.LivePort < 1024) or (C.LivePort > 65535) then
   begin ErrorText := Tr('直播端口需要在 1024 到 65535 之间。'); Exit; end;
