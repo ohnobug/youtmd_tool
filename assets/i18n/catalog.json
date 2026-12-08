@@ -6158,5 +6158,53 @@
     "es": "Abrir con QR",
     "ja": "QRコードで開く",
     "ar": "فتح عبر QR"
+  },
+  "复制文字": {
+    "ar": "نسخ النص",
+    "en": "Copy text",
+    "es": "Copiar texto",
+    "ja": "文字をコピー",
+    "ru": "Копировать текст",
+    "zh-TW": "複製文字"
+  },
+  "查看文本结果": {
+    "ar": "نتائج النص",
+    "en": "Text results",
+    "es": "Resultado de texto",
+    "ja": "認識結果を表示",
+    "ru": "Результат текстом",
+    "zh-TW": "查看文字結果"
+  },
+  "正在识别另一张截图，请稍候。": {
+    "ar": "جارٍ التعرف على لقطة شاشة أخرى. يرجى الانتظار.",
+    "en": "Another screenshot is being recognized. Please wait.",
+    "es": "Se está reconociendo otra captura. Espera.",
+    "ja": "別の画像を認識中です。しばらくお待ちください。",
+    "ru": "Распознаётся другой снимок. Подождите.",
+    "zh-TW": "正在識別另一張截圖，請稍候。"
+  },
+  "识别中…": {
+    "ar": "جارٍ التعرف…",
+    "en": "Recognizing…",
+    "es": "Reconociendo…",
+    "ja": "認識中…",
+    "ru": "Распознавание…",
+    "zh-TW": "識別中…"
+  },
+  "返回原图": {
+    "ar": "إظهار الصورة",
+    "en": "Show image",
+    "es": "Ver imagen",
+    "ja": "元の画像",
+    "ru": "Показать снимок",
+    "zh-TW": "返回原圖"
+  },
+  "选取文字": {
+    "ar": "تحديد النص",
+    "en": "Select text",
+    "es": "Elegir texto",
+    "ja": "文字を選択",
+    "ru": "Выбрать текст",
+    "zh-TW": "選取文字"
   }
 }

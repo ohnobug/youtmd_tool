@@ -7,6 +7,7 @@ const Names:array[0..5]of string=('收起工具栏','提取文本','二维码','
       ColorNames:array[0..7]of string=('红色','橙色','黄色','绿色','蓝色','紫色','白色','黑色');
 begin
   inherited CreateNew(nil); FEditor:=TImageEditor.Create(Image); FHandler:=Handler;FCompletion:=Completion;
+  Inc(NextOCRInstance);FOCRInstance:=NextOCRInstance;
   FEditor.SetSourceOrigin(Origin);FShownViewport:=FEditor.Viewport;
   if Editing then begin
     FFrozen:=TBitmap.Create;
@@ -62,7 +63,12 @@ begin
   FPicture.OnPaint:=@DrawImage; FPicture.OnMouseDown:=@MoveImage;
   FPicture.OnMouseMove:=@PaintMove; FPicture.OnMouseUp:=@PaintUp; FPicture.Cursor:=crSizeAll;
   FPicture.OnDblClick:=@CopyDoubleClick;
+  FOCR:=TOCRTextLayer.Create(Self);FOCR.Parent:=Self;
+  // Two alClient siblings compete for the remaining client rectangle. Keep
+  // the OCR layer over the picture without taking space away from it.
+  FOCR.Align:=alNone;FOCR.SetBounds(0,0,Width,Height);FOCR.Anchors:=[akLeft,akTop,akRight,akBottom];FOCR.Visible:=False;
   BuildMenu; FPicture.PopupMenu:=FMenu; PopupMenu:=FMenu;
+  FOCR.PopupMenu:=FMenu;
   OnKeyDown:=@ClosePin;OnClose:=@ReleasePin;KeyPreview:=True;
   FShadow:=TImageShadow.Create(Handle);FShadow.SetVisible(False);
   if FEditing then begin
@@ -78,8 +84,45 @@ end;
 
 destructor TPinForm.Destroy;
 begin
+ FClosed:=True;FreeAndNil(FOCR);
  if(FResizeCapture<>nil)and(GetCaptureControl=FResizeCapture)then SetCaptureControl(nil);
  FreeAndNil(FFrozen);FreeAndNil(FOverlay);FreeAndNil(FShadow);FreeAndNil(FToolbar);FEditor.Free;inherited Destroy;
+end;
+procedure TPinForm.SetOCRVisible(Value:Boolean);
+begin
+  FOCR.SetBounds(0,0,Width,Height);
+  FOCR.Visible:=Value and(FOCR.Document<>nil);
+  if FOCR.Visible then FOCR.BringToFront;
+  UpdateOCRCommands;
+end;
+procedure TPinForm.UpdateOCRCommands;
+var I:Integer;B:TButton;Item:TMenuItem;CaptionText:string;
+begin
+  CaptionText:=Tr('提取文本');
+  if FOCRPending then CaptionText:=Tr('识别中…')
+  else if FOCR.Visible then CaptionText:=Tr('返回原图')
+  else if FOCR.Document<>nil then CaptionText:=Tr('选取文字');
+  for I:=0 to ComponentCount-1 do if Components[I]is TButton then begin
+    B:=TButton(Components[I]);
+    if B.Tag=2 then begin B.Caption:=CaptionText;B.Enabled:=not FOCRPending;end;
+    if B.Tag=0 then begin if FOCR.Visible then B.Caption:=Tr('复制文字')else B.Caption:=Tr('复制');end;
+  end;
+  if FMenu=nil then Exit;
+  for I:=0 to FMenu.Items.Count-1 do begin
+    Item:=FMenu.Items[I];
+    if Item.Tag=2 then begin Item.Caption:=CaptionText;Item.Enabled:=not FOCRPending;end;
+    if Item.Tag=0 then begin if FOCR.Visible then Item.Caption:=Tr('复制文字')else Item.Caption:=Tr('复制图像');end;
+    if Item.Tag in[13,14]then Item.Visible:=FOCR.Document<>nil;
+  end;
+end;
+procedure TPinForm.RequestOCR;
+begin
+  if FOCRPending then Exit;
+  if(FOCR.Document<>nil)and(FOCRRevision=FEditor.Revision)then begin SetOCRVisible(not FOCR.Visible);Exit;end;
+  if not Assigned(FHandler)then Exit;
+  FOCRPending:=True;FOCRRequestedRevision:=FEditor.Revision;UpdateOCRCommands;
+  try FHandler(caOcr,FEditor.Bitmap);
+  except FOCRPending:=False;UpdateOCRCommands;raise;end;
 end;
 procedure TPinForm.PositionToolbar(Sender:TObject);
 var Work,R:TRect;W,H,DPI:Integer;ImageMonitor:TMonitor;
@@ -179,6 +222,10 @@ end;
 procedure TPinForm.RefreshImage;
 var NewLeft,NewTop:Integer;Viewport:TRect;
 begin
+  if(FOCR<>nil)and(((FOCR.Document<>nil)and(FOCRRevision<>FEditor.Revision))or
+    (FOCRPending and(FOCRRequestedRevision<>FEditor.Revision)))then begin
+    FOCR.Clear;FOCRPending:=False;UpdateOCRCommands;
+  end;
   NewLeft:=Left;NewTop:=Top;Viewport:=FEditor.Viewport;
   if FEditing then begin Inc(NewLeft,Round((Viewport.Left-FShownViewport.Left)*FZoom/100));Inc(NewTop,Round((Viewport.Top-FShownViewport.Top)*FZoom/100));end;
   FShownViewport:=Viewport;
@@ -299,6 +346,7 @@ end;
 procedure TPinForm.SelectTool(Sender:TObject);
 begin
   FTool:=TAnnotationTool(TComponent(Sender).Tag);
+  SetOCRVisible(False);
   UpdateToolCursor;
 end;
 procedure TPinForm.UpdateToolCursor;
@@ -320,6 +368,7 @@ begin
   FMenu:=TPopupMenu.Create(Self); FMenu.OnPopup:=@PrepareMenu;
   FPinMenu:=Item(FMenu.Items,Tr('贴到屏幕'),8);FPinMenu.Visible:=FEditing;
   Item(FMenu.Items,Tr('复制图像'),0); Item(FMenu.Items,Tr('图像另存为…'),1); Item(FMenu.Items,Tr('提取文本'),2);Item(FMenu.Items,Tr('识别二维码'),9);
+  Item(FMenu.Items,Tr('复制全部文字'),14);Item(FMenu.Items,Tr('查看文本结果'),13);
   Item(FMenu.Items,'-',-1);
   FToolbarMenu:=Item(FMenu.Items,Tr('显示工具栏'),4); FShadowMenu:=Item(FMenu.Items,Tr('窗口阴影'),5);
   Sub:=Item(FMenu.Items,Tr('缩放'),-1);
@@ -332,6 +381,7 @@ begin
   FLockMenu:=Item(FMenu.Items,Tr('锁定位置'),6); Item(FMenu.Items,Tr('关闭'),3);
   FSizeMenu:=Item(FMenu.Items,'',-1); FSizeMenu.Enabled:=False;
   SyncShortcuts;
+  UpdateOCRCommands;
 end;
 procedure TPinForm.SyncShortcuts;
 var I:Integer;Item:TMenuItem;Button:TButton;
@@ -367,7 +417,7 @@ begin
   case CommandId of
     0:begin CopyImage;Exit;end;
     1:begin if Assigned(FCompletion)then begin CompleteCapture(caSave);Exit;end;CaptureAction:=caSave;end;
-    2:CaptureAction:=caOcr;
+    2:begin RequestOCR;Exit;end;
     3:begin Close; Exit; end;
     4:begin
       if FEditing then begin FShowTools:=True;FToolbar.Visible:=FInteractive;PositionToolbar(nil);Exit;end;
@@ -394,6 +444,8 @@ begin
     12:begin
       D:=TColorDialog.Create(Self);try D.Color:=FEditor.Color;if D.Execute then begin FEditor.Color:=D.Color;SyncColor;end;finally D.Free;end;Exit;
     end;
+    13:begin if Assigned(FHandler)then FHandler(caOcrText,FEditor.Bitmap);Exit;end;
+    14:begin FOCR.CopyText(True);Exit;end;
     100..103:begin FEditor.Transform(CommandId-100); RefreshImage; Exit; end;
     525..900:begin FZoom:=CommandId-500; RefreshImage; Exit; end;
     1025..1100:begin
@@ -461,6 +513,7 @@ begin
 end;
 procedure TPinForm.CopyImage;
 begin
+  if FOCR.Visible then begin FOCR.CopyText;Exit;end;
   if FResizing then EndResize;
   FMovePending:=False;if GetCaptureControl=FPicture then SetCaptureControl(nil);
   if Assigned(FHandler) then FHandler(caCopy,FEditor.Bitmap) else Clipboard.Assign(FEditor.Bitmap);
@@ -500,14 +553,16 @@ begin
   if EditorShortcutMatches(eaCancel,Key,Shift)then begin Close;Key:=0;Exit;end;
   if FEditing and EditorShortcutMatches(eaConfirm,Key,Shift)then begin CopyImage;Key:=0;Exit;end;
   if EditorShortcutMatches(eaCopy,Key,Shift)then begin CopyImage;Key:=0;Exit;end;
+  if FOCR.Visible and FOCR.HandleSelectionKey(Key,Shift)then Exit;
   if EditorShortcutMatches(eaPin,Key,Shift)then begin CommitPin;Key:=0;Exit;end;
   if EditorShortcutMatches(eaUndo,Key,Shift)then begin FEditor.Undo;RefreshImage;Key:=0;Exit;end;
   if EditorShortcutMatches(eaRedo,Key,Shift)then begin FEditor.Redo;RefreshImage;Key:=0;Exit;end;
   if EditorShortcutMatches(eaSave,Key,Shift)then begin if Assigned(FCompletion)then CompleteCapture(caSave)else if Assigned(FHandler)then FHandler(caSave,FEditor.Bitmap);Key:=0;Exit;end;
-  if EditorShortcutMatches(eaOCR,Key,Shift)then begin if Assigned(FHandler)then FHandler(caOcr,FEditor.Bitmap);Key:=0;Exit;end;
+  if EditorShortcutMatches(eaOCR,Key,Shift)then begin RequestOCR;Key:=0;Exit;end;
 end;
 procedure TPinForm.ReleasePin(Sender:TObject; var AAction:TCloseAction);
 begin
+  FClosed:=True;
   FreeAndNil(FOverlay);
   if FToolbar<>nil then FToolbar.Hide;if FShadow<>nil then FShadow.SetVisible(False);
   AAction:=caFree;

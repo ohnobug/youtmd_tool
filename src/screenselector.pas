@@ -2,9 +2,10 @@ unit ScreenSelector;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
 uses AppLanguage, Classes, SysUtils, Math, Types, Windows, Forms, Controls, Graphics,
-  StdCtrls, ExtCtrls, LCLType, LCLIntf, Clipbrd, FPImage, IntfGraphics, PopupPlacement, DesktopHost,WindowCaptureTarget;
+  StdCtrls, ExtCtrls, LCLType, LCLIntf, Clipbrd, FPImage, IntfGraphics, PopupPlacement, DesktopHost,WindowCaptureTarget,fpjson;
 type
-  TCaptureAction = (caNone, caCopy, caSave, caOcr, caPin, caRegion, caEdit);
+  TCaptureAction = (caNone, caCopy, caSave, caOcr, caPin, caRegion, caEdit, caOcrText);
+  TOCRCaptureTarget=record Window:HWND;Instance,Revision:QWord;end;
   TScreenshotCommand = procedure(Action:TCaptureAction; Image:TBitmap) of object;
   TScreenshotCompletion=function(Action:TCaptureAction;Image:TBitmap):Boolean of object;
   TSelectMode = (smScreenshot, smRecording, smLive);
@@ -39,7 +40,7 @@ type
     constructor CreateSelector(Mode:TSelectMode;Source:TBitmap=nil;SourceX:Integer=0;SourceY:Integer=0);
     destructor Destroy; override;
     function Execute(out Bounds: TRect; out Image: TBitmap): TCaptureAction;
-    procedure EditSelection(Image:TBitmap;Handler:TScreenshotCommand;Completion:TScreenshotCompletion=nil;ShowNow:Boolean=True);
+    procedure EditSelection(Image:TBitmap;Handler:TScreenshotCommand;Completion:TScreenshotCompletion=nil;ShowNow:Boolean=True;RequestOCR:Boolean=False);
   end;
   TRegionFrame = class(TForm)
   private
@@ -50,6 +51,10 @@ type
   end;
 function DesktopBounds: TRect;
 function ScreenshotEditingActive:Boolean;
+function ScreenshotOCRTarget(Image:TBitmap):TOCRCaptureTarget;
+function ApplyScreenshotOCR(const Target:TOCRCaptureTarget;Data:TJSONObject):Boolean;
+function FailScreenshotOCR(const Target:TOCRCaptureTarget):Boolean;
+function ScreenshotRecognizedText(Image:TBitmap):string;
 function CaptureRectangle(const Bounds: TRect): TBitmap;
 function CreateSelectionShade(Image:TBitmap):TBitmap;
 procedure PinImage(Image: TBitmap);
@@ -58,13 +63,19 @@ procedure ShowScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreensh
 procedure EditScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;ShowNow:Boolean=True);overload;
 procedure EditScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;ShowNow:Boolean;DesktopSource:TBitmap;const DesktopOrigin:TPoint);overload;
 implementation
-uses LMessages, Buttons, Dialogs, Menus, ImageEditor, ImageShadow, PixelInspector, CaptureIcons,ActionShortcuts,ImageToolbarPlacement,V16Style,CaptureEditOverlay,AnnotationCursor,CaptureSelectionChrome,ScreenshotQRDialog;
+uses LMessages, Buttons, Dialogs, Menus, ImageEditor, ImageShadow, PixelInspector, CaptureIcons,ActionShortcuts,ImageToolbarPlacement,V16Style,CaptureEditOverlay,AnnotationCursor,CaptureSelectionChrome,ScreenshotQRDialog,OCRTextLayer;
 
 const CaptureToolbarWidth=456;CaptureToolbarHeight=112;
 type
   TPinForm = class(TForm)
   private
     FEditor:TImageEditor;
+    FOCR:TOCRTextLayer;FOCRInstance,FOCRRevision,FOCRRequestedRevision:QWord;
+    FOCRPending,FClosed:Boolean;
+    procedure RequestOCR;
+    procedure UpdateOCRCommands;
+    procedure SetOCRVisible(Value:Boolean);
+  private
     FPicture:TPaintBox;
     FToolbar:TForm;
     FHandler:TScreenshotCommand;
@@ -124,6 +135,45 @@ type
     constructor CreatePin(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;Editing,ShowNow:Boolean;DesktopSource:TBitmap;const DesktopArea:TRect;Completion:TScreenshotCompletion=nil);
     destructor Destroy; override;
   end;
+var NextOCRInstance:QWord;
+function FindOCRTarget(const Target:TOCRCaptureTarget):TPinForm;
+var I:Integer;F:TForm;
+begin
+  Result:=nil;if Target.Window=0 then Exit;
+  for I:=0 to Screen.FormCount-1 do begin F:=Screen.Forms[I];
+    if(F is TPinForm)and F.HandleAllocated and(F.Handle=Target.Window)and
+      not TPinForm(F).FClosed and(TPinForm(F).FOCRInstance=Target.Instance)and
+      (TPinForm(F).FEditor.Revision=Target.Revision)then Exit(TPinForm(F));
+  end;
+end;
+function ScreenshotOCRTarget(Image:TBitmap):TOCRCaptureTarget;
+var I:Integer;F:TPinForm;
+begin
+  FillChar(Result,SizeOf(Result),0);
+  for I:=0 to Screen.FormCount-1 do if Screen.Forms[I]is TPinForm then begin
+    F:=TPinForm(Screen.Forms[I]);if not F.FClosed and(F.FEditor.Bitmap=Image)then begin
+      Result.Window:=F.Handle;Result.Instance:=F.FOCRInstance;Result.Revision:=F.FEditor.Revision;Exit;
+    end;
+  end;
+end;
+function ApplyScreenshotOCR(const Target:TOCRCaptureTarget;Data:TJSONObject):Boolean;
+var F:TPinForm;
+begin
+  Result:=False;F:=FindOCRTarget(Target);if F=nil then Exit;
+  F.FOCRPending:=False;F.UpdateOCRCommands;
+  if F.FResizing or F.FDrawing then Exit;
+  F.FOCR.LoadResult(F.FEditor.Bitmap,Data);F.FOCRRevision:=Target.Revision;
+  Result:=F.FOCR.Document.Count>0;if not Result then F.FOCR.Clear;F.SetOCRVisible(Result);
+end;
+function FailScreenshotOCR(const Target:TOCRCaptureTarget):Boolean;
+var F:TPinForm;
+begin F:=FindOCRTarget(Target);Result:=F<>nil;if Result then begin F.FOCRPending:=False;F.UpdateOCRCommands;end;end;
+function ScreenshotRecognizedText(Image:TBitmap):string;
+var Target:TOCRCaptureTarget;F:TPinForm;
+begin
+  Result:='';Target:=ScreenshotOCRTarget(Image);F:=FindOCRTarget(Target);
+  if(F<>nil)and(F.FOCR.Document<>nil)and(F.FOCRRevision=F.FEditor.Revision)then Result:=UTF8Encode(F.FOCR.Document.Text);
+end;
 function ScreenshotEditingActive:Boolean;
 var I:Integer;
 begin
@@ -414,8 +464,12 @@ end;
 procedure TRegionFrame.PaintFrame(Sender:TObject);
 begin Canvas.Brush.Color:=FColor; Canvas.FillRect(ClientRect); end;
 {$I pinform.inc}
-procedure TScreenSelector.EditSelection(Image:TBitmap;Handler:TScreenshotCommand;Completion:TScreenshotCompletion;ShowNow:Boolean);
-begin TPinForm.CreatePin(Image,Types.Point(FBounds.Left+FSelection.Left,FBounds.Top+FSelection.Top),Handler,True,ShowNow,FDesktop,FBounds,Completion);end;
+procedure TScreenSelector.EditSelection(Image:TBitmap;Handler:TScreenshotCommand;Completion:TScreenshotCompletion;ShowNow:Boolean;RequestOCR:Boolean);
+var F:TPinForm;
+begin
+  F:=TPinForm.CreatePin(Image,Types.Point(FBounds.Left+FSelection.Left,FBounds.Top+FSelection.Top),Handler,True,ShowNow,FDesktop,FBounds,Completion);
+  if RequestOCR then F.RequestOCR;
+end;
 procedure PinImage(Image:TBitmap);
 var P:TPoint;
 begin GetCursorPos(P); TPinForm.CreatePin(Image,P,nil,False,True,nil,DesktopBounds); end;

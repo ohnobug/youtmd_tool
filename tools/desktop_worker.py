@@ -15,10 +15,30 @@ def write_json(path, value):
 
 def recognize(args):
     from rapidocr_onnxruntime import RapidOCR
-    result, elapsed = RapidOCR()(str(Path(args.image)))
+    from PIL import Image
+    result, elapsed = RapidOCR()(str(Path(args.image)), return_word_box=True)
     lines = [] if not result else [str(item[1]) for item in result]
+    blocks = []
+    for item in result or []:
+        text = str(item[1])
+        characters = []
+        cursor = 0
+        if len(item) >= 5:
+            for box, content in zip(item[3], item[4]):
+                content = str(content)
+                start = text.find(content, cursor)
+                if start < 0:
+                    continue
+                characters.append({'text': content, 'box': box,
+                                   'start': len(text[:start].encode('utf-16-le')) // 2})
+                cursor = start + len(content)
+        blocks.append({'text': text, 'box': item[0], 'score': float(item[2]),
+                       'characters': characters})
+    with Image.open(args.image) as image:
+        size = list(image.size)
     write_json(args.result, {'ok': True, 'engine': 'PP-OCRv4 / ONNX Runtime',
-                            'text': '\n'.join(lines), 'lines': lines})
+                            'text': '\n'.join(lines), 'lines': lines,
+                            'imageSize': size, 'blocks': blocks})
 
 
 def main():

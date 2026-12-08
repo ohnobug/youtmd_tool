@@ -43,6 +43,7 @@ type
     FOcrProcess:TProcess;
     FLive:TLiveController;
     FOcrResult,FOcrLog:string;
+    FOcrTarget:TOCRCaptureTarget;
     FOcrStarted:QWord;
     FLiveReady,FClosing:Boolean;
     FLivePageState:TLivePageState;FLiveStatusText:string;
@@ -71,6 +72,7 @@ type
     procedure ReselectLiveRegion;
     function MakeBar(const Title:string; Height:Integer):TForm;
   protected
+    function OCRPending:Boolean;
     procedure StartOCR(Image:TBitmap);virtual;
     procedure PresentOCRResult(UserInitiated:Boolean);
     procedure CompleteOCRResult(const Text:string);
@@ -264,7 +266,7 @@ begin
    try
     Action:=Selector.Execute(R,Image);
     try
-     if Action=caEdit then Selector.EditSelection(Image,@ScreenshotCommand,@FinishScreenshot,InteractiveSessionWindows)
+     if Action in[caEdit,caOcr]then Selector.EditSelection(Image,@ScreenshotCommand,@FinishScreenshot,InteractiveSessionWindows,Action=caOcr)
      else if Action=caPin then begin FinishScreenshot(caPin,Image);ShowScreenshotAt(Image,Types.Point(R.Left,R.Top),@ScreenshotCommand,InteractiveSessionWindows);end
      else if Action<>caNone then begin
        if Action=caCopy then FinishScreenshot(caCopy,Image);
@@ -297,8 +299,12 @@ begin
       caCopy:WriteScreenshotClipboard(Image);
       caSave:FinishScreenshot(caSave,Image);
       caOcr:StartOCR(Image);
+      caOcrText:begin FOcrMemo.Text:=ScreenshotRecognizedText(Image);PresentOCRResult(True);end;
     end;
-  except on E:Exception do Notify(E.Message); end;
+  except on E:Exception do begin
+    if Action=caOcr then FailScreenshotOCR(ScreenshotOCRTarget(Image));
+    Notify(E.Message);
+  end;end;
 end;
 procedure TDesktopTools.WriteScreenshotClipboard(Image:TBitmap);
 begin Clipboard.Assign(Image);end;
@@ -361,11 +367,21 @@ begin
   FOcrMemo.Text:=Text;
   PresentOCRResult(False);
 end;
+function TDesktopTools.OCRPending:Boolean;
+begin Result:=Assigned(FOcrProcess);end;
 procedure TDesktopTools.StartOCR(Image:TBitmap);
-var Session,ImagePath:string;
+var Session,ImagePath:string;Target:TOCRCaptureTarget;
 begin
-  if Assigned(FOcrProcess) and FOcrProcess.Running then begin PresentOCRResult(True); Exit; end;
+  Target:=ScreenshotOCRTarget(Image);
+  if Assigned(FOcrProcess) and FOcrProcess.Running then begin
+    if Target.Window=0 then PresentOCRResult(True)
+    else if(Target.Instance<>FOcrTarget.Instance)or(Target.Revision<>FOcrTarget.Revision)then begin
+      FailScreenshotOCR(Target);Notify(Tr('正在识别另一张截图，请稍候。'));
+    end;
+    Exit;
+  end;
   if not OcrComponentsReady then raise Exception.Create(Tr('请先到截屏设置点击“安装 / 修复组件”。'));
+  FOcrTarget:=Target;
   FreeAndNil(FOcrProcess); Session:=NewSessionDirectory('ocr');
   ImagePath:=Session+'\capture.png'; FOcrResult:=Session+'\result.json'; SavePNG(Image,ImagePath);
   FOcrLog:=''; FOcrProcess:=TProcess.Create(nil); FOcrProcess.Executable:=PythonPath;
@@ -374,34 +390,46 @@ begin
   FOcrProcess.Parameters.Add('ocr'); FOcrProcess.Parameters.Add('--image'); FOcrProcess.Parameters.Add(ImagePath);
   FOcrProcess.Parameters.Add('--result'); FOcrProcess.Parameters.Add(FOcrResult);
   FOcrProcess.Execute; FOcrStarted:=GetTickCount64;
-  FOcrMemo.Text:=Tr('正在使用 PP-OCR 提取文本，请稍候…'); PresentOCRResult(True);
+  if Target.Window=0 then begin
+    FOcrMemo.Text:=Tr('正在使用 PP-OCR 提取文本，请稍候…');PresentOCRResult(True);
+  end;
 end;
 procedure TDesktopTools.PollOCR;
-var Data:TJSONData; O:TJSONObject;ResultText:string;
+var Data:TJSONData; O:TJSONObject;ResultText:string;Succeeded:Boolean;
 begin
   if not Assigned(FOcrProcess) then Exit; DrainProcess(FOcrProcess,FOcrLog);
   if FOcrProcess.Running then
   begin
-    if GetTickCount64-FOcrStarted>120000 then begin FOcrProcess.Terminate(1); CompleteOCRResult(Tr('识别超时，请重新尝试。')); end;
+    if GetTickCount64-FOcrStarted>120000 then begin
+      FOcrProcess.Terminate(1);FailScreenshotOCR(FOcrTarget);
+      if FOcrTarget.Window=0 then CompleteOCRResult(Tr('识别超时，请重新尝试。'));
+    end;
     Exit;
   end;
+  Succeeded:=False;
   try
     if FileExists(FOcrResult) then
     begin
       Data:=ReadJSONFile(FOcrResult);
       try
+        if not(Data is TJSONObject)then raise Exception.Create(Tr('识别组件未生成结果。'));
         O:=TJSONObject(Data);
         if O.Get('ok',False) then
         begin
           ResultText:=O.Get('text','');
+          Succeeded:=ResultText<>'';
           if ResultText='' then ResultText:=Tr('未识别到文本。可以重新截取更清晰的区域。');
+          if FOcrTarget.Window<>0 then ApplyScreenshotOCR(FOcrTarget,O);
         end
         else ResultText:=Tr('识别失败：')+O.Get('error',Tr('未知错误'));
       finally Data.Free; end;
     end
     else ResultText:=Tr('识别组件未生成结果。')+LineEnding+FOcrLog;
-  except on E:Exception do ResultText:=Tr('读取识别结果失败：')+E.Message; end;
-  CompleteOCRResult(ResultText);
+  except on E:Exception do begin Succeeded:=False;ResultText:=Tr('读取识别结果失败：')+E.Message;end;end;
+  // Inline extraction must not overwrite text the user is editing in an
+  // already-open result window, or raise that unrelated window on completion.
+  if FOcrTarget.Window=0 then CompleteOCRResult(ResultText);
+  if FailScreenshotOCR(FOcrTarget)and not Succeeded then Notify(ResultText);
   FreeAndNil(FOcrProcess);
   SysUtils.DeleteFile(ExtractFilePath(FOcrResult)+'capture.png'); SysUtils.DeleteFile(FOcrResult);
   RemoveDir(ExtractFileDir(FOcrResult));
