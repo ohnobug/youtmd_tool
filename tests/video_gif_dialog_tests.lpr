@@ -7,7 +7,7 @@ uses Interfaces,Forms,Classes,SysUtils,Types,Math,Windows,ActiveX,Controls,
 type
  TMovieFixture=class(TThread)
  public Path,Error:string;protected procedure Execute;override;end;
-var Base,Profile,OldLocal,Source:string;Checks:Integer;Form:TVideoGIFDialog;
+var Base,Profile,OldLocal,Source,FirstGIF:string;Checks:Integer;Form:TVideoGIFDialog;
  Fixture:TMovieFixture;Options:TVideoGIFOptions;Error:string;
  Status:TVideoGIFStatus;MS,SavedTime:Int64;Prefs:TVideoGIFPreferences;Host,Embedded:TForm;ActivationHook:HHOOK;
 
@@ -178,7 +178,7 @@ begin
     else Check(Measure.Canvas.TextWidth(Caption)<=C.Width-4,LanguageCodes[Language]+' '+C.Name+' translated caption fits without clipping');
    end;
    SavePreview('dialog-'+LanguageCodes[Language]);
-   Edit('GIFOutput').Text:=Base+'\locale-'+LanguageCodes[Language]+'.gif';Button('GIFExport').Click;
+   Edit('GIFOutput').Text:=Base+'\locale-'+LanguageCodes[Language];ForceDirectoriesUTF8(Edit('GIFOutput').Text);Button('GIFExport').Click;
    Measure.Canvas.Font.Assign(Button('GIFClose').Font);
    Check(Measure.Canvas.TextWidth(Button('GIFClose').Caption)<=Button('GIFClose').Width-16,
     LanguageCodes[Language]+' active cancel action expands into the hidden Open-folder space');
@@ -210,7 +210,7 @@ begin
    Check(Form.PopupParent=Host,'embedded recording-page owner resolves to the actual top-level window');
    Check((Form.SourceInfo.Width=160)and(Form.SourceInfo.Height=90)and(Form.SourceInfo.DurationMS>=1999),'dialog reads actual dimensions and duration');
    Check((Edit('GIFWidth').Text='160')and(Edit('GIFHeight').Text='90'),'initial saved width never unintentionally enlarges the source');
-   Check(Edit('GIFOutput').Text=Base+'\源 视频 (2).gif','default output avoids an existing file with an automatic suffix');
+   Check(Edit('GIFOutput').Text=Base,'default output shows only the source folder');
    Check(UniqueColors(Form.PreviewFrame)<=128,'default GIF preview really applies the persisted 128-color quantizer');
    Check((not Form.Visible)and ForegroundIsExternal,'fixture remains hidden and does not activate a user-facing window');
    Check((Combo('GIFFPS').Items.IndexOf('1')>=0)and(Combo('GIFFPS').Items.IndexOf('2')>=0),'small-file one and two FPS choices are available');
@@ -235,13 +235,16 @@ begin
    TV16CheckBox(Form.FindComponent('GIFEffect')).Checked:=False;TickFor(160);
    Check(UniqueColors(Form.PreviewFrame)>128,'original-video toggle displays actual unquantized decoded source pixels');
    TV16CheckBox(Form.FindComponent('GIFEffect')).Checked:=True;WaitSize(80,45);
-   Edit('GIFOutput').Text:=Base+'\missing\result.gif';Button('GIFExport').Click;
+   Edit('GIFOutput').Text:=Base+'\missing';Button('GIFExport').Click;
    Check(Form.ExportStatus.State=gsIdle,'invalid output folder is rejected before starting a job');
-   Edit('GIFOutput').Text:=Base+'\源 视频.gif';Button('GIFExport').Click;
-   Check((Form.ExportStatus.State=gsIdle)and(FileText(Base+'\源 视频.gif')='preserve existing GIF'),'manual existing output is refused without overwriting it');
-   Edit('GIFOutput').Text:=Base+'\export.gif';Button('GIFExport').Click;
+   ForceDirectoriesUTF8(Base+'\源 视频 (2).gif');
+   Edit('GIFOutput').Text:=Base;Button('GIFExport').Click;
    Check(not Button('GIFExport').Enabled and Edit('GIFOutput').ReadOnly,'active export freezes output and options to keep the actual job stable');
    Status:=WaitExport;Check(Status.State=gsSucceeded,'real dialog export completes: '+Status.Error);CheckGIF(Status.OutputPath);
+   Check((Status.OutputPath=Base+'\源 视频 (3).gif')and(FileText(Base+'\源 视频.gif')='preserve existing GIF'),'automatic filename skips existing files and folders without overwriting');
+   FirstGIF:=FileText(Status.OutputPath);Button('GIFExport').Click;Status:=WaitExport;
+   Check((Status.State=gsSucceeded)and(Status.OutputPath=Base+'\源 视频 (4).gif'),'export again in the same dialog automatically increments the sequence');CheckGIF(Status.OutputPath);
+   Check((FileText(Base+'\源 视频 (3).gif')=FirstGIF)and(Edit('GIFOutput').Text=Base),'repeat export preserves the previous GIF and keeps the folder selection');
    Check(Button('GIFOpenFolder').Visible,'successful export exposes the actual output folder action');
    Prefs:=LoadVideoGIFPreferences;Check((Prefs.Width=80)and(Prefs.FPS=10)and(Prefs.Colors=64)and not Prefs.Dither and Prefs.Loop,'explicit export saves only reusable GIF preferences');
    CheckLayout(96);CheckLayout(144);CheckLayout(192);
@@ -249,8 +252,8 @@ begin
    Form:=TVideoGIFDialog.CreateForVideo(nil,Source);WaitReady;
    Check((Edit('GIFStart').Text='00:00:00.000')and(Edit('GIFEnd').Text=FormatVideoGIFTime(Form.SourceInfo.DurationMS)),'each source resets clip bounds instead of reusing an old trim');
    Edit('GIFWidth').Text:='640';Combo('GIFFPS').ItemIndex:=Combo('GIFFPS').Items.IndexOf('50');
-   Edit('GIFOutput').Text:=Base+'\cancel.gif';Button('GIFExport').Click;Form.RequestClose;
-   CloseForm;Check(not FileExistsUTF8(Base+'\cancel.gif'),'closing immediately cancels an in-flight conversion without publishing partial output');
+   Edit('GIFOutput').Text:=Base+'\cancel';ForceDirectoriesUTF8(Edit('GIFOutput').Text);Button('GIFExport').Click;Form.RequestClose;
+   CloseForm;Check(not FileExistsUTF8(Base+'\cancel\源 视频.gif'),'closing immediately cancels an in-flight conversion without publishing partial output');
    Form:=TVideoGIFDialog.CreateForVideo(nil,Base+'\not-a-video.mp4');TickFor(180);
    Check(not Form.SourceReady and not Button('GIFExport').Enabled,'decoder failure leaves export unavailable and a closeable dialog');CloseForm;
    CheckLanguages;

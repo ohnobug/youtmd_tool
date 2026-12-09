@@ -1,6 +1,6 @@
 # Youtmd · Native Windows desktop tools
 
-Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.1.5**, available from the official website and GitHub Releases. The source repository is `youtmd_tool`.
+Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.1.6**, available from the official website and GitHub Releases. The source repository is `youtmd_tool`.
 
 Official website: [https://youtmd.com](https://youtmd.com)
 
@@ -12,17 +12,17 @@ Ongoing development and test updates use the `dev` branch.
 
 New sharing configurations prefer local `192.168.*` addresses, then `172.16–31.*`, `10.*`, other valid IPv4 addresses, the all-interface listener `0.0.0.0`, and loopback. Explicitly saved choices are retained.
 
-## Download 1.1.5
+## Download 1.1.6
 
-Downloads are provided on the official website and [GitHub Releases](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.5). Development continues on the dev branch.
+Downloads are provided on the official website and [GitHub Releases](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.6). Development continues on the dev branch.
 
 | Download | Contents |
 | --- | --- |
-| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.1.5-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
-| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.1.5-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
+| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.1.6-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
+| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.1.6-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
-Version 1.1.5 uses `Youtmd.exe` and a red and white Y logo. Extract the complete archive before running.
+Version 1.1.6 uses `Youtmd.exe` and an original stacked-window and sparkle image logo. Extract the complete archive before running.
 
 The lightweight ZIP includes SRS for offline desktop streaming; only the installed OCR runtime and weights are omitted. A live-stream access key may be left blank to use the root URL. Clearing, saving, copying or starting never generates a key automatically; use **Random** explicitly when needed.
 
@@ -79,11 +79,11 @@ Build on Windows x64 with Lazarus 4.8 / FPC 3.2.2:
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.1.5'
+.\package-release.ps1 -Version '1.1.6'
 # Optional complete offline runtime:
-.\package-release.ps1 -Version '1.1.5' -FullRuntime
+.\package-release.ps1 -Version '1.1.6' -FullRuntime
 # Compatible NoOCR alias: includes SRS, same installed components as Lite:
-.\package-release.ps1 -Version '1.1.5' -NoOCR
+.\package-release.ps1 -Version '1.1.6' -NoOCR
 ```
 
 The default tests use synthetic images and isolated offscreen hosts; they do not replace system cursors or attach test clocks to Explorer. Legacy desktop-capture, system-cursor and Explorer checks require the explicit `-Test -InteractiveEffects` option and an idle test desktop. Production units and synthetic-capture test units are built separately.

@@ -50,7 +50,7 @@ end;
 constructor TCaptureEditOverlay.CreateOverlay(Editor:TForm;Source:TBitmap;const Area:TRect);
 begin
   inherited CreateNew(Editor);Name:='CaptureEditOverlay';
-  BorderStyle:=bsNone;ShowInTaskbar:=stNever;FormStyle:=fsStayOnTop;
+  BorderStyle:=bsNone;ShowInTaskbar:=stNever;FormStyle:=fsSystemStayOnTop;
   Scaled:=False;Position:=poDesigned;PopupMode:=pmExplicit;PopupParent:=Editor;
   Color:=clBlack;DoubleBuffered:=False;OnPaint:=@PaintBackdrop;OnMouseDown:=@FocusEditor;
   if Source<>nil then FBackdrop:=DimScreenshotBackdrop(Source);

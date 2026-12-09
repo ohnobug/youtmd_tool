@@ -18,7 +18,7 @@ type
  end;
 var Frame,Recording:TFrame;Main:TForm;Previous,Base:string;Checks,I,NativePositions:Integer;
  MessageHook,ActivationHook:HHOOK;Origin:TPoint;Foreground:HWND;O:TJSONObject;ActivationRequests:Integer;
- Driver:TDriver;
+ Driver:TDriver;ForcedActivationRequests,BeforeForced:Integer;
 const ProcName='OWC.LiveFrameIsolation.NativeProc';
 function TFrame.PointerPosition:TPoint;begin Result:=PointerAt;end;
 function TFrame.PointerButtonsDown:Boolean;begin Result:=False;end;
@@ -127,7 +127,13 @@ begin
    SendMessage(Frame.Handle,WM_SYSCOMMAND,SC_MINIMIZE,0);Outline('native minimize command is refused for the live outline');
    SendMessage(Frame.Toolbar.Handle,WM_SYSCOMMAND,SC_MINIMIZE,0);
    Check(not IsIconic(Frame.Toolbar.Handle),'live toolbar refuses a native minimize command');
-   ShowWindow(Frame.Handle,SW_SHOWMINNOACTIVE);Frame.EnsureLiveWindowOrder;Outline('direct nonactivating native minimization is repaired without replacing the frame');
+   // Windows itself may request activation while forcibly minimizing a tool
+   // window. Count that injected action separately from our recovery path.
+   BeforeForced:=ActivationRequests;ShowWindow(Frame.Handle,SW_SHOWMINNOACTIVE);
+   ForcedActivationRequests:=ActivationRequests-BeforeForced;
+   BeforeForced:=ActivationRequests;Frame.EnsureLiveWindowOrder;
+   Check(ActivationRequests=BeforeForced,'repairing externally forced minimization requests no activation');
+   Outline('direct nonactivating native minimization is repaired without replacing the frame');
    SetWindowPos(Frame.Handle,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
    Check(not Topmost(Frame),'fixture can reproduce external native topmost loss');
    Pump(140);Outline('the live watchdog repairs actual topmost loss even when auto-hide is off');
@@ -158,15 +164,16 @@ begin
    NativePositions:=0;for I:=1 to 100 do Frame.EnsureLiveWindowOrder;
    Check(NativePositions=0,'steady state with a visible annotation canvas also performs zero native positioning');
    Main.Show;Main.Hide;ShowWindow(Application.Handle,SW_HIDE);Pump(140);Outline('hiding the workspace and application proxy cannot hide the live outline');
-   Check(ActivationRequests=0,'live display and all visibility/minimize recovery make zero native activation requests');
+   Check(ActivationRequests=ForcedActivationRequests,'live display and all visibility/minimize recovery make zero native activation requests');
    Frame.HidePicker;Pump(140);Frame.EnsureLiveWindowOrder;
    Check(not IsWindowVisible(Frame.Handle)and not IsWindowVisible(Frame.Toolbar.Handle)and not IsWindowVisible(Frame.ResizeGrip.Handle),'explicit HidePicker disables protection and remains hidden after watchdog intervals');
    Check(not IsWindowVisible(Frame.Overlay.Handle)and not IsWindowVisible(Frame.Overlay.Tools.Handle),'explicit session hide also removes the canvas and never revives its tools');
    Frame.RestoreVisibility;Outline('explicit restoration starts a fresh live visibility lease');Frame.HidePicker;
    Recording:=TFrame.CreatePicker(Types.Rect(100,100,740,460),'开始录屏',False);Recording.ShowPicker;
-   Check(Recording.FormStyle=fsNormal,'recording still honors its saved topmost=false preference');
-   Recording.PopupMenu.OnPopup(Recording.PopupMenu);Check(Item(Recording.PopupMenu.Items,12).Enabled,'recording retains its editable topmost menu');
-   Recording.Hide;Check(not IsWindowVisible(Recording.Handle),'recording Hide remains unaffected by live-only protection');
+   Check(Recording.FormStyle=fsSystemStayOnTop,'recording ignores legacy topmost=false and uses the same system-topmost protection');
+   Recording.PopupMenu.OnPopup(Recording.PopupMenu);Check(not Item(Recording.PopupMenu.Items,12).Enabled,'recording cannot disable its persistent capture outline topmost state');
+   Recording.Hide;Check(IsWindowVisible(Recording.Handle),'recording capture outline rejects unintended Hide during its visibility lease');
+   Recording.HidePicker;Check(not IsWindowVisible(Recording.Handle),'explicit recording teardown releases the visibility lease');
    Check(GetForegroundWindow=Foreground,'all native recovery paths preserve the user foreground window');
    Check(TestApplicationWindowIsolated,'test application proxy has no taskbar eligibility');
    WriteLn('PASS ',Checks,' live-frame system-topmost and lifecycle checks');

@@ -132,7 +132,7 @@ begin
       for I:=1 to 8 do
       begin
         R:=AdjustRegion(Types.Rect(-500,100,-100,400),D,I,4000,-4000);
-        Check((R.Right-R.Left>=192)and(R.Bottom-R.Top>=100)and(R.Left>=D.Left)and(R.Top>=D.Top)and(R.Right<=D.Right)and(R.Bottom<=D.Bottom),'resize grip '+IntToStr(I)+' respects size and desktop bounds');
+        Check((R.Right-R.Left>=2)and(R.Bottom-R.Top>=2)and(R.Left>=D.Left)and(R.Top>=D.Top)and(R.Right<=D.Right)and(R.Bottom<=D.Bottom),'resize grip '+IntToStr(I)+' respects recorder minimum size and desktop bounds');
       end;
     finally Picker.Free; Driver.Free; end;
     C:=LoadConfig; Settings:=TClockSettingsForm.CreateSettings(nil,C);

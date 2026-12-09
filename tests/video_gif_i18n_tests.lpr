@@ -5,7 +5,7 @@ uses Classes,SysUtils,Windows,AppLanguage,NativeVideoReader,VideoGIF,
 type TCancel=class function Cancelled:Boolean;end;
 const UIWords:array[0..23]of string=(
  '转为 GIF','转换为 GIF…','GIF 效果','开始时间','结束时间','宽度','高度','帧率',
- '颜色（画质）','抖动','循环播放','输出文件','另存为…','打开文件夹','导出 GIF',
+ '颜色（画质）','抖动','循环播放','输出文件夹','选择目录','打开文件夹','导出 GIF',
  '取消导出','再次导出','播放','暂停','就绪','正在导出…','正在取消…','导出完成','已取消导出');
 var Checks,I:Integer;L:TAppLanguage;Value,Error,Expected,Source,MissingPath:string;
  Info:TNativeVideoInfo;Options:TVideoGIFOptions;Reader:TNativeVideoReader;Cancel:TCancel;

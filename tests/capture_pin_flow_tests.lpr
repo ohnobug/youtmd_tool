@@ -144,9 +144,12 @@ begin
     Check((Editor.Left=10100)and(Editor.Top=10080)and not Tools.Visible,'committing a pin preserves position and folds the capture toolbar');
     Menu.OnPopup(Menu);Check(not PinItem.Visible and not FindMenu(Menu.Items,'显示工具栏').Checked,'fixed image exposes its resting menu rather than a second pin action');
     Check(Commands.Count=0,'pinning never copies or calls OCR');
+    Commands.FailCopy:=True;K:=Commands.Notices;Picture.OnDblClick(Picture);Application.ProcessMessages;
+    Check((Commands.Count=0)and(Commands.Notices=K+1)and not Commands.LastSuccess and IsWindow(EditorHandle),'failed double click keeps the pinned image available for retry');
+    Commands.FailCopy:=False;
     Picture.OnDblClick(Picture);
-    Check((Commands.Count=1)and(Commands.Action=caCopy)and IsWindow(EditorHandle),'double click on an already pinned image copies and keeps it');
-    Editor.Close;CheckReleased;
+    Check((Commands.Count=1)and(Commands.Action=caCopy),'double click on an already pinned image copies exactly once');
+    CheckReleased;
    end;
    OpenEditor;FindButton(Editor,'提取文本').Click;
    Check((Commands.Count=1)and(Commands.Action=caOcr)and IsWindow(EditorHandle),'OCR is explicit and keeps the temporary edit available');

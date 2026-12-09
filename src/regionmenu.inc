@@ -224,7 +224,7 @@ Begin
   FAdjustItem.Enabled := Editable;
   FDelayItem.Enabled := Editable;
   FTopItem.Checked := FormStyle in[fsStayOnTop,fsSystemStayOnTop];
-  FTopItem.Enabled := not FIsLive;
+  FTopItem.Enabled := False;
   FShowItem.Checked := FHeaderHidden;
   FHideItem.Checked := FHideWorkspace;
   Checks(FMenu.Items);
@@ -264,23 +264,7 @@ Begin
     11: Action(rcSnapshot);
     12:
         Begin
-          if FIsLive then begin EnsureLiveWindowOrder;Exit;end;
-          If FormStyle=fsStayOnTop Then
-            Begin
-              FormStyle := fsNormal;
-              FHeader.FormStyle := fsNormal;
-            End
-          Else
-            Begin
-              FormStyle := fsStayOnTop;
-              FHeader.FormStyle := fsStayOnTop;
-            End;
-          If FOverlay<>Nil Then
-            Begin
-              FOverlay.FormStyle := FormStyle;
-              FOverlay.Tools.FormStyle := FormStyle;
-            End;
-          SetRegion(FRegion);
+          EnsureLiveWindowOrder;
         End;
     20: CopyLiveClicked(Self);
     21: Action(rcOutputFolder);

@@ -2,7 +2,7 @@ unit ScreenSelector;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
 uses AppLanguage, Classes, SysUtils, Math, Types, Windows, Forms, Controls, Graphics,
-  StdCtrls, ExtCtrls, LCLType, LCLIntf, Clipbrd, FPImage, IntfGraphics, PopupPlacement, DesktopHost,WindowCaptureTarget,fpjson,CopyFeedback,NativeClipboardText;
+  StdCtrls, ExtCtrls, LCLType, LCLIntf, LMessages, Clipbrd, FPImage, IntfGraphics, PopupPlacement, DesktopHost,WindowCaptureTarget,fpjson,CopyFeedback,NativeClipboardText;
 type
   TCaptureAction = (caNone, caCopy, caSave, caOcr, caPin, caRegion, caEdit, caOcrText);
   TOCRCaptureTarget=record Window:HWND;Instance,Revision:QWord;end;
@@ -25,6 +25,7 @@ type
     FInspectorTimer:TTimer;
     FPointer:TPoint;
     FInspect,FHex,FShiftHeld,FCopyHeld:Boolean;
+    FSelectionSession:Boolean;
     procedure PollInspector(Sender:TObject);
     procedure PaintInspector;
     procedure PaintScreen(Sender: TObject);
@@ -36,6 +37,10 @@ type
     procedure PositionTools;
     function CornerAt(X,Y: Integer): Integer;
     procedure UpdateWindowTarget(X,Y:Integer);
+  protected
+    procedure CreateWnd;override;
+    procedure SetVisible(Value:Boolean);override;
+    procedure WndProc(var Message:TLMessage);override;
   public
     constructor CreateSelector(Mode:TSelectMode;Source:TBitmap=nil;SourceX:Integer=0;SourceY:Integer=0);
     destructor Destroy; override;
@@ -64,7 +69,44 @@ procedure ShowScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreensh
 procedure EditScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;ShowNow:Boolean=True);overload;
 procedure EditScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;ShowNow:Boolean;DesktopSource:TBitmap;const DesktopOrigin:TPoint);overload;
 implementation
-uses LMessages, Buttons, Dialogs, Menus, ImageEditor, ImageShadow, PixelInspector, CaptureIcons,ActionShortcuts,ImageToolbarPlacement,V16Style,CaptureEditOverlay,AnnotationCursor,CaptureSelectionChrome,ScreenshotQRDialog,OCRTextLayer,I18nUI,NativeErrors;
+uses Buttons, Dialogs, Menus, ImageEditor, ImageShadow, PixelInspector, CaptureIcons,ActionShortcuts,ImageToolbarPlacement,V16Style,CaptureEditOverlay,AnnotationCursor,CaptureSelectionChrome,ScreenshotQRDialog,OCRTextLayer,I18nUI,NativeErrors;
+
+function InstallSelectorSubclass(W:HWND;Callback:Pointer;ID,Data:PtrUInt):BOOL;stdcall;
+external 'comctl32.dll' name 'SetWindowSubclass';
+function RemoveSelectorSubclass(W:HWND;Callback:Pointer;ID:PtrUInt):BOOL;stdcall;
+external 'comctl32.dll' name 'RemoveWindowSubclass';
+function DefaultSelectorSubclass(W:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM):LRESULT;stdcall;
+external 'comctl32.dll' name 'DefSubclassProc';
+function SelectorSurfaceProc(W:HWND;Msg:UINT;WP:WPARAM;LP:LPARAM;ID,Data:PtrUInt):LRESULT;stdcall;
+var Selector:TScreenSelector;
+begin
+ Selector:=TScreenSelector(Pointer(Data));
+ if Selector.FSelectionSession and(Selector.ModalResult=mrNone)and
+   (Msg=WM_SYSCOMMAND)and((WP and $fff0)=SC_MINIMIZE)then Exit(0);
+ if Msg=WM_NCDESTROY then begin RemovePropW(W,'OffWorkCountdown.CaptureHelper');RemoveSelectorSubclass(W,@SelectorSurfaceProc,ID);end;
+ Result:=DefaultSelectorSubclass(W,Msg,WP,LP);
+end;
+procedure TScreenSelector.CreateWnd;
+begin
+ inherited CreateWnd;
+ SetWindowLongPtrW(Handle,GWL_EXSTYLE,(GetWindowLongPtrW(Handle,GWL_EXSTYLE)or WS_EX_TOOLWINDOW)and not WS_EX_APPWINDOW);
+ SetWindowLongPtrW(Handle,GWLP_HWNDPARENT,0);
+ SetPropW(Handle,'OffWorkCountdown.CaptureHelper',1);
+ InstallSelectorSubclass(Handle,@SelectorSurfaceProc,1,PtrUInt(Self));
+end;
+procedure TScreenSelector.SetVisible(Value:Boolean);
+begin
+ if FSelectionSession and(ModalResult=mrNone)and not Value and not(csDestroying in ComponentState)then Exit;
+ inherited SetVisible(Value);
+end;
+procedure TScreenSelector.WndProc(var Message:TLMessage);
+begin
+ if FSelectionSession and(ModalResult=mrNone)and not(csDestroying in ComponentState)then begin
+  if(Message.Msg=WM_WINDOWPOSCHANGING)and(Message.LParam<>0)then
+   PWindowPos(Message.LParam)^.flags:=PWindowPos(Message.LParam)^.flags and not SWP_HIDEWINDOW;
+ end;
+ inherited WndProc(Message);
+end;
 
 const CaptureToolbarWidth=456;CaptureToolbarHeight=112;
 type
@@ -105,7 +147,7 @@ type
     procedure PaintMove(Sender:TObject; Shift:TShiftState; X,Y:Integer);
     procedure PaintUp(Sender:TObject; Button:TMouseButton; Shift:TShiftState; X,Y:Integer);
     procedure CopyDoubleClick(Sender:TObject);
-    procedure CopyImage;
+    procedure CopyImage(CloseAfter:Boolean=False);
     function CompleteCapture(CaptureAction:TCaptureAction):Boolean;
     procedure CommitPin(DeferOverlay:Boolean=False);
     function SourcePoint(X,Y:Integer):TPoint;
@@ -270,7 +312,7 @@ begin
   end;
   if(FDesktop=nil)or(FDesktop.Width<=0)or(FDesktop.Height<=0)then Exit;
   FDimmed:=CreateSelectionShade(FDesktop);
-  BorderStyle := bsNone; ShowInTaskbar := stNever; FormStyle := fsStayOnTop;
+  BorderStyle := bsNone; ShowInTaskbar := stNever; FormStyle := fsSystemStayOnTop;
   Scaled := False; Position := poDesigned; KeyPreview := True; DoubleBuffered := True;
   SetBounds(FBounds.Left,FBounds.Top,FDesktop.Width,FDesktop.Height);
   Cursor := crCross; Font.Name := 'Microsoft YaHei UI'; Font.Size := 10;
@@ -294,7 +336,7 @@ end;
 procedure TScreenSelector.UpdateWindowTarget(X,Y:Integer);
 var Target:TCaptureWindowTarget;R:TRect;
 begin
- if(FMode<>smScreenshot)or FDragging or FSelected then Exit;
+ if FDragging or FSelected then Exit;
  Target:=FindCaptureWindowAt(Types.Point(X+FBounds.Left,Y+FBounds.Top),Handle);
  if Target.Window<>0 then begin
   R:=Target.Bounds;OffsetRect(R,-FBounds.Left,-FBounds.Top);
@@ -322,7 +364,7 @@ begin
     Exit;
   end;
   if Button<>mbLeft then Exit;
-  UpdateWindowTarget(X,Y);FWindowClick:=(FMode=smScreenshot)and not FSelected and(FHoverTarget.Window<>0);
+  UpdateWindowTarget(X,Y);FWindowClick:=not FSelected and(FHoverTarget.Window<>0);
   FClickTarget:=FHoverTarget.Bounds;
   FCorner:=CornerAt(X,Y);
   FMoving:=FSelected and (FCorner=0) and Types.PtInRect(FSelection,Types.Point(X,Y));
@@ -394,9 +436,10 @@ procedure TScreenSelector.PaintScreen(Sender:TObject);
 var R,HintRect:TRect; S:string; P:TPoint;
 begin
   Canvas.Draw(0,0,FDimmed);
-  if(FMode=smScreenshot)and not FSelected and not FDragging and(FHoverTarget.Window<>0)then begin
+  if not FSelected and not FDragging and(FHoverTarget.Window<>0)then begin
     Canvas.CopyRect(FHoverTarget.Bounds,FDesktop.Canvas,FHoverTarget.Bounds);
     Canvas.Brush.Style:=bsClear;Canvas.Pen.Color:=clRed;Canvas.Pen.Width:=2;Canvas.Rectangle(FHoverTarget.Bounds);Canvas.Brush.Style:=bsSolid;
+    R:=FHoverTarget.Bounds;DrawCaptureSize(Canvas,R,ClientRect,R.Right-R.Left,R.Bottom-R.Top,96);
   end;
   if FSelected or FDragging then
   begin
@@ -408,8 +451,8 @@ begin
   OffsetRect(HintRect,-FBounds.Left,-FBounds.Top);
   case FMode of
     smScreenshot:S:=Tr('拖动框选 · 松开后编辑 · 双击复制 · ')+EditorShortcutCaption(eaPin)+Tr(' 贴到屏幕 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
-    smRecording:S:=Tr('拖动框选录屏区域，松开后调整区域框 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
-    smLive:S:=Tr('拖动框选直播区域，松开后调整区域框 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
+    smRecording:S:=Tr('单击选择窗口 · 拖动框选录屏区域 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
+    smLive:S:=Tr('单击选择窗口 · 拖动框选直播区域 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
   end;
   if (FMode=smLive) and FSelected and not FStartLive.Visible then S:=Tr('请框选至少 100 × 44 的区域，再点击选框内的“开始推流”');
   Canvas.Brush.Color:=$00251B11; Canvas.Font.Color:=clWhite;
@@ -419,6 +462,13 @@ end;
 procedure TScreenSelector.PollInspector(Sender:TObject);
 var InspectNow,ShiftNow,CopyNow,NeedsPaint:Boolean; P:TPoint;
 begin
+  if FSelectionSession and(ModalResult=mrNone)and HandleAllocated then begin
+   if not IsWindowVisible(Handle)or IsIconic(Handle)then ShowWindow(Handle,SW_SHOWNOACTIVATE);
+   if(GetWindowLongPtrW(Handle,GWL_EXSTYLE)and WS_EX_TOPMOST)=0 then
+    SetWindowPos(Handle,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER);
+  end;
+  GetCursorPos(P);Dec(P.X,FBounds.Left);Dec(P.Y,FBounds.Top);
+  if not FDragging and not FSelected then UpdateWindowTarget(P.X,P.Y);
   if FMode<>smScreenshot then Exit;
   InspectNow:=EditorInspectorHeld(@InspectorKeyDown);ShiftNow:=EditorInspectorSubkeyDown(eaColorFormat,@InspectorKeyDown);
   CopyNow:=EditorInspectorSubkeyDown(eaColorCopy,@InspectorKeyDown);GetCursorPos(P);
@@ -492,10 +542,10 @@ function TScreenSelector.Execute(out Bounds:TRect; out Image:TBitmap):TCaptureAc
 begin
   Image:=nil;Bounds:=Types.Rect(0,0,0,0);Result:=caNone;
   if(FDesktop=nil)or(FDesktop.Width<=0)or(FDesktop.Height<=0)or(FInspectorTimer=nil)then Exit;
-  FInspectorTimer.Enabled:=FMode=smScreenshot;
+  FSelectionSession:=True;FInspectorTimer.Enabled:=True;
   try
     if ShowModal<>mrOK then Exit;
-  finally FInspectorTimer.Enabled:=False; end;
+  finally FSelectionSession:=False;FInspectorTimer.Enabled:=False; end;
   Hide;
   if(FSelection.Right<=FSelection.Left)or(FSelection.Bottom<=FSelection.Top)then Exit;
   Bounds:=FSelection; OffsetRect(Bounds,FBounds.Left,FBounds.Top);
@@ -510,7 +560,7 @@ constructor TRegionFrame.CreateFrame(const Bounds:TRect; FrameColor:TColor);
 var Outer,Inner:HRGN;
 begin
   inherited CreateNew(nil); FColor:=FrameColor;
-  BorderStyle:=bsNone; FormStyle:=fsStayOnTop; ShowInTaskbar:=stNever;
+  BorderStyle:=bsNone; FormStyle:=fsSystemStayOnTop; ShowInTaskbar:=stNever;PopupMode:=pmExplicit;PopupParent:=nil;
   Position:=poDesigned; Scaled:=False; OnPaint:=@PaintFrame;
   SetBounds(Bounds.Left-3,Bounds.Top-3,Bounds.Right-Bounds.Left+6,Bounds.Bottom-Bounds.Top+6);
   Outer:=CreateRectRgn(0,0,Width,Height); Inner:=CreateRectRgn(3,3,Width-3,Height-3);

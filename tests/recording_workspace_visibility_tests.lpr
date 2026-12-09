@@ -71,6 +71,7 @@ begin
  Check(Frame.Active and EqualRect(Frame.Region,Before),Detail+' preserves active recording and the exact ROI');
  Check((Driver.Starts=1)and(Driver.Stops=0)and(Driver.Cancels=0),Detail+' dispatches no restart, stop or cancel');
  Check(IsWindowVisible(Frame.Handle)and not IsIconic(Frame.Handle),Detail+' leaves the real capture outline visible');
+ Check((GetWindowLongPtrW(Frame.Handle,GWL_EXSTYLE)and WS_EX_TOPMOST)<>0,Detail+' keeps the capture outline system topmost');
  GetWindowRect(Frame.Handle,R);for N:=0 to Screen.MonitorCount-1 do
   Check(not IntersectRect(Overlap,R,Screen.Monitors[N].BoundsRect),Detail+' fixture remains wholly outside monitor '+IntToStr(N));
  if Drawing<>nil then Check((Frame.Overlay=Drawing)and(Drawing.PixelAt(2,2)=Pixel),Detail+' retains the same annotation canvas and pixels');
@@ -108,8 +109,18 @@ begin
    Frame:=TQuietFrame.CreatePicker(Types.Rect(100,100,740,460),'开始录屏',False);
    Frame.OnStart:=@Driver.Started;Frame.OnAction:=@Driver.Action;Frame.OnCancel:=@Driver.Cancelled;
    ActivationRequests:=0;Frame.ShowPicker;StartedRequests:=ActivationRequests;
+   Check(Frame.FormStyle=fsSystemStayOnTop,'recording uses system topmost rather than application-scoped topmost');
+   Check(GetWindow(Frame.Handle,GW_OWNER)=0,'recording outline has no workspace or application owner');
    WriteLn('INITIAL_FRAME_ACTIVATION_REQUESTS=',StartedRequests);Flush(Output);
    Frame.Start;Frame.UpdateSession('录制中 00:00','暂停',True,True);Before:=Frame.Region;
+   Frame.Hide;StateSurvives('unexpected LCL hide during recording');
+   ShowWindow(Frame.Handle,SW_HIDE);StateSurvives('unexpected native hide during recording');
+   SendMessageW(Frame.Handle,WM_SYSCOMMAND,SC_MINIMIZE,0);StateSurvives('native minimize request for capture outline');
+   ShowOwnedPopups(Workspace.Handle,False);ShowOwnedPopups(Application.Handle,False);
+   StateSurvives('native workspace and application popup hiding before recorder polling');
+   ActivationRequests:=0;SetWindowPos(Frame.Handle,HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);Pump(140);
+   StateSurvives('automatic recovery from native topmost loss');
+   Check(ActivationRequests=0,'visibility repair never activates capture UI or restores settings');
    ActivationRequests:=0;SessionTicks('暂停');WriteLn('POLL_ACTIVATION_REQUESTS=',ActivationRequests);Flush(Output);
    Check(ActivationRequests=0,'steady recording status polling makes zero native activation or foreground requests');
    Check(StartedRequests=0,'first capture-frame presentation also makes zero activation requests');
@@ -121,6 +132,7 @@ begin
    Check(DisplayedElapsed('100:00')and(ActivationRequests=0),'elapsed-width layout changes preserve drawing tools without activating them');
    SendMessageW(TButton(Workspace.FindComponent('WindowMinimize')).Handle,BM_CLICK,0,0);Pump(20);
    Check(Workspace.Visible and IsIconic(Workspace.Handle)and(Workspace.WindowState=wsMinimized),'the real titlebar minus action minimizes the active workspace');
+   StateSurvives('immediate workspace minimize before recorder status polling');
    ActivationRequests:=0;SessionTicks('暂停');
    Check(IsIconic(Workspace.Handle)and(Workspace.WindowState=wsMinimized),'recording polling leaves the settings window minimized');
    Check(ActivationRequests=0,'minimized workspace receives no repeated recording-toolbar activation');StateSurvives('titlebar minimize');
@@ -128,10 +140,12 @@ begin
    Check(IsWindowVisible(Workspace.Handle)and not IsIconic(Workspace.Handle),'a native taskbar-style restore can show the settings window normally');
    Frame.UpdateSession('已暂停 00:31','继续',True,True);SendMessageW(Workspace.Handle,WM_SYSCOMMAND,SC_MINIMIZE,0);Pump(20);
    Check(IsIconic(Workspace.Handle),'native/taskbar minimize also works while recording is paused');
+   StateSurvives('immediate paused workspace minimize before recorder status polling');
    ActivationRequests:=0;SessionTicks('继续');Check(IsIconic(Workspace.Handle)and(ActivationRequests=0),'paused recording polling respects native/taskbar minimization');StateSurvives('paused taskbar minimize');
    Workspace.ShowRestored;Pump(20);OldWorkspace:=Workspace.Handle;
    SendMessageW(TButton(Workspace.FindComponent('WindowClose')).Handle,BM_CLICK,0,0);Pump(70);
    Check((Workspace=nil)and not IsWindow(OldWorkspace),'the real titlebar close releases only the settings window');
+   StateSurvives('immediate workspace close before recorder status polling');
    ActivationRequests:=0;SessionTicks('暂停');Check(ActivationRequests=0,'recording polling does not reopen a closed settings window');StateSurvives('titlebar close');
    Item(Frame.PopupMenu.Items,34).Click;Check(not IsWindowVisible(Frame.Toolbar.Handle),'manual hide still hides only the capture toolbar');
    SessionTicks('暂停');Check(not IsWindowVisible(Frame.Toolbar.Handle),'status polling does not revive a manually hidden toolbar');StateSurvives('manual toolbar hide');

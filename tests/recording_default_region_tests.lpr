@@ -21,7 +21,7 @@ type
   procedure Started(Sender:TObject;const Bounds:TRect);
   procedure Action(Sender:TObject;Command:TRegionCommand);
  end;
-var Flow:TToolsFixture;Owner:TForm;Callbacks:TCallbacks;Original:TRegionPicker;
+var Flow:TToolsFixture;Owner:TForm;Callbacks:TCallbacks;Original,Small:TRegionPicker;
  Count,I,Before:Integer;Host:HWND;Base,OldProfile:string;R,Area,Saved,Expected:TRect;
  O:TJSONObject;Foreground:HWND;
 procedure Check(OK:Boolean;const Text:string);
@@ -111,6 +111,10 @@ begin
    end;
    SaveRegion('recording-frame',Types.Rect(999999,999999,1000799,1000449));R:=InitialRecordingFrameRegion;Area:=Screen.MonitorFromRect(R).WorkareaRect;
    Check(InArea(R,Area),'a removed or moved monitor cannot leave the restored recording frame offscreen');
+   Area:=Screen.PrimaryMonitor.WorkareaRect;Saved:=Types.Rect(Area.Left+40,Area.Top+40,Area.Left+240,Area.Top+140);
+   Small:=TRegionPicker.CreatePicker(Saved,'开始录屏',True);
+   try Check(EqualRect(Small.Region,Saved),'a selected 200x100 window is not enlarged to fit toolbar dimensions');finally Small.Free;end;
+   Check(EqualRect(FitFrameToArea(Saved,Area,640,360),Saved),'small HWND dimensions survive saved-region restoration exactly');
    R:=FitFrameToArea(Types.Rect(0,0,0,0),Types.Rect(-1920,-1080,0,0),640,360);Check(EqualRect(R,Types.Rect(-1280,-720,-640,-360)),'default geometry centers correctly on a synthetic negative-coordinate monitor');
    R:=FitFrameToArea(Types.Rect(-3000,200,-2200,650),Types.Rect(-1920,0,0,1040),640,360);Check(EqualRect(R,Types.Rect(-1920,200,-1120,650)),'saved size is retained while position clamps to a negative-coordinate monitor');
    R:=FitFrameToArea(Types.Rect(-10000,-10000,20000,20000),Types.Rect(100,50,900,650),640,360);Check(EqualRect(R,Types.Rect(100,50,900,650)),'oversized remembered region shrinks to the available work area');

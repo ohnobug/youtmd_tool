@@ -96,7 +96,7 @@ begin
  P:=Picture.ScreenToClient(Finish);Picture.OnMouseUp(Picture,mbLeft,[],P.X,P.Y);SyncGeometry;
 end;
 procedure CopyPixels;
-begin Picture.OnDblClick(Picture);end;
+begin MenuItem(0).Click;end;
 procedure CheckSourcePixels;
 begin
  CopyPixels;Check((Receiver.Action=caCopy)and(Receiver.Image.Width=200)and(Receiver.Image.Height=140),'resizing exports the original bitmap dimensions, never a recropped desktop');
@@ -148,9 +148,9 @@ begin
     Check(OCR.SelectedText='Hello测试','OCR selection retains Unicode text after display resizing');
     Check((OCR.Width=Pin.Width)and(OCR.Height=Pin.Height),'OCR text layer follows the resized pin without stealing image dimensions');
    finally Data.Free;end;
-   Button(2).Click;R:=Pin.BoundsRect;Before:=Receiver.Count;CopyPixels;
-   Check((Receiver.Count=Before+1)and EqualRect(Pin.BoundsRect,R)and IsWindow(Pin.Handle),'double click copies exactly once and leaves the resized pin in place');
-   ClosePin;
+   Button(2).Click;Before:=Receiver.Count;Picture.OnDblClick(Picture);
+   Pin:=nil;Tools:=nil;Picture:=nil;OCR:=nil;Application.ProcessMessages;Application.ProcessMessages;
+   Check((Receiver.Count=Before+1)and(Screen.FormCount=OldForms),'double click copies exactly once and releases the resized pin and toolbar');
    OpenPin;Click(80,65);Picture.OnMouseDown(Picture,mbLeft,[],80,65);Picture.OnMouseMove(Picture,[ssLeft],115,90);Picture.OnMouseUp(Picture,mbLeft,[],115,90);SyncGeometry;
    Check((Pin.Left=Initial.Left+35)and(Pin.Top=Initial.Top+25)and(Pin.Width=200)and(Pin.Height=140),'interior drag moves the entire pin rather than resizing or recropping');CheckSourcePixels;ClosePin;
    OpenPin(True);Check(ScreenshotEditingActive,'the existing screenshot-editing mode remains distinct');

@@ -9,12 +9,20 @@ var Bottom,Top,Helper:TForm;Source,Image:TBitmap;Selector:TSelectorFixture;Targe
 procedure Check(OK:Boolean;const Msg:string);
 begin Inc(Checks);if not OK then raise Exception.Create(Msg);WriteLn('PASS ',Msg);end;
 function TSelectorFixture.ShowModal:Integer;
-var P:TPoint;
+var P:TPoint;Style:PtrInt;WasEnabled:Boolean;Foreground:HWND;
 begin
+ Foreground:=GetForegroundWindow;HandleNeeded;WasEnabled:=Enabled;Enabled:=False;
+ Style:=GetWindowLongPtrW(Handle,GWL_EXSTYLE);SetWindowLongPtrW(Handle,GWL_EXSTYLE,Style or WS_EX_NOACTIVATE);
+ try Visible:=True;ShowWindow(Handle,SW_SHOWNOACTIVATE);
+ finally SetWindowLongPtrW(Handle,GWL_EXSTYLE,Style);Enabled:=WasEnabled;end;
+ Check((GetWindow(Handle,GW_OWNER)=0)and(FormStyle=fsSystemStayOnTop),'selection overlay is independent of the workspace and system topmost');
+ SendMessageW(Handle,WM_SYSCOMMAND,SC_MINIMIZE,0);Hide;ShowWindow(Handle,SW_HIDE);
+ Check(IsWindowVisible(Handle)and not IsIconic(Handle),'active screenshot/recording/live selection rejects native minimize and accidental hiding');
  P:=Types.Point((TargetBounds.Left+TargetBounds.Right)div 2-Left,(TargetBounds.Top+TargetBounds.Bottom)div 2-Top);
  OnMouseMove(Self,[],P.X,P.Y);OnMouseDown(Self,mbLeft,[],P.X,P.Y);
  if Mode=1 then begin Inc(P.X,45);Inc(P.Y,35);OnMouseMove(Self,[ssLeft],P.X,P.Y);end;
  OnMouseUp(Self,mbLeft,[],P.X,P.Y);Result:=ModalResult;
+ Check(GetForegroundWindow=Foreground,'native window picking never changes the user foreground');
 end;
 function OwnWindow(const Caption:string;const Area:TRect):TForm;
 begin
@@ -88,6 +96,12 @@ begin
     finally Selector.Free;end;
    end;
    for I:=1 to 2 do begin
+    Selector:=TSelectorFixture.CreateSelector(TSelectMode(I),Source,21800,21800);Selector.Mode:=0;Selector.TargetBounds:=Bounds;
+    try
+     Action:=Selector.Execute(R,Image);
+     Check((Action=caRegion)and(Image=nil)and EqualRect(R,Bounds),'recording/live single click selects exact native HWND bounds without creating screenshot bytes');
+     Check(Selector.FormStyle=fsSystemStayOnTop,'recording/live free-selection overlay is system topmost');
+    finally Image.Free;Image:=nil;Selector.Free;end;
     Selector:=TSelectorFixture.CreateSelector(TSelectMode(I),Source,21800,21800);Selector.Mode:=1;Selector.TargetBounds:=Bounds;
     try Action:=Selector.Execute(R,Image);Check((Action=caRegion)and(Image=nil),'recording/live keep their independent manual region-only contract');finally Image.Free;Image:=nil;Selector.Free;end;
    end;

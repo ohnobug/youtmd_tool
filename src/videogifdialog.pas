@@ -87,7 +87,7 @@ function AvailableVideoGIFPath(const FileName:string):string;
 var I:Integer;Stem,Extension:string;
 begin
  Result:=FileName;Stem:=ChangeFileExt(FileName,'');Extension:=ExtractFileExt(FileName);I:=2;
- while FileExistsUTF8(Result)do begin Result:=Stem+' ('+IntToStr(I)+')'+Extension;Inc(I);end;
+ while FileExistsUTF8(Result)or DirectoryExistsUTF8(Result)do begin Result:=Stem+' ('+IntToStr(I)+')'+Extension;Inc(I);end;
 end;
 
 function FormatVideoGIFTime(MS:Int64):string;
@@ -255,9 +255,9 @@ begin
  FDither:=AddCheck(Self,FOptionsCard,'GIFDither','抖动',12,254,230,@OptionsChanged);
  FDither.Hint:=Tr('减少渐变色带，可能增加文件大小。');FDither.ShowHint:=True;
  FLoop:=AddCheck(Self,FOptionsCard,'GIFLoop','循环播放',12,289,230,@OptionsChanged);
- AddLabel(Self,Self,'GIFOutputLabel','输出文件',14,389,200,22);
+ AddLabel(Self,Self,'GIFOutputLabel','输出文件夹',14,389,200,22);
  FOutput:=V16Edit(Self,Self,'',12,414,494);FOutput.Name:='GIFOutput';
- FBrowse:=AddButton(Self,Self,'GIFBrowse','另存为…',516,414,176,31,@BrowseClick);
+ FBrowse:=AddButton(Self,Self,'GIFBrowse','选择目录',516,414,176,31,@BrowseClick);
  FProgress:=TPaintBox.Create(Self);FProgress.Parent:=Self;FProgress.Name:='GIFProgress';FProgress.SetBounds(14,454,246,4);FProgress.OnPaint:=@PaintProgress;
  FStatus:=AddLabel(Self,Self,'GIFStatus','正在读取视频…',14,464,246,26,True);
  FOpen:=AddButton(Self,Self,'GIFOpenFolder','打开文件夹',272,460,150,30,@OpenClick);FOpen.Visible:=False;
@@ -270,7 +270,7 @@ begin
   I:=FFPS.Items.IndexOf(IntToStr(Prefs.FPS));if I<0 then I:=FFPS.Items.Add(IntToStr(Prefs.FPS));FFPS.ItemIndex:=I;
   FColors.ItemIndex:=FColors.Items.IndexOf(IntToStr(Prefs.Colors));
   if(Prefs.OutputDirectory='')or not DirectoryExistsUTF8(Prefs.OutputDirectory)then Prefs.OutputDirectory:=ExtractFileDir(FileName);
-  FOutput.Text:=AvailableVideoGIFPath(IncludeTrailingPathDelimiter(Prefs.OutputDirectory)+ChangeFileExt(ExtractFileName(FileName),'.gif'));
+  FOutput.Text:=Prefs.OutputDirectory;
  finally FSync:=False;end;
  AutoAdjustLayout(lapAutoAdjustForDPI,96,Screen.PixelsPerInch,1,1);LocalizeUI(Self);
  FTimer:=TTimer.Create(Self);FTimer.Enabled:=False;FTimer.Interval:=30;FTimer.OnTimer:=@Tick;
@@ -405,13 +405,10 @@ begin
  end;OptionsChanged(Sender);
 end;
 procedure TVideoGIFDialog.BrowseClick(Sender:TObject);
-var D:TSaveDialog;
+var Directory:string;
 begin
- D:=TSaveDialog.Create(Self);
- try D.Title:=Tr('另存为 GIF');D.Filter:='GIF (*.gif)|*.gif';D.DefaultExt:='gif';
-  D.FileName:=FOutput.Text;D.Options:=[ofPathMustExist,ofEnableSizing];
-  if D.Execute then FOutput.Text:=AvailableVideoGIFPath(D.FileName);
- finally D.Free;end;
+ Directory:=FOutput.Text;
+ if SelectDirectory(Tr('输出文件夹'),'',Directory)then FOutput.Text:=Directory;
 end;
 procedure TVideoGIFDialog.SetExporting(Value:Boolean);
 begin
@@ -429,10 +426,8 @@ begin
  if FClosing or((FJob<>nil)and not FLastJobFinished)then Exit;
  if not BuildOptions(Options,Error)then begin SetStatus(Error,True);Exit;end;
  Path:=Trim(FOutput.Text);
- if(Path='')or(Pos(#0,Path)>0)or not SameText(ExtractFileExt(Path),'.gif')then begin SetStatus(Tr('请选择 .gif 输出文件。'),True);Exit;end;
- if SameFileName(ExpandFileNameUTF8(Path),ExpandFileNameUTF8(FSource))then begin SetStatus(Tr('输出文件不能覆盖原视频。'),True);Exit;end;
- if not DirectoryExistsUTF8(ExtractFileDir(Path))then begin SetStatus(Tr('输出文件夹不存在。'),True);Exit;end;
- if FileExistsUTF8(Path)then begin SetStatus(Tr('目标文件已存在，请选择新的文件名。'),True);Exit;end;
+ if(Path='')or(Pos(#0,Path)>0)or not DirectoryExistsUTF8(Path)then begin SetStatus(Tr('输出文件夹不存在。'),True);Exit;end;
+ Path:=AvailableVideoGIFPath(IncludeTrailingPathDelimiter(Path)+ChangeFileExt(ExtractFileName(FSource),'.gif'));
  FPlaying:=False;FPlay.Caption:=Tr('播放');FreeAndNil(FJob);
  try
   FJob:=TVideoGIFJob.Create(FSource,Path,Options);FLastJobFinished:=False;

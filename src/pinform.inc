@@ -15,8 +15,7 @@ begin
     else begin FFrozen.SetSize(Image.Width,Image.Height);FFrozen.Canvas.Draw(0,0,Image);FSourceArea:=FEditor.Viewport;end;
   end;
   FZoom:=100;FPinScaleX:=1;FPinScaleY:=1; FShowTools:=True; FTool:=atMove;FEditing:=Editing;FInteractive:=ShowNow;
-  BorderStyle:=bsNone;FormStyle:=fsStayOnTop;
-  if not FEditing then FormStyle:=fsSystemStayOnTop;
+  BorderStyle:=bsNone;FormStyle:=fsSystemStayOnTop;
   ShowInTaskbar:=stNever;PopupMode:=pmNone;Scaled:=False;DoubleBuffered:=True;
   Caption:=Tr('截图 · 拖动图片移动'); Color:=$00251B11; Font.Name:='Microsoft YaHei UI';
   if FEditing then Caption:=Tr('截图编辑');
@@ -558,11 +557,11 @@ begin
 end;
 procedure TPinForm.CopyDoubleClick(Sender:TObject);
 begin
-  CopyImage;
+  CopyImage(True);
 end;
-procedure TPinForm.CopyImage;
+procedure TPinForm.CopyImage(CloseAfter:Boolean);
 begin
-  if FOCR.Visible then begin FOCR.CopyText;Exit;end;
+  if FOCR.Visible and not CloseAfter then begin FOCR.CopyText;Exit;end;
   if FResizing then EndResize;
   FMovePending:=False;if GetCaptureControl=FPicture then SetCaptureControl(nil);
   try
@@ -570,7 +569,7 @@ begin
   except on E:Exception do begin ShowCopyFeedback(Self,False,NativeExceptionMessage(E));Exit;end;end;
   ShowCopyFeedback(Self,True);
   CompleteCapture(caCopy);
-  if FEditing then Close;
+  if FEditing or CloseAfter then Close;
 end;
 function TPinForm.CompleteCapture(CaptureAction:TCaptureAction):Boolean;
 begin

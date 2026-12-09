@@ -487,7 +487,7 @@ begin
   if FRecorder.Active or FClosing then Exit;
   try
     if not MediaFoundationAvailable then raise Exception.Create(Tr('系统缺少 Media Foundation，请在 Windows 可选功能中安装媒体功能包。'));
-    FRecordPicker.HidePicker; FRecordingBounds:=Bounds; FRecorder.Start(Bounds,FConfig);
+    FRecordingBounds:=Bounds; FRecorder.Start(Bounds,FConfig);
     FRecordPicker.UpdateSession('00:00',Tr('暂停'),True,True);
   except on E:Exception do begin FRecordPicker.ShowPicker; Notify(Tr('录屏失败：')+NativeExceptionMessage(E)); end; end;
 end;
