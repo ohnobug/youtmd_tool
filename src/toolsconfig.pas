@@ -245,7 +245,7 @@ begin
   if (C.LiveMaxViewers<1)or(C.LiveMaxViewers>100) then
   begin ErrorText:=Tr('观看人数上限需要在 1 到 100 之间。'); Exit; end;
   if not ValidLiveAccessKey(C.LiveAccessKey)then
-  begin ErrorText:=Tr('访问密钥须为 1–64 位字母、数字或 - _ . ~，留空则随机生成');Exit;end;
+  begin ErrorText:=Tr('访问密钥最多 64 位，仅支持字母、数字或 - _ . ~；留空不设密码');Exit;end;
   Result := True;
 end;
 finalization

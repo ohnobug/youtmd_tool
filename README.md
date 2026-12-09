@@ -138,12 +138,12 @@ Lazarus 4.8 / Free Pascal 3.2.2，Windows x64：
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.1.2'
+.\package-release.ps1 -Version '1.1.3'
 # 含 OCR / 直播组件的离线包：
 .\tools\build-native-ocr.ps1
-.\package-release.ps1 -Version '1.1.2' -FullRuntime
-# 含 SRS 直播组件，不含 OCR 运行时：
-.\package-release.ps1 -Version '1.1.2' -NoOCR
+.\package-release.ps1 -Version '1.1.3' -FullRuntime
+# 兼容的 NoOCR 别名：与轻量包相同，含 SRS，不安装 OCR：
+.\package-release.ps1 -Version '1.1.3' -NoOCR
 ```
 
 打开 `OffWorkCountdown.lpi` 也可开发。所有界面由代码创建，无 `.lfm` 或 WebView。测试涵盖截图编辑、区域框、原生媒体、文件共享、时钟、光标、持久化及 100/150/200% 布局；物理多显示器和不同驱动仍需各环境验收。详细记录见 [V16 迁移验收](docs/V16-MIGRATION.md)。

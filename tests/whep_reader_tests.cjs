@@ -37,7 +37,7 @@ function fixture(options = {}) {
   };
   vm.runInNewContext(source, context);
   const Reader = context.module.exports.DesktopWHEPReader;
-  const create = () => new Reader({ url: endpoint, onState: (...args) => states.push(args), onError: (...args) => errors.push(args), onTrack: e => tracks.push(e) });
+  const create = () => new Reader({ url: options.endpoint || endpoint, onState: (...args) => states.push(args), onError: (...args) => errors.push(args), onTrack: e => tracks.push(e) });
   return { Reader, create, pcs, calls, states, errors, tracks, timers, setFetch: fn => next = fn,
     fire: async delay => { const timer = [...timers].find(([, value]) => value.delay === delay); assert.ok(timer, `expected ${delay}ms timer`); timers.delete(timer[0]); timer[1].fn(); await tick(); } };
 }
@@ -47,6 +47,32 @@ test("page URL maps the public access-key namespace into the WHEP contract", () 
   assert.equal(Reader.endpointFromPage(`http://192.168.1.20:8765/${token}/?ignored=1#x`), endpoint);
   assert.equal(Reader.endpointFromPage(`http://192.168.1.20:8765/${token}/index.html`), endpoint);
   for (const input of ["file:///tmp/index.html", "http://host/api/private/", "http://user:password@host/key/", `http://host/${token}/../private`]) assert.throws(() => Reader.endpointFromPage(input));
+});
+
+test("an empty public key maps root and index.html to a single-slash WHEP endpoint", () => {
+  const {Reader} = fixture();
+  for (const page of ["http://host:8123/", "http://host:8123/index.html?ignored=1#x"]) {
+    assert.equal(Reader.endpointFromPage(page), "http://host:8123/whep?app=live&stream=");
+  }
+  for (const url of ["http://host:8123//whep?app=live&stream=", "http://host:8123/whep?app=live&stream=wrong", "http://host:8123/whep?app=live"]) {
+    assert.throws(() => new Reader({url}));
+  }
+});
+
+test("root publication posts SDP and cleans up only its root session lease", async () => {
+  const url = "http://host:8123/whep?app=live&stream=", location = `/session/${lease}`;
+  const f = fixture({endpoint: url, fetch: async (_url, init) => response(init.method === "DELETE" ? 204 : 201, location)});
+  const reader = f.create(); await tick();
+  assert.equal(f.calls[0].url, url); assert.equal(f.pcs[0].remoteDescription.sdp, sdp);
+  await reader.close(); assert.equal(f.calls[1].url, `http://host:8123${location}`);
+  assert.equal(f.calls[1].init.method, "DELETE"); assert.equal(f.timers.size, 0);
+});
+
+test("root publication rejects keyed, double-slash and private-origin session redirects", async () => {
+  for (const location of [`/other/session/${lease}`, `/session//${lease}`, `http://127.0.0.1:1985/session/${lease}`, `/session/${lease}/extra`]) {
+    const f = fixture({endpoint:"http://host:8123/whep?app=live&stream=", fetch: async () => response(201, location)});
+    const reader = f.create(); await tick();assert.equal(f.states.at(-1)[0], "error");assert.equal(f.calls.length, 1);await reader.close();
+  }
 });
 
 test("custom short, dot, tilde and maximum-size keys are encoded without changing the public stream", () => {

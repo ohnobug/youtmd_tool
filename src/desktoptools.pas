@@ -75,7 +75,6 @@ type
     procedure PollOCR;
     procedure PollLive;
     procedure SyncLiveUI(State:TLivePageState;const Status:string);
-    procedure EnsureLiveAccessKey(var Config:TDesktopToolsConfig);
     function PreviewLiveURL:string;
     procedure SyncServiceLinks(Force:Boolean=True);
     procedure ReselectLiveRegion;
@@ -665,33 +664,20 @@ begin
  DesktopReady:=DesktopReady and(LiveURLAddress(DesktopURL)<>'');if not DesktopReady then DesktopURL:='';
  Services.Share.SetDesktopLink(DesktopURL,DesktopReady);
 end;
-procedure TDesktopTools.EnsureLiveAccessKey(var Config:TDesktopToolsConfig);
-var Store:TJsonSettings;Key:string;
-begin
- Store:=TJsonSettings.Create('tools');
- try
-  Key:=Store.ReadString('Live','AccessKey','');
-  if not ValidLiveAccessKey(Key)then raise EConvertError.Create(Tr('访问密钥须为 1–64 位字母、数字或 - _ . ~，留空则随机生成'));
-  if Key=''then begin Key:=RandomLiveAccessKey;Store.WriteString('Live','AccessKey',Key);Store.UpdateFile;end;
-  Config.LiveAccessKey:=Key;
- finally Store.Free;end;
-end;
 function TDesktopTools.PreviewLiveURL:string;
 var Config:TDesktopToolsConfig;
 begin
  Result:='';if FClosing then Exit;
  Config:=LoadToolsConfig;
- // A real assigned interface must exist before a getter generates/persists
- // a new public key. Merely loading defaults or opening another tool is inert.
- if LivePreviewURL(FLiveInterfaces,Config.LiveAddress,Config.LivePort,'preview')=''then Exit;
- EnsureLiveAccessKey(Config);
+ // Address previews are read-only. An empty key intentionally publishes '/'.
  FConfig.LiveAddress:=Config.LiveAddress;FConfig.LiveAccessKey:=Config.LiveAccessKey;FConfig.LivePort:=Config.LivePort;
  Result:=LivePreviewURL(FLiveInterfaces,Config.LiveAddress,Config.LivePort,Config.LiveAccessKey);
 end;
 procedure TDesktopTools.StartLive(const Bounds:TRect);
 var Config:TDesktopToolsConfig;
 begin
- Config:=LoadToolsConfig;EnsureLiveAccessKey(Config);
+ Config:=LoadToolsConfig;
+ if not ValidLiveAccessKey(Config.LiveAccessKey)then raise EConvertError.Create(Tr('访问密钥最多 64 位，仅支持字母、数字或 - _ . ~；留空不设密码'));
  FConfig.LiveAddress:=Config.LiveAddress;FConfig.LiveAccessKey:=Config.LiveAccessKey;FConfig.LivePort:=Config.LivePort;
  FLiveReady:=False;FLiveURL:='';FLiveURLs.Clear;FLastLiveHeartbeat:='';GetLiveInterfaces(FLiveInterfaces);SyncLiveUI(lpsStarting,'');
  try StartLivePublisher(Bounds);except on E:Exception do begin SyncLiveUI(lpsFailed,NativeExceptionMessage(E));raise;end;end;

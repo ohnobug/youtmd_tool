@@ -4,7 +4,7 @@ program LiveQRUITests;
 uses Interfaces,Forms,Classes,SysUtils,Math,Types,Windows,Controls,StdCtrls,
  Graphics,ExtCtrls,LMessages,IntfGraphics,FPImage,SettingsDialog,ToolsConfig,
  AppConfig,ConfigStore,ShareQREncoder,QRDecoder,V16Style,TestWindowIsolation,
- AppLanguage,I18nUI,fpjson;
+ AppLanguage,I18nUI,fpjson,LiveAddressUtils;
 type
  TSettings=class(TClockSettingsForm)
  public Encodes:Integer;
@@ -32,7 +32,7 @@ begin
   lpcInterface:begin
    Inc(Changes);
    if State<>lpsRunning then begin Config:=LoadToolsConfig;
-    Endpoint:=Format('http://%s:%d/%s/',[Config.LiveAddress,Config.LivePort,Config.LiveAccessKey]);
+    Endpoint:=Format('http://%s:%d',[Config.LiveAddress,Config.LivePort])+LivePublicPath(Config.LiveAccessKey);
    end;
    Form.UpdateLiveState(State,Endpoint,'');
   end;
@@ -156,10 +156,15 @@ begin
    Driver.State:=lpsIdle;Driver.Command(F,lpcInterface);Endpoint:=Driver.Endpoint;Check(Pos('/next-broadcast/',Endpoint)>0,'stopped preview adopts the saved next-broadcast key');DecodeInline('next-preview',Endpoint);
    Before:=F.Encodes;Key.Text:='invalid key';F.UpdateLiveState(lpsIdle,Endpoint,'');Check((Key.Text='invalid key')and(F.Encodes=Before),'routine preview updates preserve a nonempty invalid key draft');Key.Text:='next-broadcast';
    RandomButton.Click;C:=LoadToolsConfig;Check((Length(C.LiveAccessKey)=32)and(Key.Text=C.LiveAccessKey),'random button still persists and displays a real 32-character key');Endpoint:=Driver.Endpoint;DecodeInline('random-preview',Endpoint);
+   Key.Text:='';C:=LoadToolsConfig;Endpoint:=Driver.Endpoint;
+   Check((C.LiveAccessKey='')and(Key.Text='')and(Endpoint='http://127.0.0.1:18766/'),'clearing the key gives a root viewing URL without an automatic replacement');
+   DecodeInline('password-free-root',Endpoint);CopyButton.Click;
+   Check((Driver.Copied=Endpoint)and(LoadToolsConfig.LiveAccessKey=''),'copying the root viewing URL does not generate a key');
    Source:=CurrentLanguage;
    for L:=alTraditionalChinese to alArabic do begin SelectApplicationLanguage(LanguageCodes[L]);F.RefreshLanguage(Source);Source:=L;
     Check(Hint.Caption=Tr('手机扫码访问'),'scan label updates in '+LanguageCodes[L]);Check(Key.Text=C.LiveAccessKey,'language changes preserve the access key in '+LanguageCodes[L]);
     Check(PasteLabel.Caption=Tr('允许粘贴文件'),'paste permission label updates in '+LanguageCodes[L]);
+    Check(Key.TextHint=Tr('留空不设密码'),'password-free guidance follows the selected UI language '+LanguageCodes[L]);
    end;
    SelectApplicationLanguage('zh-CN');F.RefreshLanguage(Source);
    Check(not F.Visible and TestApplicationWindowIsolated and TestDesktopWidgetsMatch,'all GUI surfaces and services remain hidden and isolated');

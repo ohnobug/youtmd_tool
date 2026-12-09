@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory(prefix='中文 便携 SRS-', dir=work) as direc
     (native / 'web').mkdir()
     for name in ('srs.exe',):
         shutil.copy2(ROOT / 'runtime/live' / name, native / 'runtime/live' / name)
-    for name in ('viewer.html', 'reader.js', 'control.js'):
+    for name in ('viewer.html', 'reader.js', 'control.js', 'remote-files.js', 'viewer-dock.js', 'viewer-i18n.js'):
         shutil.copy2(ROOT / 'web' / name, native / 'web' / name)
     session = base / '直播 会话'
     config = dict(root=str(native), session=str(session), left=0, top=0,
@@ -113,7 +113,9 @@ with tempfile.TemporaryDirectory(prefix='中文 便携 SRS-', dir=work) as direc
         check(len(data['processes']) == 1 and data['httpServer']=='Free Pascal native', 'only SRS is external; HTTP is native Free Pascal')
         check(not (native / 'runtime/live/mediamtx.exe').exists(), 'portable fixture contains no MediaMTX')
         public = urlsplit(data['urls'][-1])
+        check(public.path == '/', 'an absent public access key stays empty and advertises the root viewer')
         token = public.path.strip('/')
+        prefix = public.path
         port = public.port
         conf = (session / 'srs.conf').read_text(encoding='utf-8-sig')
         api = int(re.search(r'http_api\s*\{\s*enabled on; listen 127\.0\.0\.1:(\d+)', conf)[1])
@@ -123,30 +125,33 @@ with tempfile.TemporaryDirectory(prefix='中文 便携 SRS-', dir=work) as direc
         auth = {'Authorization': 'Bearer ' + secret}
         check(request(api, '/api/v1/versions')[0] == 401, 'local SRS API rejects unauthenticated requests')
         check(request(api, '/api/v1/versions', headers=auth)[0] == 200, 'private bearer authenticates management probes')
+        private_streams = json.loads(request(api, '/api/v1/streams/', headers=auth)[1]).get('streams', [])
+        internal_token = next(stream['name'] for stream in private_streams if stream.get('app') == 'live')
+        check(bool(internal_token) and internal_token != token, 'private ingest token stays distinct from the public root or custom key')
         check(request(api, '/rtc/v1/whep/?app=live&stream=' + token, 'POST', b'v=0', {'Content-Type': 'application/sdp'})[0] == 401,
               'direct local WHEP also requires private API bearer')
         addresses = set(socket.gethostbyname_ex(socket.gethostname())[2]) - {'127.0.0.1'}
         for address in addresses:
             check(port_closed(api, address) and port_closed(rtmp, address), 'API and RTMP listeners bind only loopback')
-        for path in ('/api/v1/versions', '/rtc/v1/whep/', '/wrong-token/', '/' + token + '/srs.conf', hook.path,
-                     '/' + token + '/../srs.conf', '/' + token + '/%2e%2e%5csrs.conf'):
+        for path in ('/api/v1/versions', '/rtc/v1/whep/', '/wrong-token/', prefix + 'srs.conf', hook.path,
+                     prefix + '../srs.conf', prefix + '%2e%2e%5csrs.conf'):
             check(request(port, path)[0] in (400, 403, 404), 'public listener denies management, hooks or unlisted paths')
-        endpoint = '/' + token + '/whep?app=live&stream=' + token
+        endpoint = prefix + 'whep?app=live&stream=' + token
         check(request(port, endpoint)[0] == 405, 'public WHEP rejects GET')
-        check(request(port, '/' + token + '/whep?app=other&stream=' + token, 'POST', b'v=0', {'Content-Type': 'application/sdp'})[0] == 403,
+        check(request(port, prefix + 'whep?app=other&stream=' + token, 'POST', b'v=0', {'Content-Type': 'application/sdp'})[0] == 403,
               'gateway rejects a different app')
-        check(request(port, '/' + token + '/whep?app=live&stream=wrong', 'POST', b'v=0', {'Content-Type': 'application/sdp'})[0] == 403,
+        check(request(port, prefix + 'whep?app=live&stream=wrong', 'POST', b'v=0', {'Content-Type': 'application/sdp'})[0] == 403,
               'gateway rejects a different stream')
-        check(request(port, '/' + token + '/whep?app=&app=live&stream=' + token, 'POST', b'v=0', {'Content-Type': 'application/sdp'})[0] == 403,
+        check(request(port, prefix + 'whep?app=&app=live&stream=' + token, 'POST', b'v=0', {'Content-Type': 'application/sdp'})[0] == 403,
               'gateway rejects duplicate query keys even when the first value is empty')
         check(request(port, endpoint, 'POST', b'not SDP', {'Content-Type': 'text/html'})[0] == 415,
               'gateway requires SDP content type')
         check(request(port, endpoint, 'POST', b'invalid SDP', {'Content-Type': 'application/sdp'})[0] in (400, 500),
               'invalid offer returns a real SRS failure without opening a viewer')
-        check(request(port, '/' + token + '/session/' + '0' * 32, 'DELETE')[0] == 404, 'unknown deletion lease cannot control an SRS session')
+        check(request(port, prefix + 'session/' + '0' * 32, 'DELETE')[0] == 404, 'unknown deletion lease cannot control an SRS session')
         check(request(hook.port, '/hooks/wrong', 'POST', b'{}')[0] == 404, 'hook callback has a separate unguessable URL')
         def callback(**fields):
-            values = dict(action='on_publish', app='live', stream=token, client_id='test-client', ip='127.0.0.1')
+            values = dict(action='on_publish', app='live', stream=internal_token, client_id='test-client', ip='127.0.0.1')
             values.update(fields)
             return request(hook.port, hook.path, 'POST', json.dumps(values).encode(), {'Content-Type': 'application/json'})[0]
         check(callback(param='?user=publisher&secret=wrong') == 403, 'publisher hook refuses an invalid independent secret')
@@ -199,7 +204,13 @@ with tempfile.TemporaryDirectory(prefix='中文 便携 SRS-', dir=work) as direc
         check(all(port_closed(p) for p in (port, api, rtmp, hook.port)), 'Stop releases public, API, ingest and callback listeners')
         check(lib.Live_Start(json.dumps(config, ensure_ascii=False)) == 1, 'same Unicode session can restart using literal UTF-8 paths')
         again = wait_ready()
-        check(urlsplit(again['urls'][-1]).path != public.path, 'restart invalidates the previous public token')
+        check(urlsplit(again['urls'][-1]).path == '/', 'restart keeps the deliberately empty public key instead of generating a password')
+        again_conf = (session / 'srs.conf').read_text(encoding='utf-8-sig')
+        again_api = int(re.search(r'http_api\s*\{\s*enabled on; listen 127\.0\.0\.1:(\d+)', again_conf)[1])
+        again_secret = re.search(r'auth \{ enabled on; type bearer; token ([A-Fa-f0-9]+);', again_conf)[1]
+        again_streams = json.loads(request(again_api, '/api/v1/streams/', headers={'Authorization': 'Bearer ' + again_secret})[1]).get('streams', [])
+        again_token = next(stream['name'] for stream in again_streams if stream.get('app') == 'live')
+        check(again_token != internal_token and again_secret != secret, 'restarting root publication still rotates private ingest and API secrets')
         lib.Live_Stop()
         missing = dict(config, root=str(base / 'missing component'), session=str(base / 'failure'))
         check(lib.Live_Start(json.dumps(missing)) == 0, 'missing native service component reports start failure')

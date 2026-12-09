@@ -28,7 +28,7 @@ begin
   if ParamCount<1 then raise Exception.Create('Pass an existing isolated system-Temp directory');Root:=ExpandFileName(ParamStr(1));Base:=IncludeTrailingPathDelimiter(ExpandFileName(GetTempDir(False)));
   if not SameText(Copy(Root,1,Length(Base)),Base)or not DirectoryExists(Root)or(Length(Root)<=Length(Base))then raise Exception.Create('Fixture target must be an existing child of system Temp');
   if WSAStartup($0202,WSA)<>0 then raise Exception.Create('WSAStartup');Target:=TFakeTarget.Create(Root);
-  Server:=TSRSBridge.Create(0,10,'0123456789abcdef0123456789abcdef','test-publisher','test-api',0,ExpandFileName('web'),TFakeSink.Create,'',Target);
+  Server:=TSRSBridge.Create(0,10,'0123456789abcdef0123456789abcdef','test-publisher','test-api',0,ExpandFileName('web'),TFakeSink.Create,'0123456789abcdef0123456789abcdef',Target);
   try
    Server.Remote.Configure(Types.Rect(0,0,1000,600),True);Server.Remote.SetRunning(True);Server.Remote.SetPasteAllowed(True);
    WriteLn('READY http://127.0.0.1:',Server.Port,'/0123456789abcdef0123456789abcdef/');Flush(Output);

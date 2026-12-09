@@ -12,7 +12,7 @@ begin
   DefaultSystemCodePage:=CP_UTF8;SetMultiByteConversionCodePage(CP_UTF8);SetMultiByteRTLFileSystemCodePage(CP_UTF8);
   SetTextCodePage(Output,CP_UTF8);
   if WSAStartup($0202,WSA)<>0 then raise Exception.Create('WSAStartup');
-  Server:=TSRSBridge.Create(0,10,'0123456789abcdef0123456789abcdef','test-publisher','test-api',0,ExpandFileName('web'),TFixtureSink.Create);
+  Server:=TSRSBridge.Create(0,10,'0123456789abcdef0123456789abcdef','test-publisher','test-api',0,ExpandFileName('web'),TFixtureSink.Create,'0123456789abcdef0123456789abcdef');
   try
    Server.Remote.Configure(Types.Rect(-1000,300,0,900),True);Server.Remote.SetRunning(True);
    WriteLn('READY http://127.0.0.1:',Server.Port,'/0123456789abcdef0123456789abcdef/');Flush(Output);

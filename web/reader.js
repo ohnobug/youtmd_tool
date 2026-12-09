@@ -11,12 +11,13 @@ class DesktopWHEPError extends Error {
 class DesktopWHEPReader {
   static endpointFromPage(pageURL) {
     const page = new URL(pageURL);
-    const match = page.pathname.match(/^\/([A-Za-z0-9._~-]{1,64})\/(?:index\.html)?$/);
+    const match = page.pathname.match(/^(?:\/([A-Za-z0-9._~-]{1,64}))?\/(?:index\.html)?$/);
     if (!match || !/^https?:$/.test(page.protocol) || page.username || page.password) {
       throw new DesktopWHEPError("观看地址无效，请重新复制直播地址。", false);
     }
-    page.pathname = `/${match[1]}/whep`;
-    page.search = new URLSearchParams({ app: "live", stream: match[1] }).toString();
+    const key = match[1] || "";
+    page.pathname = `${key ? `/${key}` : ""}/whep`;
+    page.search = new URLSearchParams({ app: "live", stream: key }).toString();
     page.hash = "";
     return page.href;
   }
@@ -24,11 +25,13 @@ class DesktopWHEPReader {
   constructor(conf) {
     this.conf = conf;
     this.url = new URL(conf.url);
-    const token = this.url.pathname.match(/^\/([A-Za-z0-9._~-]{1,64})\/whep$/)?.[1];
-    if (!token || !/^https?:$/.test(this.url.protocol) || this.url.username || this.url.password ||
+    const match = this.url.pathname.match(/^(?:\/([A-Za-z0-9._~-]{1,64}))?\/whep$/);
+    const token = match?.[1] || "";
+    if (!match || !/^https?:$/.test(this.url.protocol) || this.url.username || this.url.password ||
         this.url.searchParams.get("app") !== "live" || this.url.searchParams.get("stream") !== token) {
       throw new DesktopWHEPError("观看地址无效，请重新复制直播地址。", false);
     }
+    this.publicPath = token ? `/${token}/` : "/";
     this.closed = false;
     this.generation = 0;
     this.failures = 0;
@@ -49,11 +52,11 @@ class DesktopWHEPReader {
   sessionLocation(value) {
     if (!value) throw new DesktopWHEPError("直播服务未返回观看会话，请重新连接。", false);
     const resource = new URL(value, this.url);
-    const token = this.url.pathname.split("/")[1];
-    const parts = resource.pathname.split("/");
+    const prefix = `${this.publicPath}session/`;
+    const lease = resource.pathname.startsWith(prefix) ? resource.pathname.slice(prefix.length) : "";
     if (resource.origin !== this.url.origin || resource.username || resource.password ||
         resource.search || resource.hash ||
-        parts.length !== 4 || parts[1] !== token || parts[2] !== "session" || !/^[a-f0-9]{32}$/i.test(parts[3])) {
+        !/^[a-f0-9]{32}$/i.test(lease)) {
       throw new DesktopWHEPError("直播服务返回的观看地址无效。", false);
     }
     return resource.href;

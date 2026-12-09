@@ -18,7 +18,7 @@ type
   TSRSBridge=class
   private
     FSocket:TSocket;FPort,FAPIPort,FLimit:Integer;
-    FToken,FPublicKey,FSecret,FAPISecret,FHookSecret:string;
+    FToken,FPublicKey,FPublicPath,FSecret,FAPISecret,FHookSecret:string;
     FListener:TSRSBridgeListener;FWorkers:TThreadList;
     FGuard:TCriticalSection;FViewers,FLeases:TObjectList;
     FStopping:Boolean;FPublished:Boolean;FWebRoot:string;
@@ -44,10 +44,10 @@ type
 function RandomID:string;
 var G:TGUID;
 begin CreateGUID(G);Result:=GUIDToString(G);Result:=StringReplace(StringReplace(StringReplace(Result,'{','',[rfReplaceAll]),'}','',[rfReplaceAll]),'-','',[rfReplaceAll]);end;
-function QueryValue(const Query,Name:string):string;
+function QueryValue(const Query,Name:string;const Missing:string=''):string;
 var S,Part:string;P:Integer;Found:Boolean;
 begin
-  Result:='';S:=Query;Found:=False;if Copy(S,1,1)='?'then Delete(S,1,1);
+  Result:=Missing;S:=Query;Found:=False;if Copy(S,1,1)='?'then Delete(S,1,1);
   while S<>''do begin P:=Pos('&',S);if P=0 then P:=Length(S)+1;Part:=Copy(S,1,P-1);Delete(S,1,P);P:=Pos('=',Part);
     if(P>0)and(Copy(Part,1,P-1)=Name)then begin if Found then Exit('!duplicate!');Found:=True;Result:=Copy(Part,P+1,MaxInt);end;
   end;
@@ -88,8 +88,9 @@ constructor TSRSBridge.Create(APIPort,Limit:Integer;const Token,Secret,APISecret
 var A:TSockAddrIn;N,Exclusive:Integer;
 begin
   inherited Create;FSocket:=INVALID_SOCKET;FAPIPort:=APIPort;FLimit:=Limit;FToken:=Token;FSecret:=Secret;FAPISecret:=APISecret;FHookSecret:=RandomID;FWebRoot:=WebRoot;
-  FPublicKey:=PublicAccessKey;if FPublicKey=''then FPublicKey:=FToken;
-  if not ValidLiveAccessKey(FPublicKey,False)then raise EConvertError.Create(Tr('直播访问密钥无效。'));
+  FPublicKey:=PublicAccessKey;
+  if not ValidLiveAccessKey(FPublicKey)then raise EConvertError.Create(Tr('直播访问密钥无效。'));
+  FPublicPath:=LivePublicPath(FPublicKey);
   FRemote:=TDesktopRemoteControl.Create(Sink,Targets,FileSystem);
   FWorkers:=TThreadList.Create;FGuard:=TCriticalSection.Create;FViewers:=TObjectList.Create(True);FLeases:=TObjectList.Create(True);
   FSocket:=WinSock.socket(AF_INET,SOCK_STREAM,0);if FSocket=INVALID_SOCKET then RaiseLastOSError;
@@ -165,17 +166,17 @@ begin
     Method:=Copy(Line,1,P-1);Delete(Line,1,P);P:=Pos(' ',Line);if P=0 then Exit;Target:=Copy(Line,1,P-1);
     if(Pos(#0,Target)>0)or(Pos(#13,Target)>0)or(Pos(#10,Target)>0)then Exit;
     Path:=Target;Query:='';P:=Pos('?',Path);if P>0 then begin Query:=Copy(Path,P+1,MaxInt);Delete(Path,P,MaxInt);end;
-    if(Path='/'+FOwner.FPublicKey+'/control')and(Method='GET')then begin
+    if(Path=FOwner.FPublicPath+'control')and(Method='GET')then begin
       ServeRemoteWebSocket(FSocket,Headers,FOwner.FRemote,@FOwner.FStopping);Exit;
     end;
     // Exact routes only: the native server exposes no directory listing or
     // arbitrary filesystem paths. WHEP and session deletion remain below.
-    if(FOwner.FWebRoot<>'')and(Method='GET')and((Path='/'+FOwner.FPublicKey+'/')or(Path='/'+FOwner.FPublicKey+'/index.html')or
-      (Path='/'+FOwner.FPublicKey+'/reader.js')or(Path='/'+FOwner.FPublicKey+'/control.js')or
-      (Path='/'+FOwner.FPublicKey+'/remote-files.js')or(Path='/'+FOwner.FPublicKey+'/viewer-dock.js')or
-      (Path='/'+FOwner.FPublicKey+'/viewer-i18n.js'))then begin
-      if(Path='/'+FOwner.FPublicKey+'/')or(Path='/'+FOwner.FPublicKey+'/index.html')then begin Line:='viewer.html';CT:='text/html';end
-      else begin Line:=Copy(Path,Length(FOwner.FPublicKey)+3,MaxInt);CT:='application/javascript';end;
+    if(FOwner.FWebRoot<>'')and(Method='GET')and((Path=FOwner.FPublicPath)or(Path=FOwner.FPublicPath+'index.html')or
+      (Path=FOwner.FPublicPath+'reader.js')or(Path=FOwner.FPublicPath+'control.js')or
+      (Path=FOwner.FPublicPath+'remote-files.js')or(Path=FOwner.FPublicPath+'viewer-dock.js')or
+      (Path=FOwner.FPublicPath+'viewer-i18n.js'))then begin
+      if(Path=FOwner.FPublicPath)or(Path=FOwner.FPublicPath+'index.html')then begin Line:='viewer.html';CT:='text/html';end
+      else begin Line:=Copy(Path,Length(FOwner.FPublicPath)+1,MaxInt);CT:='application/javascript';end;
       Stream:=TFileStream.Create(IncludeTrailingPathDelimiter(FOwner.FWebRoot)+Line,fmOpenRead or fmShareDenyNone);
       try if Stream.Size>1048576 then raise Exception.Create(Tr('直播观看页面文件过大。'));SetLength(Data,Stream.Size);if Length(Data)>0 then Stream.ReadBuffer(Data[1],Length(Data));finally Stream.Free;end;
       Reply(FSocket,200,Data,'Content-Type: '+CT+'; charset=utf-8'#13#10'Referrer-Policy: no-referrer'#13#10);Exit;
@@ -242,20 +243,25 @@ begin
   finally FGuard.Release;end;
 end;
 procedure TSRSBridge.WHEP(const Method,Path,Query,Body,ContentType:string;out Status:Integer;out Data,Extra:string);
-var C:TFPHTTPClient;Input,Output:TStringStream;URL,Location,ID:string;L:TLease;I:Integer;IsPost:Boolean;
+var C:TFPHTTPClient;Input,Output:TStringStream;URL,Location,ID,PublicStream,SessionPrefix:string;L:TLease;I:Integer;IsPost:Boolean;
 begin
   Status:=404;Data:='';Extra:='Content-Type: text/plain; charset=utf-8'#13#10;if FStopping then begin Status:=503;Exit;end;
-  IsPost:=Path='/'+FPublicKey+'/whep';URL:='';ID:='';
+  IsPost:=Path=FPublicPath+'whep';URL:='';ID:='';SessionPrefix:=FPublicPath+'session/';
   if IsPost then begin
     if Method<>'POST'then begin Status:=405;Exit;end;
-    if(QueryValue(Query,'app')<>'live')or(DecodeLiveAccessKey(QueryValue(Query,'stream'))<>FPublicKey)then begin Status:=403;Exit;end;
+    PublicStream:=QueryValue(Query,'stream','!missing!');
+    // DecodeLiveAccessKey returns empty for malformed encodings as well as an
+    // empty key. Root publication accepts only the explicitly empty value.
+    if(QueryValue(Query,'app')<>'live')or
+      ((FPublicKey='')and(PublicStream<>''))or
+      ((FPublicKey<>'')and(DecodeLiveAccessKey(PublicStream)<>FPublicKey))then begin Status:=403;Exit;end;
     if Pos('application/sdp',LowerCase(ContentType))<>1 then begin Status:=415;Exit;end;
     if(Body='')or(Length(Body)>262144)then begin Status:=400;Exit;end;
     ID:=RandomID;L:=TLease.Create;L.ID:=ID;FGuard.Acquire;try FLeases.Add(L);finally FGuard.Release;end;
     URL:='/rtc/v1/whep/?app=live&stream='+FToken+'&lease='+ID;
-  end else if Copy(Path,1,Length(FPublicKey)+10)='/'+FPublicKey+'/session/'then begin
+  end else if Copy(Path,1,Length(SessionPrefix))=SessionPrefix then begin
     if Method<>'DELETE'then begin Status:=405;Exit;end;
-    ID:=Copy(Path,Length(FPublicKey)+11,MaxInt);if Length(ID)<>32 then Exit;
+    ID:=Copy(Path,Length(SessionPrefix)+1,MaxInt);if Length(ID)<>32 then Exit;
     FGuard.Acquire;try for I:=0 to FLeases.Count-1 do if TLease(FLeases[I]).ID=ID then begin URL:=TLease(FLeases[I]).URL;Break;end;finally FGuard.Release;end;
     if URL=''then Exit;
   end else Exit;
@@ -269,7 +275,7 @@ begin
       if(Copy(Location,1,14)<>'/rtc/v1/whip/?')and(Copy(Location,1,14)<>'/rtc/v1/whep/?')then begin Status:=502;Exit;end;
       if(Pos(#13,Location)>0)or(Pos(#10,Location)>0)or(QueryValue(Copy(Location,Pos('?',Location)+1,MaxInt),'app')<>'live')or(QueryValue(Copy(Location,Pos('?',Location)+1,MaxInt),'stream')<>FToken)then begin Status:=502;Exit;end;
       FGuard.Acquire;try for I:=0 to FLeases.Count-1 do if TLease(FLeases[I]).ID=ID then begin TLease(FLeases[I]).URL:=Location;Break;end;finally FGuard.Release;end;
-      Extra:='Content-Type: application/sdp'#13#10+'Location: /'+FPublicKey+'/session/'+ID+#13#10;Data:=Output.DataString;
+      Extra:='Content-Type: application/sdp'#13#10+'Location: '+SessionPrefix+ID+#13#10;Data:=Output.DataString;
     end else if not IsPost and((Status=200)or(Status=204)or(Status=404))then begin
       FGuard.Acquire;try for I:=FLeases.Count-1 downto 0 do if TLease(FLeases[I]).ID=ID then FLeases.Delete(I);finally FGuard.Release;end;Status:=204;
     end else begin

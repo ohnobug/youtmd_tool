@@ -240,7 +240,6 @@ begin
     if not WSAActive then begin NetworkCode:=WSAStartup($0202,WSA);
       if NetworkCode<>0 then raise Exception.CreateFmt(Tr('无法初始化直播网络（错误代码 %d）。'),[NetworkCode]);WSAActive:=True;end;
     FToken:=Token;FPublishSecret:=Token;FAPISecret:=Token;
-    if FPublicAccessKey=''then FPublicAccessKey:=Token;
     FPort:=FreePort(SOCK_STREAM,FPort,True);
     FRTMPPort:=FreePort(SOCK_STREAM);FAPIPort:=FreePort(SOCK_STREAM);
     FUDPPort:=FreePort(SOCK_DGRAM,8189,True);FTCPPort:=FreePort(SOCK_STREAM,FUDPPort,True);
@@ -271,16 +270,16 @@ begin
         while Address^<>nil do
         begin
           IP:=string(inet_ntoa(Address^^));
-          if (IP<>'127.0.0.1')and(FURLs.IndexOf('http://'+IP+':'+IntToStr(FPort)+'/'+FPublicAccessKey+'/')<0) then
+          if (IP<>'127.0.0.1')and(FURLs.IndexOf('http://'+IP+':'+IntToStr(FPort)+LivePublicPath(FPublicAccessKey))<0) then
           begin
-            if Pos('192.168.',IP)=1 then FURLs.Insert(0,'http://'+IP+':'+IntToStr(FPort)+'/'+FPublicAccessKey+'/')
-            else FURLs.Add('http://'+IP+':'+IntToStr(FPort)+'/'+FPublicAccessKey+'/');
+            if Pos('192.168.',IP)=1 then FURLs.Insert(0,'http://'+IP+':'+IntToStr(FPort)+LivePublicPath(FPublicAccessKey))
+            else FURLs.Add('http://'+IP+':'+IntToStr(FPort)+LivePublicPath(FPublicAccessKey));
           end;
           Inc(Address);
         end;
       end;
     end;
-    FURLs.Add('http://127.0.0.1:'+IntToStr(FPort)+'/'+FPublicAccessKey+'/');
+    FURLs.Add('http://127.0.0.1:'+IntToStr(FPort)+LivePublicPath(FPublicAccessKey));
     FStarted:=GetTickCount64; FNextProbe:=0; FState:=1; Result:=True;
   except on E:Exception do Fail(NativeExceptionMessage(E)); end;
 end;
@@ -312,7 +311,7 @@ begin
   if GetTickCount64<FNextProbe then Exit;FNextProbe:=GetTickCount64+500;
   if FState=1 then begin
     if(FPublisher=nil)and ReadHTTP('http://127.0.0.1:'+IntToStr(FAPIPort)+'/api/v1/versions',Body)
-      and ReadHTTP('http://127.0.0.1:'+IntToStr(FPort)+'/'+FPublicAccessKey+'/',Body)and(Pos('DesktopWHEPReader',Body)>0)then
+      and ReadHTTP('http://127.0.0.1:'+IntToStr(FPort)+LivePublicPath(FPublicAccessKey),Body)and(Pos('DesktopWHEPReader',Body)>0)then
       try StartPublisher;except on E:Exception do begin Fail(NativeExceptionMessage(E));Exit(FState);end;end;
     if GetTickCount64-FStarted>30000 then begin Fail(Tr('直播启动超时，请检查组件后重试。'));Exit(FState);end;
   end;

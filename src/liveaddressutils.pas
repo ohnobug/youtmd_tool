@@ -4,6 +4,7 @@ interface
 uses Classes,SysUtils;
 function ValidLiveAccessKey(const Value:string;AllowEmpty:Boolean=True):Boolean;
 function RandomLiveAccessKey:string;
+function LivePublicPath(const Key:string):string;
 function DecodeLiveAccessKey(const Value:string):string;
 function LiveURLAddress(const URL:string):string;
 function ResolveLiveURL(URLs,Interfaces:TStrings;const Selected,Previous:string):string;
@@ -23,6 +24,11 @@ var G:TGUID;Code:LongInt;
 begin
  Code:=CreateGUID(G);if Code<>0 then raise Exception.CreateFmt(Tr('无法生成随机直播访问密钥（错误代码 0x%s）。'),[IntToHex(Cardinal(Code),8)]);
  Result:=StringReplace(StringReplace(StringReplace(GUIDToString(G),'{','',[rfReplaceAll]),'}','',[rfReplaceAll]),'-','',[rfReplaceAll]);
+end;
+function LivePublicPath(const Key:string):string;
+begin
+ if not ValidLiveAccessKey(Key)then raise EConvertError.Create(Tr('访问密钥最多 64 位，仅支持字母、数字或 - _ . ~；留空不设密码'));
+ Result:='/';if Key<>''then Result:=Result+Key+'/';
 end;
 function DecodeLiveAccessKey(const Value:string):string;
 var I,N:Integer;
@@ -78,9 +84,9 @@ end;
 function LivePreviewURL(Interfaces:TStrings;const Selected:string;Port:Integer;const AccessKey:string):string;
 var URLs:TStringList;
 begin
- Result:='';if(Port<1024)or(Port>65535)or not ValidLiveAccessKey(AccessKey,False)then Exit;
+ Result:='';if(Port<1024)or(Port>65535)or not ValidLiveAccessKey(AccessKey)then Exit;
  URLs:=TStringList.Create;
- try URLs.Add('http://127.0.0.1:'+IntToStr(Port)+'/'+AccessKey+'/');Result:=ResolveLiveURL(URLs,Interfaces,Selected,'');
+ try URLs.Add('http://127.0.0.1:'+IntToStr(Port)+LivePublicPath(AccessKey));Result:=ResolveLiveURL(URLs,Interfaces,Selected,'');
  finally URLs.Free;end;
 end;
 end.

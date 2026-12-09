@@ -49,7 +49,7 @@ def info():
 
 def endpoint(page_url):
     page = urllib.parse.urlsplit(page_url)
-    assert re.fullmatch(r"/[a-f0-9]{32}/", page.path, re.I), page.path
+    assert re.fullmatch(r"/(?:[A-Za-z0-9._~-]{1,64}/)?", page.path), page.path
     token = page.path.strip("/")
     return urllib.parse.urlunsplit((page.scheme, page.netloc, page.path + "whep",
                                     urllib.parse.urlencode({"app": "live", "stream": token}), ""))
@@ -59,10 +59,10 @@ def session_location(url, value):
     assert value, "WHEP response is missing a public session lease"
     resource = urllib.parse.urlsplit(urllib.parse.urljoin(url, value))
     origin = urllib.parse.urlsplit(url)
-    token = origin.path.split("/")[1]
+    prefix = origin.path[:-len("whep")]
     assert (resource.scheme, resource.netloc) == (origin.scheme, origin.netloc), value
     assert not resource.query and not resource.fragment, value
-    assert re.fullmatch(r"/" + re.escape(token) + r"/session/[a-f0-9]{32}", resource.path, re.I), value
+    assert re.fullmatch(re.escape(prefix) + r"session/[a-f0-9]{32}", resource.path, re.I), value
     return resource.geturl()
 
 
@@ -252,7 +252,8 @@ async def main():
     assert not (native_root / "runtime" / "live" / "mediamtx.exe").exists()
     config = {"root": str(native_root), "session": str(native_root / "会话目录" / ("直播会话-" + str(time.time_ns()))),
               "left": 10, "top": 10, "width": WIDTH, "height": HEIGHT,
-              "fps": 8, "quality": 75, "port": port, "maxViewers": 2}
+              "fps": 8, "quality": 75, "port": port, "maxViewers": 2,
+              "accessKey": os.environ.get("OWC_TEST_PUBLIC_KEY", "")}
     peers, process_handles = [], []
     poll_task = None
     kernel = ctypes.WinDLL("kernel32")
@@ -279,6 +280,8 @@ async def main():
         poll_task = asyncio.create_task(poll_host())
         print("PASS: DLL started SRS/native HTTP and synthetic Windows MF H264 without FFmpeg/MediaMTX", flush=True)
         page_url = next(url for url in state["urls"] if "127.0.0.1" in url)
+        expected_path = "/" + config["accessKey"] + "/" if config["accessKey"] else "/"
+        assert urllib.parse.urlsplit(page_url).path == expected_path, page_url
         with urllib.request.urlopen(page_url, timeout=3) as response:
             assert response.headers.get("Content-Type", "").startswith("text/html"), response.headers
             page = response.read()

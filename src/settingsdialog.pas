@@ -410,6 +410,7 @@ begin
   LabelAt(Basic,Tr('网络接口'),13,47);FLiveInterface:=TV16Combo.Create(Self);FLiveInterface.Parent:=Basic;FLiveInterface.Name:='LiveNetworkInterface';FLiveInterface.Style:=csDropDownList;FLiveInterface.SetBounds(14,72,353,31);ShareAddresses(FLiveInterface.Items);
   I:=FLiveInterface.Items.IndexOf(FTools.LiveAddress);if(FTools.LiveAddress<>'')and(I<0)then I:=FLiveInterface.Items.Add(FTools.LiveAddress);FLiveInterface.ItemIndex:=Max(0,I);FLiveInterface.OnChange:=@LiveInterfaceChanged;
   LabelAt(Basic,Tr('访问密钥'),13,112);FLiveAccessKey:=EditAt(Basic,FTools.LiveAccessKey,13,137,251);FLiveAccessKey.Name:='LiveAccessKey';FLiveAccessKey.MaxLength:=64;FLiveAccessKey.OnChange:=@LiveAccessKeyChanged;FLiveAccessKey.OnKeyDown:=@LiveAccessKeyDown;
+  FLiveAccessKey.TextHint:=Tr('留空不设密码');
   FLiveRandomKey:=ButtonAt(Basic,Tr('随机生成'),272,137,94,@LiveRandomKeyClicked);FLiveRandomKey.Name:='LiveRandomAccessKey';
   LabelAt(Basic,Tr('观看地址'),13,176);FLiveURL:=EditAt(Basic,'',13,201,353);FLiveURL.Name:='LiveAccessURL';FLiveURL.ReadOnly:=True;
   FLiveCopy:=ButtonAt(Basic,Tr('复制'),294,244,72,@LiveCopyClicked);FLiveCopy.Name:='LiveCopyAddress';
@@ -952,7 +953,7 @@ procedure TClockSettingsForm.LiveAccessKeyChanged(Sender:TObject);
 var Store:TJsonSettings;Preference:string;
 begin
  if FInitializing or FLivePreferencesLoading then Exit;Preference:=FLiveAccessKey.Text;
- if not ValidLiveAccessKey(Preference)then begin FError.Caption:=Tr('访问密钥须为 1–64 位字母、数字或 - _ . ~，留空则随机生成');FError.Hint:=FError.Caption;FError.ShowHint:=True;Exit;end;
+ if not ValidLiveAccessKey(Preference)then begin FError.Caption:=Tr('访问密钥最多 64 位，仅支持字母、数字或 - _ . ~；留空不设密码');FError.Hint:=FError.Caption;FError.ShowHint:=True;Exit;end;
  if Preference=FTools.LiveAccessKey then Exit;
  try
   Store:=TJsonSettings.Create('tools');try Store.WriteString('Live','AccessKey',Preference);Store.UpdateFile;finally Store.Free;end;
@@ -1007,7 +1008,7 @@ begin
 end;
 procedure TClockSettingsForm.UpdateLiveState(State:TLivePageState;const URL,Status:string);
 const Names:array[TLivePageState]of string=('未直播','已就绪','正在启动','直播中','未直播');
-var Address,StoredKey:string;
+var Address:string;
 begin
  FLivePageState:=State;FLiveStatus.Caption:=Tr(Names[State]);FLiveStatus.Hint:=Tr(Status);
  FLiveStatus.Font.Color:=V16Muted;FLiveStatusBadge.Color:=V16Background;
@@ -1020,16 +1021,6 @@ begin
  if FLiveURL.Text<>Address then FLiveURL.Text:=Address;
  FLiveCopy.Enabled:=Address<>'';
  RefreshLiveQRCode(Address);
- // Preview generation may have persisted a first random key after this
- // cached workspace was constructed. Fill only an empty field; never replace
- // a nonempty user draft (including a draft awaiting validation).
- if(Address<>'')and(FLiveAccessKey.Text='')then begin
-  StoredKey:=LoadToolsConfig.LiveAccessKey;
-  if StoredKey<>''then begin FLivePreferencesLoading:=True;
-   try FLiveAccessKey.Text:=StoredKey;FTools.LiveAccessKey:=StoredKey;
-   finally FLivePreferencesLoading:=False;end;
-  end;
- end;
 end;
 Function TClockSettingsForm.MediaList: TRecordingListForm;
 Begin

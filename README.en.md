@@ -24,6 +24,8 @@ Downloads are provided on the official website and [GitHub Releases](https://git
 
 Fully extract the archive, then run `妮挺萌哒.exe`.
 
+The lightweight ZIP includes SRS for offline desktop streaming; only the installed OCR runtime and weights are omitted. A live-stream access key may be left blank to use the root URL. Clearing, saving, copying or starting never generates a key automatically; use **Random** explicitly when needed.
+
 Right-click a completed recording and choose **Convert to GIF…** to preview the video, select a clip, preserve its aspect ratio, and choose frame rate, palette size, dithering and looping. Export runs in the background and can be cancelled; Windows Media Foundation and WIC provide decoding and GIF encoding without FFmpeg. Original videos and existing output files are preserved. Click a pinned image to show its eight resize handles; they hide when it loses focus, while copying retains the original pixels.
 
 Only one unfinished screenshot session is allowed at a time. Repeated capture shortcuts are ignored until copying, closing, cancelling or pinning ends editing. Selection dragging uses the frozen desktop image on a fixed canvas; its toolbar hides during movement and returns on release.
@@ -77,11 +79,11 @@ Build on Windows x64 with Lazarus 4.8 / FPC 3.2.2:
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.1.2'
+.\package-release.ps1 -Version '1.1.3'
 # Optional complete offline runtime:
-.\package-release.ps1 -Version '1.1.2' -FullRuntime
-# SRS included, OCR runtime omitted:
-.\package-release.ps1 -Version '1.1.2' -NoOCR
+.\package-release.ps1 -Version '1.1.3' -FullRuntime
+# Compatible NoOCR alias: includes SRS, same installed components as Lite:
+.\package-release.ps1 -Version '1.1.3' -NoOCR
 ```
 
 The default tests use synthetic images and isolated offscreen hosts; they do not replace system cursors or attach test clocks to Explorer. Legacy desktop-capture, system-cursor and Explorer checks require the explicit `-Test -InteractiveEffects` option and an idle test desktop. Production units and synthetic-capture test units are built separately.

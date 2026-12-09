@@ -26,7 +26,7 @@ async function playing(page) {
   await page.waitForFunction(() => document.body.dataset.state === "playing", null, { timeout: 25000 });
 }
 (async () => {
-  const url = process.argv[2];assert.match(url || "", /^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{32}\/$/i);
+  const url = process.argv[2];assert.match(url || "", /^http:\/\/127\.0\.0\.1:\d+\/(?:[A-Za-z0-9._~-]{1,64}\/)?$/);
   const browser = await chromium.launch({ headless: true, executablePath: process.env.OWC_TEST_BROWSER || "C:/Program Files/Google/Chrome/Application/chrome.exe" });
   const errors = [];
   try {
@@ -49,15 +49,20 @@ async function playing(page) {
     console.log("PASS both real browser media clocks and pixels kept advancing for", duration, "ms");
     fs.mkdirSync(path.join(root, "lib/srs-host"), { recursive: true });
     await first.screenshot({ path: path.join(root, "lib/srs-host/browser-viewer-playing.png") });
-    await first.bringToFront();await first.locator("#fullscreen").click();await first.waitForFunction(() => document.fullscreenElement === document.documentElement);await first.keyboard.press("Escape");
+    await first.bringToFront();
+    if (await first.locator("#dockPanel").isHidden()) await first.locator("#dockToggle").click();
+    await first.locator("#fullscreen").click();await first.waitForFunction(() => document.fullscreenElement === document.documentElement);await first.keyboard.press("Escape");
     let rejectedPosts = 0;third.on("request", request => { if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/whep")) ++rejectedPosts; });
+    const refusal = third.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/whep"));
     await third.goto(url);await third.waitForFunction(() => document.body.dataset.state === "error");
-    assert.match(await third.locator("#status").textContent(), /人数/);
+    assert.ok([401,403,429].includes((await refusal).status()));
+    assert.ok((await third.locator("#status").textContent()).trim().length > 0);
     await third.waitForTimeout(1100);assert.equal(rejectedPosts, 1);
     console.log("PASS third real browser is rejected at capacity with no automatic retry storm");
     await first.goto("about:blank");
     console.log("PHASE one-viewer-left");
     await third.waitForTimeout(700);
+    if (await third.locator("#dockPanel").isHidden()) await third.locator("#dockToggle").click();
     await third.locator("#retry").click();await playing(third);const replacement = await movingPixels(third);
     console.log("PHASE replacement-ready");
     console.log("PASS pagehide released a lease; manual retry received moving H264 in the replacement browser", JSON.stringify(replacement));
