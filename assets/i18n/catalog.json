@@ -7582,5 +7582,13 @@
     "es": "Salir del dibujo (Esc)",
     "ja": "描画を終了 (Esc)",
     "ar": "إنهاء الرسم (Esc)"
+  },
+  "显示直播框快捷键": {
+    "zh-TW": "顯示直播框快捷鍵",
+    "en": "Show live frame shortcut",
+    "ru": "Сочетание для рамки трансляции",
+    "es": "Atajo para mostrar el marco",
+    "ja": "配信枠を表示するキー",
+    "ar": "اختصار إظهار إطار البث"
   }
 }

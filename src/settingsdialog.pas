@@ -396,7 +396,7 @@ begin
   LabelAt(Options,Tr('录制鼠标光标'),12,88);FRecordCursor:=TV16CheckBox.Create(Self);FRecordCursor.Parent:=Options;FRecordCursor.Caption:=Tr('启用');FRecordCursor.SetBounds(Options.Width-59,85,46,24);FRecordCursor.Checked:=FTools.RecordCursor;
   ComponentCard:=Card(RecBody,Tr('组件管理'),385,92);LabelAt(ComponentCard,Tr('录屏组件'),12,35);Small(ComponentCard,Tr('Windows 系统组件'),12,60);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,1);
   Basic:=Card(LiveBody,Tr('直播设置'),0,221);
-  LabelAt(Basic,Tr('开始直播快捷键'),12,43);FLiveKey:=HotkeyAt(Basic,FTools.LiveKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
+  LabelAt(Basic,Tr('显示直播框快捷键'),12,43);FLiveKey:=HotkeyAt(Basic,FTools.LiveKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
   LabelAt(Basic,Tr('停止直播快捷键'),12,87);FLiveStopKey:=HotkeyAt(Basic,FTools.LiveStopKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
   LabelAt(Basic,Tr('服务端口'),12,131);FLivePort:=V16Number(Self,Basic,FTools.LivePort,1024,65535,Basic.Width-161,124,150);FLivePort.Name:='LiveServicePort';FLivePort.OnChange:=@LivePortChanged;V16Rule(Self,Basic,164,555);
   LabelAt(Basic,Tr('观看人数上限'),12,175);FLiveMaxViewers:=V16Number(Self,Basic,FTools.LiveMaxViewers,1,100,Basic.Width-161,168,150);
@@ -799,7 +799,7 @@ Begin
   UpdatePageVisibility;
   FTitle.Caption := FNavigation.Items[FNavigation.ItemIndex];
   FHeadActions.Visible:=IsFileView;FHeadCount.Visible:=IsFileView;
-  if FLiveAction<>nil then FLiveAction.Visible:=FNavigation.ItemIndex=4;
+  if FLiveAction<>nil then FLiveAction.Visible:=False;
   if FMedia<>nil then FMedia.ShowChrome(IsFileView);
   If FSave<>Nil Then
     Begin
