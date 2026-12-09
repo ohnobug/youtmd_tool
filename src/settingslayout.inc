@@ -33,7 +33,7 @@ begin
   ButtonAt(Shot,'浏览',480,134,80,@BrowseFolder,0);
   FSaveShotHistory:=CheckAt(Shot,'自动保存截图到列表',24,192,FTools.SaveScreenshotHistory); FSaveShotHistory.Width:=350;
   LabelAt(Shot,'识字组件',24,256);
-  if OcrComponentsReady then LabelAt(Shot,'已就绪',124,256,9) else LabelAt(Shot,'未安装',124,256,9);
+  if OcrComponentsReady then LabelAt(Shot,'已安装',124,256,9) else LabelAt(Shot,'未安装',124,256,9);
   ButtonAt(Shot,'安装 / 修复组件',24,294,160,@InstallComponents);
   LabelAt(RecordPage,'快捷键',24,24); FRecordKey:=EditAt(RecordPage,FTools.RecordKey,24,50,180);
   LabelAt(RecordPage,'保存目录',24,110); FRecordDir:=EditAt(RecordPage,FTools.RecordDir,24,136,440);

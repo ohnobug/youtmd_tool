@@ -7454,5 +7454,21 @@
     "es": "Clic para elegir ventana · Arrastra un área de emisión · ",
     "ja": "クリックでウィンドウ選択 · ドラッグで配信範囲選択 · ",
     "ar": "انقر لاختيار نافذة · اسحب لتحديد منطقة البث · "
+  },
+  "复制成功": {
+    "zh-TW": "複製成功",
+    "en": "Copied successfully",
+    "ru": "Скопировано",
+    "es": "Copia realizada",
+    "ja": "コピーしました",
+    "ar": "تم النسخ بنجاح"
+  },
+  "已安装": {
+    "zh-TW": "已安裝",
+    "en": "Installed",
+    "ru": "Установлено",
+    "es": "Instalado",
+    "ja": "インストール済み",
+    "ar": "مثبّت"
   }
 }

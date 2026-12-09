@@ -136,7 +136,7 @@ procedure ShowCopyFeedback(const Anchor:TRect;Success:Boolean;const Detail:strin
 var Event:TCopyFeedbackEvent;S:string;
 begin
  Event.Success:=Success;Event.Anchor:=Anchor;
- if Success then Event.Text:=Tr('已复制')else begin
+ if Success then Event.Text:=Tr('复制成功')else begin
   S:=Copy(StringReplace(Detail,#0,'',[rfReplaceAll]),1,512);
   if S=''then Event.Text:=Tr('复制失败，请重试。')else Event.Text:=Tr('复制失败：')+S;
  end;

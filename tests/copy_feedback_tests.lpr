@@ -1,20 +1,24 @@
 program CopyFeedbackTests;
 {$mode objfpc}{$H+}{$codepage utf8}
 {$R ../app.res}
-uses Interfaces,Forms,Classes,SysUtils,Windows,Types,Controls,Graphics,LMessages,CopyFeedback,AppLanguage,TestWindowIsolation;
+uses Interfaces,Forms,Classes,SysUtils,Windows,Types,Controls,Graphics,ExtCtrls,LMessages,CopyFeedback,AppLanguage,TestWindowIsolation,ScreenSelector;
 type
  TDriver=class
   Events,Writes:Integer;Written,Fail:Boolean;Last:TCopyFeedbackEvent;
   procedure WriteCopy;
+  procedure CopyImage(Action:TCaptureAction;Image:TBitmap);
   procedure Feedback(const Event:TCopyFeedbackEvent);
  end;
 var Driver:TDriver;OldSink:TCopyFeedbackSink;State,Before:TCopyFeedbackState;Base,OldProfile:string;Checks,I,DPI:Integer;Deadline:QWord;
  RedirectHook,ActivateHook:HHOOK;ToastHWND:HWND;OldProc:WNDPROC;Activations:Integer;Foreground,Under:HWND;
  R,Area,Anchor:TRect;Styles:PtrInt;Bitmap:TBitmap;PNG:TPortableNetworkGraphic;HasLight,HasDark:Boolean;X,Y:Integer;Color:TColor;Language:TAppLanguage;
+ Pin:TForm;Picture:TPaintBox;PinImage:TBitmap;PinWindow:HWND;J:Integer;ForegroundPID:DWORD;
 procedure Check(OK:Boolean;const Text:string);
 begin Inc(Checks);if not OK then raise Exception.Create(Text);WriteLn('PASS ',Text);Flush(Output);end;
 procedure TDriver.WriteCopy;
 begin Inc(Writes);if Fail then raise Exception.Create('fake clipboard busy');Written:=True;end;
+procedure TDriver.CopyImage(Action:TCaptureAction;Image:TBitmap);
+begin if Action=caCopy then WriteCopy;end;
 procedure TDriver.Feedback(const Event:TCopyFeedbackEvent);
 begin
  Inc(Events);Last:=Event;
@@ -72,7 +76,7 @@ begin
   Check(not RunCopyWithFeedback(nil,nil)and not Driver.Last.Success,'missing writer produces a failure without changing the clipboard');
   Driver.Written:=True;ShowCopyFeedback(Types.Rect(0,0,20,20),True,'private clipboard payload');Check(Pos('private clipboard payload',Driver.Last.Text)=0,'success feedback never echoes clipboard contents');
   for Language:=alSimplifiedChinese to alArabic do begin
-   SelectApplicationLanguage(LanguageCodes[Language]);ShowCopyFeedback(Types.Rect(0,0,20,20),True);Check(Driver.Last.Text=Tr('已复制'),'success feedback follows current UI language '+LanguageCodes[Language]);
+   SelectApplicationLanguage(LanguageCodes[Language]);ShowCopyFeedback(Types.Rect(0,0,20,20),True);Check(Driver.Last.Text=Tr('复制成功'),'success feedback follows current UI language '+LanguageCodes[Language]);
    ShowCopyFeedback(Types.Rect(0,0,20,20),False);Check(Driver.Last.Text=Tr('复制失败，请重试。'),'failure feedback follows current UI language '+LanguageCodes[Language]);
   end;
   SelectApplicationLanguage('zh-CN');
@@ -95,6 +99,18 @@ begin
   Check(((Styles and WS_EX_APPWINDOW)=0)and(GetWindow(State.Window,GW_OWNER)=0),'toast has no app/taskbar style and no owner to restore');
   Check((GetPropW(State.Window,'OffWorkCountdown.CaptureHelper')<>0)and(SendMessageW(State.Window,WM_NCHITTEST,0,0)=HTTRANSPARENT),'feedback is excluded from window preselection and native hit testing');
   Check(WindowFromPoint(Types.Point(20010,20010))<>State.Window,'native hit testing passes through the toast to the owned underlying window');
+  PinImage:=TBitmap.Create;
+  try
+   PinImage.SetSize(200,140);PinImage.Canvas.Brush.Color:=clNavy;PinImage.Canvas.FillRect(0,0,200,140);
+   ShowScreenshotAt(PinImage,Types.Point(20000,20000),@Driver.CopyImage,False);Pin:=nil;Picture:=nil;
+   for J:=0 to Screen.FormCount-1 do if Screen.Forms[J].ClassName='TPinForm'then Pin:=Screen.Forms[J];
+   Check(Pin<>nil,'synthetic pinned image is created hidden for its real double-click path');
+   for J:=0 to Pin.ComponentCount-1 do if Pin.Components[J]is TPaintBox then Picture:=TPaintBox(Pin.Components[J]);
+   Check(Picture<>nil,'pinned image exposes its actual double-click handler');PinWindow:=Pin.Handle;Driver.Fail:=False;
+   Picture.OnDblClick(Picture);Application.ProcessMessages;Application.ProcessMessages;State:=CopyFeedbackSnapshot;
+   Check(not IsWindow(PinWindow),'successful double click releases the pinned image');
+   Check(State.Success and(State.Text=Tr('复制成功'))and State.Visible and(GetWindow(State.Window,GW_OWNER)=0),'copy-success toast remains visible after the pinned image closes');
+  finally PinImage.Free;end;
   Before:=State;ShowCopyFeedback(Types.Rect(20020,20020,20120,20060),False,'fake clipboard busy');State:=CopyFeedbackSnapshot;
   Check((State.Window=Before.Window)and not State.Success and(State.ExpiresAt>=GetTickCount64+3900),'failed copy reuses one window with a longer explicit error notification');
   SendMessageW(State.Window,WM_TIMER,1,0);Check(CopyFeedbackSnapshot.Visible,'a queued old timer cannot immediately hide newly refreshed feedback');
@@ -103,7 +119,10 @@ begin
   repeat Application.ProcessMessages;Sleep(5);until not CopyFeedbackSnapshot.Visible or(GetTickCount64>=Deadline);
   Check(not CopyFeedbackSnapshot.Visible and(GetTickCount64>=State.ExpiresAt),'the real native success timer automatically dismisses feedback after its display deadline');
   DismissCopyFeedback;Check(not CopyFeedbackSnapshot.Visible,'explicit dismissal hides the toast without restoring an owner');
-  Check((Activations=0)and(GetForegroundWindow=Foreground),'all feedback paths request zero native activation/focus changes and preserve foreground');
+  // The user may switch between their own apps while this hidden test runs.
+  // Require zero toast activation and ensure our process never owns focus.
+  ForegroundPID:=0;GetWindowThreadProcessId(GetForegroundWindow,@ForegroundPID);
+  Check((Activations=0)and(ForegroundPID<>GetCurrentProcessID),'all feedback paths request zero native activation/focus changes and leave focus outside the test process');
   WriteLn('ARTIFACTS ',Base);WriteLn('PASS ',Checks,' clipboard-feedback mock sequencing/native visibility/DPI/render checks; no real clipboard');
  except on E:Exception do begin WriteLn('FAIL ',E.ClassName,': ',E.Message);DumpExceptionBackTrace(Output);ExitCode:=1;end;end;
  DismissCopyFeedback;SetCopyFeedbackSink(OldSink);if Under<>0 then DestroyWindow(Under);

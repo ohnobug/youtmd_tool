@@ -52,7 +52,7 @@ begin
   Preview:=nil;RecordFrame:=nil;Live:=nil;Surface:=nil;Header:=nil;PNG:=nil;
   try
    Preview:=TFrame.CreatePicker(Types.Rect(100,100,740,460),'开始录屏',True);
-   Check(NativeGetAffinity(Preview.Toolbar.Handle,Affinity)and(Affinity=0),'recording toolbar native affinity is WDA_NONE');
+   Check(NativeGetAffinity(Preview.Toolbar.Handle,Affinity)and(Affinity=$11),'recording toolbar is excluded from captured video while remaining usable');
    Check(NativeGetAffinity(Preview.Handle,Affinity)and(Affinity=$11),'recording frame remains excluded from capture');
    Check(NativeGetAffinity(Preview.ResizeGrip.Handle,Affinity)and(Affinity=$11),'recording resize grip remains excluded from capture');
    for I:=0 to Screen.MonitorCount-1 do begin Area:=Screen.Monitors[I].WorkareaRect;
@@ -62,7 +62,7 @@ begin
       R:=Types.Rect(X,Y,X+316,Y+200);Preview.SetRegion(R);Preview.Perform($02E0,DPI or(DPI shl 16),0);Before:=Preview.Region;
       Check((Preview.Toolbar.Left>=Before.Left)and(Preview.Toolbar.Top>=Before.Top)and(Preview.Toolbar.Left+Preview.Toolbar.Width<=Before.Right)and(Preview.Toolbar.Top+Preview.Toolbar.Height<=Before.Bottom),'narrow recording toolbar stays wholly inside the unchanged ROI at every edge and DPI');
       Check(EqualRect(Before,R),'inclusion never changes the selected encoder dimensions');
-      Check(NativeGetAffinity(Preview.Toolbar.Handle,Affinity)and(Affinity=0),'DPI and geometry updates preserve recording toolbar capture inclusion');
+      Check(NativeGetAffinity(Preview.Toolbar.Handle,Affinity)and(Affinity=$11),'DPI and geometry updates preserve recording toolbar capture exclusion');
       for K:=0 to Preview.Toolbar.ControlCount-1 do begin C:=Preview.Toolbar.Controls[K];if not C.Visible then Continue;
        Check((C.Left>=0)and(C.Left+C.Width<=Preview.Toolbar.Width),'compact recording control fits the narrow captured toolbar');
       end;
@@ -87,9 +87,10 @@ begin
    Header:=TBitmap.Create;Surface:=TBitmap.Create;PNG:=TPortableNetworkGraphic.Create;Header.SetSize(RecordFrame.Toolbar.Width,RecordFrame.Toolbar.Height);Header.Canvas.Brush.Color:=RecordFrame.Toolbar.Color;Header.Canvas.FillRect(0,0,Header.Width,Header.Height);
    for K:=0 to RecordFrame.Toolbar.ControlCount-1 do begin C:=RecordFrame.Toolbar.Controls[K];if not C.Visible then Continue;SavedDC:=SaveDC(Header.Canvas.Handle);try SetViewportOrgEx(Header.Canvas.Handle,C.Left,C.Top,nil);IntersectClipRect(Header.Canvas.Handle,0,0,C.Width,C.Height);C.Perform(LM_PAINT,Header.Canvas.Handle,0);finally RestoreDC(Header.Canvas.Handle,SavedDC);end;end;
    Surface.SetSize(640,360);Surface.Canvas.Brush.Color:=RGB(80,140,200);Surface.Canvas.FillRect(0,0,640,360);Surface.Canvas.Draw(0,0,Header);
-   Check(ColorToRGB(Surface.Canvas.Pixels[2,2])=ColorToRGB(RecordFrame.Toolbar.Color),'actual toolbar canvas pixels compose inside a same-sized synthetic recording frame');PNG.Assign(Surface);PNG.SaveToFile('lib\agent-live-toolbar\recording-toolbar-in-roi.png');
+   PNG.Assign(Header);PNG.SaveToFile('lib\agent-live-toolbar\recording-toolbar-ui.png');
    Command(RecordFrame,34);Surface.Canvas.Brush.Color:=RGB(80,140,200);Surface.Canvas.FillRect(0,0,640,360);
-   Check(ColorToRGB(Surface.Canvas.Pixels[2,2])=RGB(80,140,200),'hidden-toolbar illustration keeps the original synthetic content unobstructed');
+   Preview.SetRegion(Screen.PrimaryMonitor.BoundsRect);
+   Check(NativeGetAffinity(Preview.Toolbar.Handle,Affinity)and(Affinity=$11),'full-desktop recording toolbar remains excluded from capture');
    RecordFrame.HidePicker;RecordFrame.CheckReveal;Check(not IsWindowVisible(RecordFrame.Toolbar.Handle),'hidden session cannot be reopened by the record reveal timer');
    Live:=TFrame.CreatePicker(Types.Rect(100,100,740,460),'开始推流',False);Check(NativeGetAffinity(Live.Toolbar.Handle,Affinity)and(Affinity=$11),'live toolbar remains capture-excluded');ParentOffscreen(Live);Live.ShowPicker;Live.LiveAutoHide:=True;Live.UpdateSession('2 人观看','',True,True);Live.Tick:=1000;Live.PositionAt:=Types.Point(-100000,-100000);Live.CheckLive;
    Check(Live.LiveToolbarCollapsed and not IsWindowVisible(Live.Toolbar.Handle)and IsWindowVisible(Live.Handle),'live auto-hide hides only the real native header, preserving the frame');

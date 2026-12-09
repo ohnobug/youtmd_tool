@@ -588,8 +588,7 @@ Begin
   FDPI := DX;
   LayoutBar;
   SetCaptureAffinity(Handle,$11);
-  if FIsLive then SetCaptureAffinity(FHeader.Handle,$11)
-  else SetCaptureAffinity(FHeader.Handle,0);
+  SetCaptureAffinity(FHeader.Handle,$11);
   FGrip.SetBounds(Min(FRegion.Right-D(5),Desktop.Right-D(10)),Min(FRegion.Bottom-D(5),Desktop.Bottom-D(10)),D(10),D(10));SetCaptureAffinity(FGrip.Handle,$11);
   ApplyOpacity;
   Invalidate;

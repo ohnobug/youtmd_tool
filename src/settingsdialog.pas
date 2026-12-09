@@ -383,7 +383,7 @@ begin
   Basic:=Card(Shot,Tr('基本设置'),0,157);LabelAt(Basic,Tr('快捷键'),12,35);Small(Basic,Tr('全局快捷键'),12,60);FShotKey:=HotkeyAt(Basic,FTools.ScreenshotKey,408,42,150);
   LabelAt(Basic,Tr('保存目录'),12,92);FShotDir:=EditAt(Basic,FTools.ScreenshotDir,12,115,492);ButtonAt(Basic,Tr('浏览'),512,115,46,@Browse);
   Options:=Card(Shot,Tr('截图选项'),165,77);LabelAt(Options,Tr('自动保存截图到列表'),12,41);FHistory:=TV16CheckBox.Create(Self);FHistory.Parent:=Options;FHistory.Caption:=Tr('启用');FHistory.SetBounds(513,39,46,24);FHistory.Checked:=FTools.SaveScreenshotHistory;
-  ComponentCard:=Card(Shot,Tr('组件管理'),250,92);LabelAt(ComponentCard,Tr('识字组件'),12,35);if OcrComponentsReady then Small(ComponentCard,Tr('已就绪'),12,60)else Small(ComponentCard,Tr('未安装'),12,60);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install);
+  ComponentCard:=Card(Shot,Tr('组件管理'),250,92);LabelAt(ComponentCard,Tr('识字组件'),12,35);if OcrComponentsReady then Small(ComponentCard,Tr('已安装'),12,60)else Small(ComponentCard,Tr('未安装'),12,60);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install);
   RecBody:=TV16ScrollBox.Create(Self);RecBody.Parent:=Rec;RecBody.Align:=alClient;RecBody.BorderStyle:=bsNone;RecBody.Color:=V16Background;RecBody.HorzScrollBar.Visible:=False;
   Basic:=Card(RecBody,Tr('基本设置'),0,246);
   LabelAt(Basic,Tr('开始录屏快捷键'),12,43);FRecordKey:=HotkeyAt(Basic,FTools.RecordKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
