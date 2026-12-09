@@ -40,9 +40,20 @@ const root = path.resolve(__dirname, ".."), {chromium} = require(path.join(root,
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.evaluate(async () => {reader?.close(); const c = document.createElement("canvas"); c.width = 1000; c.height = 600; const ctx = c.getContext("2d"); ctx.fillStyle = "#263758"; ctx.fillRect(0, 0, 1000, 600); ctx.fillStyle = "#91b5ff"; ctx.font = "32px system-ui"; ctx.fillText("YOUTMD · Desktop", 64, 90); video.srcObject = c.captureStream(5); await video.play();});
     await page.waitForFunction(() => !document.getElementById("control").disabled);
+    check(await page.locator("video").evaluate(v => !v.controls && !v.hasAttribute("controls")), "view-only playback never exposes native video controls");
+    check(await page.locator("#startViewing").isHidden(), "normal autoplay adds no playback button over the live desktop");
+    await page.evaluate(() => video.pause());
+    await page.waitForFunction(() => !document.getElementById("startViewing").hidden);
+    await page.click("#startViewing");
+    await page.waitForFunction(() => !video.paused && document.getElementById("startViewing").hidden);
+    check(await page.locator("video").evaluate(v => !v.controls), "explicit playback recovery keeps the native controls hidden");
     for (const [width, height] of [[320, 640], [390, 844], [844, 390], [1366, 768]]) {
       await page.setViewportSize({width, height});
       const bounds = await page.locator("main").boundingBox(); check(bounds.width === width && bounds.height === height, "watch surface fills the viewport");
+      const media = await page.locator("video").boundingBox();
+      check(Math.abs(media.height-height)<=1 && Math.abs(media.width/media.height-1000/600)<.01, "ordinary view fits the viewport height and preserves the source width ratio");
+      check(await page.locator("main").evaluate(main => main.scrollHeight <= main.clientHeight + 1), "height fitting never introduces vertical scrolling");
+      if(media.width>width) check(await page.locator("main").evaluate(main => main.scrollWidth>main.clientWidth), "a narrow ordinary viewport can scroll across the full-height desktop");
       if (await page.locator("#dockPanel").isVisible()) await page.click("#dockToggle");
       check(await page.locator("#dockPanel").isHidden(), "tools are collapsed by default");
       await page.click("#dockToggle");
@@ -60,6 +71,7 @@ const root = path.resolve(__dirname, ".."), {chromium} = require(path.join(root,
     }
     await page.setViewportSize({width: 390, height: 844}); await page.click("#dockToggle"); await page.click("#control");
     await page.waitForFunction(() => remote.owned);
+    check(await page.locator("video").evaluate(v => !v.controls), "granting remote control never exposes native video controls");
     check(await page.locator("#dockToggle").getAttribute("data-active") === "true", "floating ball reflects granted control");
     await page.setInputFiles("#remoteFiles", {name: "中文报告.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(8209, 31)});
     await page.waitForFunction(() => document.getElementById("fileProgress").textContent.includes("已保存到"));
@@ -75,13 +87,18 @@ const root = path.resolve(__dirname, ".."), {chromium} = require(path.join(root,
     check(await page.locator("#fileEntry").isDisabled(), "host paste permission is distinct from ordinary remote control");
     await page.evaluate(() => {testSocket.allowed = false; testSocket.shareAvailable = false; testSocket.status();});
     await page.waitForFunction(() => !remote.owned);
+    check(await page.locator("video").evaluate(v => !v.controls), "revoking control also keeps native video controls hidden");
     check(await page.locator("#shareEntry").getAttribute("href") === null, "stopped services remove stale navigation links");
     check(await page.locator("#control").getAttribute("aria-checked") === "false", "revocation turns the switch off");
     if (await page.locator("#dockPanel").isHidden()) await page.click("#dockToggle");
     await page.click("#fullscreen"); await page.waitForFunction(() => Boolean(document.fullscreenElement));
+    const fullView=await page.evaluate(()=>({width:innerWidth,height:innerHeight,box:video.getBoundingClientRect().toJSON(),fit:getComputedStyle(video).objectFit,overflow:getComputedStyle(document.querySelector("main")).overflowX}));
+    check(Math.abs(fullView.box.width-fullView.width)<=1 && Math.abs(fullView.box.height-fullView.height)<=1 && fullView.fit==="contain" && fullView.overflow==="hidden", "fullscreen fits the entire source proportionally into both screen dimensions");
     await page.waitForFunction(() => document.getElementById("fullscreen").textContent === DesktopViewerI18n.t("退出全屏"));
     check((await page.locator("#fullscreen").textContent()) === "退出全屏", "a user click enters true browser fullscreen");
     await page.click("#fullscreen"); await page.waitForFunction(() => !document.fullscreenElement);
+    await page.waitForFunction(()=>Math.abs(video.getBoundingClientRect().height-innerHeight)<=1 && video.getBoundingClientRect().width>innerWidth);
+    check(await page.locator("main").evaluate(main=>getComputedStyle(main).overflowX==="auto"), "leaving fullscreen restores the full-height horizontally scrollable ordinary view");
     await page.waitForFunction(() => document.getElementById("fullscreen").textContent === DesktopViewerI18n.t("进入全屏"));
     check((await page.locator("#fullscreen").textContent()) === "进入全屏", "the same floating action leaves true fullscreen");
     for (const language of ["zh-CN", "zh-TW", "en", "ru", "es", "ja", "ar"]) {

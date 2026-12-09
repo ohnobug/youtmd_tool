@@ -106,7 +106,7 @@
       this.button.title = t(value.allowed ? "控制当前直播区域" : "请在本机直播设置中启用“允许网页控制”");
       this.button.setAttribute("aria-checked", String(this.owned));
       this.ball?.setAttribute("data-active", String(this.owned));
-      this.video.controls = !this.owned; this.video.classList.toggle("remote-active", this.owned);
+      this.video.controls = false; this.video.classList.toggle("remote-active", this.owned);
       this.textButton.hidden = !this.owned;
       this.updateFileButton();
       if (!this.owned || !this.pasteAllowed) this.files?.cancel("revoked");

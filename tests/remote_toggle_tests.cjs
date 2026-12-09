@@ -24,6 +24,7 @@ try {
   assert.equal(button.disabled, true); assert.equal(button.attributes["aria-checked"], "false");
   remote.applyStatus({allowed: true, owned: false});
   assert.equal(button.disabled, false); assert.match(button.label.textContent, /关/);
+  assert.equal(video.controls, false, "view-only mode must not show the native playback controls");
   button.dispatchEvent(new Event("click"));
   assert.deepEqual(remote.socket.sent.at(-1), {type: "claim"});
   assert.equal(button.attributes["aria-checked"], "false", "a request is not falsely presented as granted control");
@@ -34,7 +35,7 @@ try {
   remote.applyStatus({allowed: true, busy: true, owned: false});
   assert.equal(button.disabled, true); assert.match(button.label.textContent, /其他设备/);
   remote.applyStatus({allowed: false, owned: true});
-  assert.equal(remote.owned, false); assert.equal(video.controls, true); assert.equal(textButton.hidden, true);
+  assert.equal(remote.owned, false); assert.equal(video.controls, false); assert.equal(textButton.hidden, true);
   assert.equal(remote.composer.hidden, true);
   console.log("PASS remote switch: permission, claim, release, exclusive owner, immediate revocation and composer state");
 } finally { remote.close(); }
