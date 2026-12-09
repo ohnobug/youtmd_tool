@@ -229,7 +229,7 @@ procedure LiveShowHide(Surface:TForm;var Flags:TWinControlFlags);
 var NewVisible:Boolean;
 begin
  // Mirror LCL's handle visibility cache, replacing its activating
- // SW_SHOWNORMAL with the Win32 no-activation show operation for live UI.
+ // SW_SHOWNORMAL with the Win32 no-activation show operation for capture UI.
  NewVisible:=Surface.HandleObjectShouldBeVisible;
  if NewVisible=(wcfHandleVisible in Flags)then Exit;
  if NewVisible then Include(Flags,wcfHandleVisible)else Exclude(Flags,wcfHandleVisible);
@@ -238,11 +238,11 @@ begin
 end;
 procedure TRegionPicker.DoSendShowHideToInterface;
 begin
- if FIsLive then LiveShowHide(Self,FWinControlFlags)else inherited;
+ LiveShowHide(Self,FWinControlFlags);
 end;
 procedure TRegionAccessory.DoSendShowHideToInterface;
 begin
- if(PopupParent is TRegionPicker)and TRegionPicker(PopupParent).FIsLive then
+ if PopupParent is TRegionPicker then
   LiveShowHide(Self,FWinControlFlags)
  else inherited;
 end;
@@ -749,7 +749,12 @@ begin
   if R<L then FSize.Visible:=False;
   FSize.Hint:=FSize.Caption+' '+FStatus;
   FRegionButton.Enabled:=not FActive and not FStartRequested;FPresetButton.Enabled:=FRegionButton.Enabled;FFullButton.Enabled:=FRegionButton.Enabled;
-    if FOverlay<>nil then begin FOverlay.Place(FRegion,BarY);if FOverlay.Tools.Visible and not FRefreshingLanguage then FOverlay.Tools.BringToFront;end;
+    if FOverlay<>nil then begin
+      FOverlay.Place(FRegion,BarY);
+      if FOverlay.Tools.Visible and not FRefreshingLanguage then
+        SetWindowPos(FOverlay.Tools.Handle,HWND_TOP,0,0,0,0,
+          SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER);
+    end;
 end;
 procedure TRegionPicker.RefreshLanguage(SourceLanguage:TAppLanguage);
 var P,I:Integer;Suffix,Prefix:string;Remaining,NowTick:QWord;TimeSuffix:Boolean;
@@ -825,8 +830,9 @@ Begin
   SetRegion(FRegion);
   If Not FOffscreenPreview Then
     Begin
-      if FIsLive then begin ShowLiveSurface(Self);ShowLiveSurface(FHeader);ShowLiveSurface(FGrip);end
-      else begin Show;FHeader.Show;ShowWindow(FHeader.Handle,SW_SHOWNOACTIVATE);FGrip.Show;FHeader.BringToFront;end;
+      // Capture surfaces must not activate the application or restore the
+      // workspace merely because the user opened a recording frame.
+      ShowLiveSurface(Self);ShowLiveSurface(FHeader);ShowLiveSurface(FGrip);
     End;
   if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=not FOffscreenPreview;
   EnsureLiveWindowOrder(True);
@@ -990,12 +996,14 @@ Begin
   if not WasActive then SetRegion(FRegion)else if Length(FStartButton.Caption)<>OldLength then LayoutBar;
   If Not FOffscreenPreview and not FIsLive Then
     Begin
-      If Not Visible Then Show;
-      If Not FHeaderHidden And Not FLiveToolbarCollapsed Then
-        Begin
-          FHeader.Show;
-          If Not WasActive Then FHeader.BringToFront;
-        End;
+      // Poll updates this session while the user edits, minimizes or closes
+      // settings. TForm.Show always calls BringToFront, even if already shown.
+      // Only repair genuinely absent capture surfaces, without activation.
+      If Not Visible or not IsWindowVisible(Handle)or IsIconic(Handle)Then
+        ShowLiveSurface(Self);
+      If Not FHeaderHidden And Not FLiveToolbarCollapsed And
+        (not FHeader.Visible or not IsWindowVisible(FHeader.Handle)or IsIconic(FHeader.Handle))Then
+        ShowLiveSurface(FHeader);
     End;
   FStartButton.Invalidate;
   FStopButton.Invalidate;
