@@ -7590,5 +7590,85 @@
     "es": "Atajo para mostrar el marco",
     "ja": "配信枠を表示するキー",
     "ar": "اختصار إظهار إطار البث"
+  },
+  "录制声音": {
+    "zh-TW": "錄製聲音",
+    "en": "Audio source",
+    "ru": "Источник звука",
+    "es": "Fuente de audio",
+    "ja": "録音する音声",
+    "ar": "مصدر الصوت"
+  },
+  "录屏音频时间戳无效": {
+    "zh-TW": "錄製音訊時間戳無效",
+    "en": "Recording audio timestamp is invalid",
+    "ru": "Недопустимая метка времени аудио",
+    "es": "Marca de tiempo de audio no válida",
+    "ja": "録音のタイムスタンプが無効です",
+    "ar": "الطابع الزمني لصوت التسجيل غير صالح"
+  },
+  "无声": {
+    "zh-TW": "無聲",
+    "en": "None",
+    "ru": "Без звука",
+    "es": "Sin sonido",
+    "ja": "なし",
+    "ar": "بدون صوت"
+  },
+  "系统声音": {
+    "zh-TW": "系統聲音",
+    "en": "System audio",
+    "ru": "Системный звук",
+    "es": "Audio del sistema",
+    "ja": "システム音声",
+    "ar": "صوت النظام"
+  },
+  "系统声音＋麦克风": {
+    "zh-TW": "系統聲音＋麥克風",
+    "en": "System audio + microphone",
+    "ru": "Системный звук + микрофон",
+    "es": "Sistema + micrófono",
+    "ja": "システム音声＋マイク",
+    "ar": "صوت النظام + الميكروفون"
+  },
+  "读取录屏声音": {
+    "zh-TW": "讀取錄製聲音",
+    "en": "Read recording audio",
+    "ru": "Чтение звука записи",
+    "es": "Leer audio de grabación",
+    "ja": "録画の音声を取得",
+    "ar": "قراءة صوت التسجيل"
+  },
+  "麦克风": {
+    "zh-TW": "麥克風",
+    "en": "Microphone",
+    "ru": "Микрофон",
+    "es": "Micrófono",
+    "ja": "マイク",
+    "ar": "الميكروفون"
+  },
+  "未找到可用的系统声音设备，请连接设备后重试。": {
+    "zh-TW": "未找到可用的系統聲音裝置，請連接裝置後重試。",
+    "en": "No system audio device is available. Connect a device and try again.",
+    "ru": "Системное аудиоустройство не найдено. Подключите устройство и повторите.",
+    "es": "No hay un dispositivo de audio del sistema. Conecta uno e inténtalo de nuevo.",
+    "ja": "システムの音声デバイスが見つかりません。接続して再試行してください。",
+    "ar": "لم يتم العثور على جهاز لصوت النظام. صِل جهازًا وحاول مجددًا."
+  },
+  "未找到可用的麦克风，请连接设备后重试。": {
+    "zh-TW": "未找到可用的麥克風，請連接裝置後重試。",
+    "en": "No microphone is available. Connect a microphone and try again.",
+    "ru": "Микрофон не найден. Подключите микрофон и повторите.",
+    "es": "No hay un micrófono disponible. Conecta uno e inténtalo de nuevo.",
+    "ja": "マイクが見つかりません。接続して再試行してください。",
+    "ar": "لم يتم العثور على ميكروفون. صِل ميكروفونًا وحاول مجددًا."
+  },
+  "无法打开录屏声音：%s（0x%s）": {
+    "zh-TW": "無法開啟錄製聲音：%s（0x%s）",
+    "en": "Cannot open recording audio: %s (0x%s)",
+    "ru": "Не удалось открыть звук записи: %s (0x%s)",
+    "es": "No se puede abrir el audio de grabación: %s (0x%s)",
+    "ja": "録画音声を開始できません：%s（0x%s）",
+    "ar": "تعذر فتح صوت التسجيل: %s (0x%s)"
   }
 }

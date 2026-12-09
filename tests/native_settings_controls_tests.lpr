@@ -2,10 +2,10 @@ program NativeSettingsControlsTests;
 {$mode objfpc}{$H+}{$codepage utf8}
 {$R ../app.res}
 uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Controls,StdCtrls,
-  SettingsDialog,AppConfig,V16Style,DesktopServices,TestWindowIsolation;
+  SettingsDialog,AppConfig,ToolsConfig,V16Style,DesktopServices,TestWindowIsolation;
 var F:TClockSettingsForm;Base:string;Checks,I,J,N,ButtonCount,PPI:Integer;O:TComponent;
   Button:TButton;Number:TV16NumberEdit;Failed:Boolean;Saved:string;
-  MinButton,CloseButton:TV16Button;AutoStart:TCheckBox;Website:TLabel;
+  MinButton,CloseButton:TV16Button;AutoStart:TCheckBox;Website:TLabel;AudioChoice:TComboBox;Tools:TDesktopToolsConfig;
 procedure Check(OK:Boolean;const S:string);
 begin Inc(Checks);if not OK then raise Exception.Create(S);WriteLn('PASS ',S);end;
 begin
@@ -16,6 +16,11 @@ begin
   try
     try
       F:=TClockSettingsForm.CreateSettings(nil,LoadConfig);F.Position:=poDesigned;F.ShowInTaskbar:=stNever;F.SetBounds(20000,20000,F.Width,F.Height);
+      AudioChoice:=TComboBox(F.FindComponent('RecordingAudioSource'));
+      Check((AudioChoice<>nil)and(AudioChoice.Items.Count=4)and(AudioChoice.ItemIndex=0),'recording sound choice offers four sources and defaults to none');
+      AudioChoice.ItemIndex:=3;Tools:=F.ToolsValue;Check(Tools.RecordAudio=rasSystemAndMicrophone,'settings collects the selected recording sound source');
+      SaveToolsConfig(Tools);Tools:=LoadToolsConfig;Check(Tools.RecordAudio=rasSystemAndMicrophone,'settings sound choice survives JSON reload');
+      AudioChoice.ItemIndex:=-1;Check(F.ToolsValue.RecordAudio=rasNone,'empty sound selection means silent recording');AudioChoice.ItemIndex:=3;
       Check(F.Caption='Youtmd','workspace uses final product name');
       Website:=TLabel(F.FindComponent('ApplicationWebsite'));
       Check((Website<>nil)and(Pos('https://youtmd.com',Website.Caption)=1)and(Website.Tag=3)and Assigned(Website.OnClick),'About exposes the complete clickable official website');

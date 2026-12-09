@@ -18,6 +18,7 @@ type
     FCaptureWidth,FCaptureHeight:Integer;
     FFPS:Integer;
     FCursor:Boolean;
+    FAudioSource:TRecordingAudioSource;
     FPaused,FStop:LongInt;
     FElapsed:QWord;
     procedure Update(State:TRecordingState;Elapsed:QWord;const ErrorText:string='');
@@ -60,7 +61,7 @@ function RecorderCaptureSource:string;
 
 implementation
 
-uses Math,AppConfig,WinMediaFoundation,VideoTiming,NativeErrors;
+uses Math,AppConfig,WinMediaFoundation,VideoTiming,NativeErrors,RecordingAudio;
 
 function GetNativeCursorInfo(var Info:TCursorInfo):BOOL;stdcall;external 'user32.dll' name 'GetCursorInfo';
 function RecorderCaptureSource:string;
@@ -77,7 +78,7 @@ end;
 constructor TRecordingWorker.Create(const Path:string;const Bounds:TRect;const Config:TDesktopToolsConfig);
 begin
   inherited Create(True);FreeOnTerminate:=False;FGuard:=TCriticalSection.Create;
-  FPath:=Path;FBounds:=Bounds;FFPS:=Config.RecordFPS;FCursor:=Config.RecordCursor;FState:=rsRecording;
+  FPath:=Path;FBounds:=Bounds;FFPS:=Config.RecordFPS;FCursor:=Config.RecordCursor;FAudioSource:=Config.RecordAudio;FState:=rsRecording;
   FCaptureWidth:=Bounds.Right-Bounds.Left;FCaptureHeight:=Bounds.Bottom-Bounds.Top;
 end;
 
@@ -112,19 +113,21 @@ function TRecordingWorker.CaptureBounds:TRect;
 begin FGuard.Acquire;try Result:=FBounds;finally FGuard.Release;end;end;
 
 procedure TRecordingWorker.Execute;
-var Writer:TMFVideoWriter;DC,MemoryDC:HDC;Bitmap,Previous:HBITMAP;Info:TBitmapInfo;Pixels:Pointer;
+var Writer:TMFVideoWriter;Audio:TRecordingAudio;DC,MemoryDC:HDC;Bitmap,Previous:HBITMAP;Info:TBitmapInfo;Pixels:Pointer;
     Width,Height,CaptureWidth,CaptureHeight,Bytes:Integer;StartedAt,PauseAt,PausedTotal,Elapsed,NextFrame,Elapsed100NS,Frames:QWord;
     WasPaused,Initialized,HasFrame,TimerActive:Boolean;CI:TCursorInfo;II:TIconInfo;Cursor:HCURSOR;ErrorText:string;FrameBounds:TRect;
     {$ifdef OWC_SYNTHETIC_CAPTURE}Synthetic:array of DWORD;Pixel:DWORD;I:Integer;{$endif}
 begin
-  Writer:=nil;DC:=0;MemoryDC:=0;Bitmap:=0;Previous:=0;Initialized:=False;TimerActive:=False;Elapsed:=0;
+  Writer:=nil;Audio:=nil;DC:=0;MemoryDC:=0;Bitmap:=0;Previous:=0;Initialized:=False;TimerActive:=False;Elapsed:=0;
   try
     try
       if(FFPS<1)or(FFPS>MaxVideoFPS)then raise EConvertError.Create(Tr('请检查帧率设置。'));
       MFThreadStartup;Initialized:=True;
       CaptureWidth:=FCaptureWidth;CaptureHeight:=FCaptureHeight;
       Width:=(CaptureWidth+1)and not 1;Height:=(CaptureHeight+1)and not 1;Bytes:=Width*Height*4;
-      Writer:=TMFVideoWriter.Create(FPath,Width,Height,FFPS,Integer(EnsureRange(Int64(Width)*Height*FFPS div 8,Int64(800000),Int64(25000000))));
+      if FAudioSource<>rasNone then Audio:=TRecordingAudio.Create(FAudioSource,nil);
+      Writer:=TMFVideoWriter.Create(FPath,Width,Height,FFPS,Integer(EnsureRange(Int64(Width)*Height*FFPS div 8,Int64(800000),Int64(25000000))),FAudioSource<>rasNone);
+      if Audio<>nil then Audio.AttachWriter(Writer);
       FillChar(Info,SizeOf(Info),0);Info.bmiHeader.biSize:=SizeOf(Info.bmiHeader);Info.bmiHeader.biWidth:=Width;
       Info.bmiHeader.biHeight:=-Height;Info.bmiHeader.biPlanes:=1;Info.bmiHeader.biBitCount:=32;Info.bmiHeader.biCompression:=BI_RGB;
       {$ifdef OWC_SYNTHETIC_CAPTURE}
@@ -138,11 +141,13 @@ begin
         if HasFrame and(Terminated or(InterlockedCompareExchange(FStop,0,0)<>0))then Break;
         if HasFrame and(InterlockedCompareExchange(FPaused,0,0)<>0)then
         begin
-          if not WasPaused then begin PauseAt:=VideoClock100NS;Elapsed100NS:=PauseAt-StartedAt-PausedTotal;Elapsed:=Elapsed100NS div 10000;WasPaused:=True;Update(rsPaused,Elapsed);end;
+          if not WasPaused then begin PauseAt:=VideoClock100NS;Elapsed100NS:=PauseAt-StartedAt-PausedTotal;Elapsed:=Elapsed100NS div 10000;WasPaused:=True;if Audio<>nil then Audio.Pump(StartedAt,PausedTotal,Elapsed100NS,False,True);Update(rsPaused,Elapsed);end;
+          if Audio<>nil then Audio.Pump(StartedAt,PausedTotal,Elapsed100NS,True,False);
           Sleep(5);Continue;
         end;
-        if WasPaused then begin Inc(PausedTotal,VideoClock100NS-PauseAt);WasPaused:=False;NextFrame:=Elapsed100NS;end;
+        if WasPaused then begin if Audio<>nil then Audio.Pump(StartedAt,PausedTotal,Elapsed100NS,True,False);Inc(PausedTotal,VideoClock100NS-PauseAt);WasPaused:=False;NextFrame:=Elapsed100NS;end;
         Elapsed100NS:=VideoClock100NS-StartedAt-PausedTotal;Elapsed:=Elapsed100NS div 10000;
+        if Audio<>nil then Audio.Pump(StartedAt,PausedTotal,Elapsed100NS,False,False);
         if Elapsed100NS<NextFrame then begin Sleep(VideoWaitMS(NextFrame-Elapsed100NS));Continue;end;
         FillChar(Pixels^,Bytes,0);
         // One short critical-section snapshot supplies both capture and cursor
@@ -174,21 +179,21 @@ begin
         // overdue capture slots instead of running a busy catch-up loop.
         NextFrame:=VideoNextDeadline(VideoClock100NS-StartedAt-PausedTotal,FFPS);
       until False;
-      Update(rsFinishing,Elapsed);Writer.Finish;Update(rsIdle,Elapsed);
+      Update(rsFinishing,Elapsed);if Audio<>nil then Audio.Pump(StartedAt,PausedTotal,Elapsed100NS+VideoFrameDuration(Frames-1,FFPS),WasPaused,True);FreeAndNil(Audio);Writer.Finish;Update(rsIdle,Elapsed);
     except
       on E:Exception do
       begin
         ErrorText:=NativeExceptionMessage(E);
         // Only completed MP4 files enter the library. Preserve an interrupted
         // output under a diagnostic extension instead of presenting it as playable.
-        FreeAndNil(Writer);
+        FreeAndNil(Audio);FreeAndNil(Writer);
         if FileExists(FPath)and MoveFileW(PWideChar(UTF8Decode(FPath)),PWideChar(UTF8Decode(FPath+'.incomplete')))then
           ErrorText:=ErrorText+LineEnding+UTF8String(Tr('未完成文件已保留：'))+FPath+'.incomplete';
         Update(rsError,Elapsed,ErrorText);
       end;
     end;
   finally
-    if TimerActive then EndVideoTimer;Writer.Free;
+    if TimerActive then EndVideoTimer;Audio.Free;Writer.Free;
     if Previous<>0 then SelectObject(MemoryDC,Previous);
     if Bitmap<>0 then DeleteObject(Bitmap);if MemoryDC<>0 then DeleteDC(MemoryDC);if DC<>0 then ReleaseDC(0,DC);
     if Initialized then MFThreadShutdown;

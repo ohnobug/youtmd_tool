@@ -116,17 +116,27 @@ type
   TMFVideoWriter = class
   private
     FWriter:IMFSinkWriter;
-    FStream:DWORD;
+    FStream,FAudioStream:DWORD;
+    FAudioEnabled:Boolean;
     FWidth,FHeight:Integer;
     FFinished:Boolean;
   public
-    constructor Create(const Path:string; Width,Height,FPS,Bitrate:Integer);
+    constructor Create(const Path:string; Width,Height,FPS,Bitrate:Integer;AudioEnabled:Boolean=False);
     destructor Destroy;override;
     procedure WriteRGB32(Data:Pointer; Bytes:DWORD; Timestamp,Duration:Int64);
+    procedure WritePCM16(Data:Pointer;Frames:DWORD;StartFrame:Int64);
     procedure Finish;
   end;
 
 const
+  MFMediaType_Audio:TGUID='{73647561-0000-0010-8000-00AA00389B71}';
+  MFAudioFormat_AAC:TGUID='{00001610-0000-0010-8000-00AA00389B71}';
+  MFAudioFormat_PCM:TGUID='{00000001-0000-0010-8000-00AA00389B71}';
+  MF_MT_AUDIO_NUM_CHANNELS:TGUID='{37E48BF5-645E-4C5B-89DE-ADA9E29B696A}';
+  MF_MT_AUDIO_SAMPLES_PER_SECOND:TGUID='{5FAEEAE7-0290-4C31-9E8A-C534F68D9DBA}';
+  MF_MT_AUDIO_BLOCK_ALIGNMENT:TGUID='{322DE230-9EEB-43BD-AB7A-FF412251541D}';
+  MF_MT_AUDIO_AVG_BYTES_PER_SECOND:TGUID='{1AAB75C8-CFEF-451C-AB95-AC034B8E1731}';
+  MF_MT_AUDIO_BITS_PER_SAMPLE:TGUID='{F2DEB57F-40FA-4764-AA33-ED4F2D1FF669}';
   MF_MT_MAJOR_TYPE:TGUID='{48EBA18E-F8C9-4687-BF11-0A74C9F96A8F}';
   MF_MT_SUBTYPE:TGUID='{F7E34C9A-42E8-4714-B74B-CB29D72C35E5}';
   MF_MT_FRAME_SIZE:TGUID='{1652C33D-D6B2-4012-B834-72030849A37D}';
@@ -200,7 +210,7 @@ begin if Assigned(Shutdown)then Shutdown();CoUninitialize;end;
 function MFPack(HighValue,LowValue:DWORD):QWord;
 begin Result:=(QWord(HighValue)shl 32)or LowValue;end;
 
-constructor TMFVideoWriter.Create(const Path:string;Width,Height,FPS,Bitrate:Integer);
+constructor TMFVideoWriter.Create(const Path:string;Width,Height,FPS,Bitrate:Integer;AudioEnabled:Boolean);
 var OutputType,InputType:IMFMediaType;A:IMFAttributes;
   procedure VideoType(T:IMFMediaType;const Subtype:TGUID);
   begin
@@ -227,6 +237,26 @@ begin
   MFCheck(InputType.SetUINT32(MF_MT_DEFAULT_STRIDE,DWORD(Width*4)),Tr('设置 RGB 行距'));
   MFCheck(FWriter.SetInputMediaType(FStream,InputType,nil),
     EncoderConfigurationError(Width,Height,FPS));
+  FAudioEnabled:=AudioEnabled;
+  if FAudioEnabled then begin
+   MFCheck(MFCreateMediaType(OutputType),Tr('录制声音'));
+   MFCheck(OutputType.SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Audio),Tr('录制声音'));
+   MFCheck(OutputType.SetGUID(MF_MT_SUBTYPE,MFAudioFormat_AAC),Tr('录制声音'));
+   MFCheck(OutputType.SetUINT32(MF_MT_AUDIO_NUM_CHANNELS,2),Tr('录制声音'));
+   MFCheck(OutputType.SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND,48000),Tr('录制声音'));
+   MFCheck(OutputType.SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE,16),Tr('录制声音'));
+   MFCheck(OutputType.SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND,20000),Tr('录制声音'));
+   MFCheck(FWriter.AddStream(OutputType,FAudioStream),Tr('录制声音'));
+   MFCheck(MFCreateMediaType(InputType),Tr('录制声音'));
+   MFCheck(InputType.SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Audio),Tr('录制声音'));
+   MFCheck(InputType.SetGUID(MF_MT_SUBTYPE,MFAudioFormat_PCM),Tr('录制声音'));
+   MFCheck(InputType.SetUINT32(MF_MT_AUDIO_NUM_CHANNELS,2),Tr('录制声音'));
+   MFCheck(InputType.SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND,48000),Tr('录制声音'));
+   MFCheck(InputType.SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE,16),Tr('录制声音'));
+   MFCheck(InputType.SetUINT32(MF_MT_AUDIO_BLOCK_ALIGNMENT,4),Tr('录制声音'));
+   MFCheck(InputType.SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND,192000),Tr('录制声音'));
+   MFCheck(FWriter.SetInputMediaType(FAudioStream,InputType,nil),Tr('录制声音'));
+  end;
   MFCheck(FWriter.BeginWriting,Tr('开始 MP4 录制'));
 end;
 destructor TMFVideoWriter.Destroy;
@@ -241,6 +271,20 @@ begin
   MFCheck(Buffer.SetCurrentLength(Bytes),Tr('设置帧长度'));MFCheck(MFCreateSample(Sample),Tr('创建视频帧'));
   MFCheck(Sample.AddBuffer(Buffer),Tr('添加视频帧'));MFCheck(Sample.SetSampleTime(Timestamp),Tr('设置视频时间戳'));MFCheck(Sample.SetSampleDuration(Duration),Tr('设置帧时长'));
   MFCheck(FWriter.WriteSample(FStream,Sample),Tr('编码视频帧'));
+end;
+procedure TMFVideoWriter.WritePCM16(Data:Pointer;Frames:DWORD;StartFrame:Int64);
+var Buffer:IMFMediaBuffer;Sample:IMFSample;P:Pointer;Bytes:DWORD;
+begin
+ if not FAudioEnabled or FFinished then raise Exception.Create(Tr('录制声音'));
+ if Frames=0 then Exit;
+ Bytes:=Frames*4;
+ MFCheck(MFCreateMemoryBuffer(Bytes,Buffer),Tr('录制声音'));MFCheck(Buffer.Lock(P,nil,nil),Tr('录制声音'));
+ try Move(Data^,P^,Bytes);finally Buffer.Unlock;end;
+ MFCheck(Buffer.SetCurrentLength(Bytes),Tr('录制声音'));MFCheck(MFCreateSample(Sample),Tr('录制声音'));
+ MFCheck(Sample.AddBuffer(Buffer),Tr('录制声音'));
+ MFCheck(Sample.SetSampleTime(StartFrame*10000000 div 48000),Tr('录制声音'));
+ MFCheck(Sample.SetSampleDuration((StartFrame+Frames)*10000000 div 48000-StartFrame*10000000 div 48000),Tr('录制声音'));
+ MFCheck(FWriter.WriteSample(FAudioStream,Sample),Tr('录制声音'));
 end;
 procedure TMFVideoWriter.Finish;
 begin if not FFinished then begin MFCheck(FWriter.FinalizeFile,Tr('保存 MP4 录像'));FFinished:=True;end;FWriter:=nil;end;

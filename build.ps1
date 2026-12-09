@@ -117,6 +117,12 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'recording_origin_tests 编译失败' }
         & '.\lib\test-bin\recording_origin_tests.exe'
         if ($LASTEXITCODE -ne 0) { throw 'recording_origin_tests 验证失败' }
+        $audioUnits = 'lib\tests\synthetic-recording-audio-units'
+        New-Item -ItemType Directory -Force -Path $audioUnits | Out-Null
+        & (Join-Path $compilerBin 'fpc.exe') '-B' '-dOWC_SYNTHETIC_CAPTURE' '-dOWC_SYNTHETIC_AUDIO' '-Mobjfpc' '-Scghi' '-O-' '-O1' '-Fusrc' "-FU$audioUnits" '-FElib\test-bin' 'tests\recording_audio_worker_tests.lpr'
+        if ($LASTEXITCODE -ne 0) { throw 'recording_audio_worker_tests 编译失败' }
+        & '.\lib\test-bin\recording_audio_worker_tests.exe'
+        if ($LASTEXITCODE -ne 0) { throw 'recording_audio_worker_tests 验证失败' }
         $fpsUnits = 'lib\tests\synthetic-high-fps-units'
         New-Item -ItemType Directory -Force -Path $fpsUnits | Out-Null
         & (Join-Path $compilerBin 'fpc.exe') '-B' '-dOWC_SYNTHETIC_CAPTURE' '-Mobjfpc' '-Scghi' '-O-' '-O1' '-Fusrc' "-FU$fpsUnits" '-FElib\test-bin' 'tests\high_fps_tests.lpr'

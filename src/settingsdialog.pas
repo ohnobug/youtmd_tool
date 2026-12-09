@@ -68,7 +68,7 @@ Type
       FRecordFPS:TSpinEdit;
       FLiveFPS,FLivePort,FLiveQuality,FLiveMaxViewers:TV16NumberEdit;
       FRecordCursor,FHistory,FLiveRemoteControl,FLivePasteAllowed: TCheckBox;
-      FRecordFPSSelect:TComboBox;FAboutScroll:TScrollBox;
+      FRecordAudioSelect:TComboBox;FRecordFPSSelect:TComboBox;FAboutScroll:TScrollBox;
       FAboutBack:TButton;
       FAutoStart:TV16CheckBox;FAutoStartOriginal:Boolean;
       FLanguage:TComboBox;FLanguageOriginal:string;
@@ -391,10 +391,15 @@ begin
   LabelAt(Basic,Tr('结束录屏快捷键'),12,87);FRecordStopKey:=HotkeyAt(Basic,FTools.RecordStopKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
   LabelAt(Basic,Tr('暂停 / 继续快捷键'),12,131);FRecordPauseKey:=HotkeyAt(Basic,FTools.RecordPauseKey,Basic.Width-162,124,150);
   LabelAt(Basic,Tr('保存目录'),12,181);FRecordDir:=EditAt(Basic,FTools.RecordDir,12,204,467);ButtonAt(Basic,Tr('浏览'),488,204,54,@Browse,1);
-  Options:=Card(RecBody,Tr('录制选项'),254,123);LabelAt(Options,Tr('录制帧率'),12,49);FRecordFPS:=SpinAt(Options,FTools.RecordFPS,1,240,408,36);FRecordFPS.Name:='RecordFrameRateLegacy';FRecordFPS.Parent.Visible:=False;
+  Options:=Card(RecBody,Tr('录制选项'),254,171);LabelAt(Options,Tr('录制帧率'),12,49);FRecordFPS:=SpinAt(Options,FTools.RecordFPS,1,240,408,36);FRecordFPS.Name:='RecordFrameRateLegacy';FRecordFPS.Parent.Visible:=False;
   FRecordFPSSelect:=TV16Combo.Create(Self);FRecordFPSSelect.Parent:=Options;FRecordFPSSelect.Name:='RecordFrameRate';FRecordFPSSelect.SetBounds(Options.Width-91,41,79,33);FRecordFPSSelect.Items.CommaText:='15,24,25,30,60,90,120,144,165,240';FRecordFPSSelect.ItemIndex:=FRecordFPSSelect.Items.IndexOf(IntToStr(FTools.RecordFPS));if FRecordFPSSelect.ItemIndex<0 then begin FRecordFPSSelect.Items.Add(IntToStr(FTools.RecordFPS));FRecordFPSSelect.ItemIndex:=FRecordFPSSelect.Items.Count-1;end;V16Rule(Self,Options,72,555);
   LabelAt(Options,Tr('录制鼠标光标'),12,88);FRecordCursor:=TV16CheckBox.Create(Self);FRecordCursor.Parent:=Options;FRecordCursor.Caption:=Tr('启用');FRecordCursor.SetBounds(Options.Width-59,85,46,24);FRecordCursor.Checked:=FTools.RecordCursor;
-  ComponentCard:=Card(RecBody,Tr('组件管理'),385,92);LabelAt(ComponentCard,Tr('录屏组件'),12,35);Small(ComponentCard,Tr('Windows 系统组件'),12,60);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,1);
+  V16Rule(Self,Options,117,555);LabelAt(Options,Tr('录制声音'),12,139);
+  FRecordAudioSelect:=TV16Combo.Create(Self);FRecordAudioSelect.Parent:=Options;FRecordAudioSelect.Name:='RecordingAudioSource';FRecordAudioSelect.Style:=csDropDownList;
+  FRecordAudioSelect.SetBounds(Options.Width-232,128,220,33);
+  FRecordAudioSelect.Items.Add(Tr('无声'));FRecordAudioSelect.Items.Add(Tr('系统声音'));FRecordAudioSelect.Items.Add(Tr('麦克风'));FRecordAudioSelect.Items.Add(Tr('系统声音＋麦克风'));
+  FRecordAudioSelect.ItemIndex:=Ord(FTools.RecordAudio);
+  ComponentCard:=Card(RecBody,Tr('组件管理'),433,92);LabelAt(ComponentCard,Tr('录屏组件'),12,35);Small(ComponentCard,Tr('Windows 系统组件'),12,60);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,1);
   Basic:=Card(LiveBody,Tr('直播设置'),0,221);
   LabelAt(Basic,Tr('显示直播框快捷键'),12,43);FLiveKey:=HotkeyAt(Basic,FTools.LiveKey,Basic.Width-162,36,150);V16Rule(Self,Basic,76,555);
   LabelAt(Basic,Tr('停止直播快捷键'),12,87);FLiveStopKey:=HotkeyAt(Basic,FTools.LiveStopKey,Basic.Width-162,80,150);V16Rule(Self,Basic,120,555);
@@ -909,6 +914,7 @@ Begin
   Result.LiveDrawingDir:=Trim(FLiveDrawingDir.Text);Result.LiveDrawingAutoSave:=FSaveLiveDrawing.Checked;
   Result.RecordFPS := StrToIntDef(FRecordFPSSelect.Text,FRecordFPS.Value);
   Result.RecordCursor := FRecordCursor.Checked;
+  if FRecordAudioSelect.ItemIndex in[0..3]then Result.RecordAudio:=TRecordingAudioSource(FRecordAudioSelect.ItemIndex)else Result.RecordAudio:=rasNone;
   Result.SaveScreenshotHistory := FHistory.Checked;
   Result.LivePort := FLivePort.Value;
   Result.LiveFPS := FLiveFPS.Value;

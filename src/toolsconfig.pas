@@ -3,7 +3,9 @@ unit ToolsConfig;
 interface
 uses AppLanguage, Classes, SysUtils, Windows, AppConfig, ConfigStore;
 type
+  TRecordingAudioSource=(rasNone,rasSystem,rasMicrophone,rasSystemAndMicrophone);
   TDesktopToolsConfig = record
+    RecordAudio:TRecordingAudioSource;
     ScreenshotKey, RecordKey, RecordStopKey,RecordPauseKey,LiveKey,LiveStopKey,ScreenshotDir,RecordDir,LiveAddress,LiveAccessKey,LiveDrawingDir: string;
     RecordFPS, LiveFPS, LivePort, LiveQuality, LiveMaxViewers: Integer;
     RecordCursor,SaveScreenshotHistory,LiveRemoteControl,LivePasteAllowed,LiveDrawingAutoSave: Boolean;
@@ -98,7 +100,7 @@ begin
     UTF8FileExists(ToolsRoot+'\runtime\ocr\models\ch_PP-OCRv4_rec_infer.onnx');
 end;
 function LoadToolsConfig: TDesktopToolsConfig;
-var I: TJsonSettings; Base,PauseDefault: string;
+var I: TJsonSettings; Base,PauseDefault: string;AudioSource:Integer;
 begin
   Base := UserProfileDirectory;
   I := TJsonSettings.Create('tools');
@@ -129,6 +131,8 @@ begin
     Result.RecordFPS := I.ReadInteger('Recording','FPS',30);
     if (Result.RecordFPS < 1) or (Result.RecordFPS > 240) then Result.RecordFPS := 30;
     Result.RecordCursor := I.ReadBool('Recording','Cursor',True);
+    AudioSource:=I.ReadInteger('Recording','AudioSource',0);
+    if AudioSource in[0..3]then Result.RecordAudio:=TRecordingAudioSource(AudioSource)else Result.RecordAudio:=rasNone;
     Result.LiveFPS := I.ReadInteger('Live','FPS',15);
     if (Result.LiveFPS < 1) or (Result.LiveFPS > 240) then Result.LiveFPS := 15;
     Result.LivePort := I.ReadInteger('Live','Port',8765);
@@ -164,6 +168,7 @@ begin
     I.WriteString('Recording','Directory',RecordDir);
     I.WriteInteger('Recording','FPS',C.RecordFPS);
     I.WriteBool('Recording','Cursor',C.RecordCursor);
+    I.WriteInteger('Recording','AudioSource',Ord(C.RecordAudio));
     I.WriteString('Live','Hotkey',C.LiveKey);
     I.WriteString('Live','StopHotkey',C.LiveStopKey);
     I.WriteInteger('Live','FPS',C.LiveFPS);
