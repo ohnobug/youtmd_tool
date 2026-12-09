@@ -57,7 +57,7 @@ var Width,Height,RequestedW,RequestedH:Integer;ScreenDC,MemoryDC:HDC;Bitmap,OldB
   Started,NextFrame,NowTick:QWord;Frame,Time100NS:Int64;CI:TCursorInfo;II:TIconInfo;MFActive,TimerActive:Boolean;
   {$ifdef OWC_SYNTHETIC_CAPTURE}X,Y:Integer;{$endif}
 begin
-  ScreenDC:=0;MemoryDC:=0;Bitmap:=0;OldBitmap:=0;MFActive:=False;TimerActive:=False;
+  ScreenDC:=0;MemoryDC:=0;Bitmap:=0;OldBitmap:=0;RGB:=nil;MFActive:=False;TimerActive:=False;
   try
     if(FFPS<1)or(FFPS>MaxVideoFPS)then raise EConvertError.Create(FrameRateRangeError(FFPS,MaxVideoFPS));
     MFThreadStartup;MFActive:=True;RequestedW:=FBounds.Right-FBounds.Left;RequestedH:=FBounds.Bottom-FBounds.Top;Width:=(RequestedW+1)and not 1;Height:=(RequestedH+1)and not 1;
@@ -65,7 +65,11 @@ begin
     FGuard.Acquire;try FPublisher:=TNativeRTMP.Create(FPort,FPath,'publisher',FSecret);finally FGuard.Release;end;
     {$ifndef OWC_SYNTHETIC_CAPTURE}
     FillChar(BI,SizeOf(BI),0);BI.bmiHeader.biSize:=SizeOf(BI.bmiHeader);BI.bmiHeader.biWidth:=Width;BI.bmiHeader.biHeight:=-Height;BI.bmiHeader.biPlanes:=1;BI.bmiHeader.biBitCount:=32;BI.bmiHeader.biCompression:=BI_RGB;
-    ScreenDC:=GetDC(0);MemoryDC:=CreateCompatibleDC(ScreenDC);Bitmap:=CreateDIBSection(ScreenDC,BI,DIB_RGB_COLORS,RGB,0,0);if Bitmap=0 then RaiseLastOSError;OldBitmap:=SelectObject(MemoryDC,Bitmap);FillChar(RGB^,Width*Height*4,0);SetLength(YUV,Width*Height*3 div 2);
+    ScreenDC:=Windows.GetDC(0);if ScreenDC=0 then RaiseLastOSError;
+    MemoryDC:=Windows.CreateCompatibleDC(ScreenDC);if MemoryDC=0 then RaiseLastOSError;
+    Bitmap:=Windows.CreateDIBSection(ScreenDC,BI,DIB_RGB_COLORS,RGB,0,0);if(Bitmap=0)or(RGB=nil)then RaiseLastOSError;
+    OldBitmap:=Windows.SelectObject(MemoryDC,Bitmap);if(OldBitmap=0)or(OldBitmap=HBITMAP(-1))then begin OldBitmap:=0;RaiseLastOSError;end;
+    FillChar(RGB^,Width*Height*4,0);SetLength(YUV,Width*Height*3 div 2);
     {$else}
     SetLength(YUV,Width*Height*3 div 2);FillChar(YUV[Width*Height],Width*Height div 2,128);
     {$endif}
@@ -78,11 +82,14 @@ begin
       {$ifdef OWC_SYNTHETIC_CAPTURE}
       for Y:=0 to Height-1 do for X:=0 to Width-1 do YUV[Y*Width+X]:=16+((X div 8+Y div 8+Frame*3)mod 220);
       {$else}
-      if not BitBlt(MemoryDC,0,0,RequestedW,RequestedH,ScreenDC,FBounds.Left,FBounds.Top,SRCCOPY or $40000000)then RaiseLastOSError;
+      if not Windows.BitBlt(MemoryDC,0,0,RequestedW,RequestedH,ScreenDC,FBounds.Left,FBounds.Top,SRCCOPY or $40000000)then RaiseLastOSError;
       FillChar(CI,SizeOf(CI),0);CI.cbSize:=SizeOf(CI);
       if GetCursorInfo(CI)and((CI.flags and 1)<>0)and GetIconInfo(CI.hCursor,II)then
       try DrawIconEx(MemoryDC,CI.ptScreenPos.X-FBounds.Left-Integer(II.xHotspot),CI.ptScreenPos.Y-FBounds.Top-Integer(II.yHotspot),CI.hCursor,0,0,0,0,DI_NORMAL);
       finally if II.hbmMask<>0 then DeleteObject(II.hbmMask);if II.hbmColor<>0 then DeleteObject(II.hbmColor);end;
+      // GDI may batch BitBlt/DrawIconEx. Finish those writes before the CPU
+      // reads the DIB section; BGRX pixels have no other synchronization.
+      if not Windows.GdiFlush then RaiseLastOSError;
       BGRAtoNV12(RGB,@YUV[0],Width,Height);
       {$endif}
       FEncoder.EncodeNV12(@YUV[0],Length(YUV),Time100NS);
