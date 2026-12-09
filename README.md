@@ -1,6 +1,6 @@
 # Youtmd · 原生 Windows 桌面工具
 
-截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.1.6**，通过官网和 GitHub Releases 提供下载。软件源码仓库为 `youtmd_tool`。
+截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.1.7**，通过官网和 GitHub Releases 提供下载。软件源码仓库为 `youtmd_tool`。
 
 官网：[https://youtmd.com](https://youtmd.com)
 
@@ -14,17 +14,17 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 
 第一次使用请看 **[Youtmd图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
 
-## 下载 1.1.6
+## 下载 1.1.7
 
-软件通过官网和 [GitHub Release v1.1.6](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.6) 提供下载；源码在 `dev` 分支维护。
+软件通过官网和 [GitHub Release v1.1.7](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.7) 提供下载；源码在 `dev` 分支维护。
 
 | 下载 | 内容 |
 | --- | --- |
-| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.1.6-windows-x64.zip) | 内置 SRS，桌面直播可离线使用；不预装 OCR 推理库和模型，文字识别按需安装。 |
-| [完整离线版](https://youtmd.com/downloads/youtmd-tool-1.1.6-windows-x64-ocr.zip) | 包含原生 OCR、INT8 权重和 SRS，不需要 Python 或 lighttpd。 |
+| [轻量便携版](https://youtmd.com/downloads/youtmd-tool-1.1.7-windows-x64.zip) | 内置 SRS，桌面直播可离线使用；不预装 OCR 推理库和模型，文字识别按需安装。 |
+| [完整离线版](https://youtmd.com/downloads/youtmd-tool-1.1.7-windows-x64-ocr.zip) | 包含原生 OCR、INT8 权重和 SRS，不需要 Python 或 lighttpd。 |
 | [SHA256 校验文件](https://youtmd.com/downloads/SHA256SUMS.txt) | 对照同名 ZIP 的 SHA256，核对下载完整性。 |
 
-1.1.6 统一运行 `Youtmd.exe`，使用双窗口星芒图形与原创字样图片标识。完整解压后运行，不要直接在压缩包中打开。
+1.1.7 统一运行 `Youtmd.exe`，使用双窗口星芒图形与原创字样图片标识。完整解压后运行，不要直接在压缩包中打开。
 
 ## 使用
 
@@ -77,7 +77,7 @@ F1 支持悬停单击选窗，也可拖框；临时编辑显示红边和八个�
 
 工具条与区域框独立显示，支持尺寸、全屏、倒数、不透明度、置顶和绘图。红框表示录制，黄框表示暂停；录制和暂停时可拖动工具条移动捕获区域，画面尺寸和录像文件保持不变。标注实际进入录像。
 
-直播使用系统 H.264 编码、原生 RTMP 发布、SRS WebRTC 与 Free Pascal 原生 HTTP/WebSocket，DLL 统一启停，支持多人观看与人数上限。录屏和直播当前只采集画面，不采集声音。Windows 原生 SRS 当前固定为 `v8.0-d3`（8.0.74，开发版），无需 WSL、Docker、Python 或外部 HTTP 服务。
+直播使用系统 H.264 编码、原生 RTMP 发布、SRS WebRTC 与 Free Pascal 原生 HTTP/WebSocket，DLL 统一启停，支持多人观看与人数上限。录屏可选择系统声音、麦克风或同时录制，默认无声；直播当前只采集画面。Windows 原生 SRS 当前固定为 `v8.0-d3`（8.0.74，开发版），无需 WSL、Docker、Python 或外部 HTTP 服务。
 
 普通 Windows 10/11 带有媒体组件；Windows N 版缺少时需在“可选功能”中安装 Media Feature Pack。系统组件动态加载，缺失不会阻止截屏、时钟等功能启动。
 
@@ -138,12 +138,12 @@ Lazarus 4.8 / Free Pascal 3.2.2，Windows x64：
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.1.6'
+.\package-release.ps1 -Version '1.1.7'
 # 含 OCR / 直播组件的离线包：
 .\tools\build-native-ocr.ps1
-.\package-release.ps1 -Version '1.1.6' -FullRuntime
+.\package-release.ps1 -Version '1.1.7' -FullRuntime
 # 兼容的 NoOCR 别名：与轻量包相同，含 SRS，不安装 OCR：
-.\package-release.ps1 -Version '1.1.6' -NoOCR
+.\package-release.ps1 -Version '1.1.7' -NoOCR
 ```
 
 打开 `OffWorkCountdown.lpi` 也可开发。所有界面由代码创建，无 `.lfm` 或 WebView。测试涵盖截图编辑、区域框、原生媒体、文件共享、时钟、光标、持久化及 100/150/200% 布局；物理多显示器和不同驱动仍需各环境验收。详细记录见 [V16 迁移验收](docs/V16-MIGRATION.md)。

@@ -13,9 +13,9 @@ BEGIN
     BLOCK "040904E4"
     BEGIN
       VALUE "FileDescription", "Youtmd\0"
-      VALUE "FileVersion", "1.1.7-dev.4\0"
+      VALUE "FileVersion", "1.1.7\0"
       VALUE "ProductName", "Youtmd\0"
-      VALUE "ProductVersion", "1.1.7-dev.4\0"
+      VALUE "ProductVersion", "1.1.7\0"
       VALUE "CompanyName", "ohnobug\0"
       VALUE "LegalCopyright", "Copyright (c) 2026 ohnobug - MIT\0"
       VALUE "Comments", "https://youtmd.com | https://github.com/ohnobug/youtmd_tool\0"
