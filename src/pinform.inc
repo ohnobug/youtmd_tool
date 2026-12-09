@@ -565,7 +565,7 @@ begin
 end;
 procedure TPinForm.CopyDoubleClick(Sender:TObject);
 begin
-  CopyImage(True);
+  CopyImage(True,False);
 end;
 procedure TPinForm.PickColor;
 var Picker:TScreenSelector;Source,Image:TBitmap;Area,Selection:TRect;
@@ -576,7 +576,7 @@ begin
  end else Picker:=TScreenSelector.CreateSelector(smColor);
  try Picker.Execute(Selection,Image);Image.Free;finally Picker.Free;end;
 end;
-procedure TPinForm.CopyImage(CloseAfter:Boolean);
+procedure TPinForm.CopyImage(CloseAfter:Boolean;NotifySuccess:Boolean);
 begin
   if FOCR.Visible and not CloseAfter then begin FOCR.CopyText;Exit;end;
   if FResizing then EndResize;
@@ -584,7 +584,7 @@ begin
   try
     if Assigned(FHandler) then FHandler(caCopy,FEditor.Bitmap) else Clipboard.Assign(FEditor.Bitmap);
   except on E:Exception do begin ShowCopyFeedback(Self,False,NativeExceptionMessage(E));Exit;end;end;
-  ShowCopyFeedback(Self,True);
+  if NotifySuccess then ShowCopyFeedback(Self,True)else DismissCopyFeedback;
   CompleteCapture(caCopy);
   if FEditing or CloseAfter then Close;
 end;

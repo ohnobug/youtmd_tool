@@ -107,9 +107,9 @@ begin
    Check(Pin<>nil,'synthetic pinned image is created hidden for its real double-click path');
    for J:=0 to Pin.ComponentCount-1 do if Pin.Components[J]is TPaintBox then Picture:=TPaintBox(Pin.Components[J]);
    Check(Picture<>nil,'pinned image exposes its actual double-click handler');PinWindow:=Pin.Handle;Driver.Fail:=False;
-   Picture.OnDblClick(Picture);Application.ProcessMessages;Application.ProcessMessages;State:=CopyFeedbackSnapshot;
+   ShowCopyFeedback(Types.Rect(20020,20020,20120,20060),False,'previous failed attempt');Picture.OnDblClick(Picture);Application.ProcessMessages;Application.ProcessMessages;State:=CopyFeedbackSnapshot;
    Check(not IsWindow(PinWindow),'successful double click releases the pinned image');
-   Check(State.Success and(State.Text=Tr('复制成功'))and State.Visible and(GetWindow(State.Window,GW_OWNER)=0),'copy-success toast remains visible after the pinned image closes');
+   Check(not State.Visible,'successful double click closes the pinned image without a success toast or a stale failure toast');
   finally PinImage.Free;end;
   Before:=State;ShowCopyFeedback(Types.Rect(20020,20020,20120,20060),False,'fake clipboard busy');State:=CopyFeedbackSnapshot;
   Check((State.Window=Before.Window)and not State.Success and(State.ExpiresAt>=GetTickCount64+3900),'failed copy reuses one window with a longer explicit error notification');

@@ -119,9 +119,9 @@ begin
    Editor.SetBounds(10100,10080,Editor.Width,Editor.Height);
    PenButton.Click;Picture.OnMouseDown(Picture,mbLeft,[],10,30);Picture.OnMouseMove(Picture,[ssLeft],80,30);Picture.OnMouseUp(Picture,mbLeft,[],80,30);
    Check(Commands.Count=0,'temporary annotation and movement never commit a pin or run OCR');
-   Picture.OnDblClick(Picture);
+   K:=Commands.Notices;Picture.OnDblClick(Picture);
    Check((Commands.Count=1)and(Commands.Action=caCopy)and(Commands.Pixel=$00284DFF),'double click copies the annotated temporary image exactly once');
-   Check((Commands.Notices=1)and Commands.LastSuccess,'successful double click reports exactly one successful copy after the writer returns');
+   Check(Commands.Notices=K,'successful double click closes without a copy-success notification');
    CheckReleased;
    OpenEditor;Commands.FailCopy:=True;K:=Commands.Notices;FindButton(Editor,'复制').Click;
    Check((Commands.Count=0)and(Commands.Notices=K+1)and not Commands.LastSuccess,'a failed clipboard write reports one failure without a false success');

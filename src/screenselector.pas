@@ -187,7 +187,7 @@ type
     procedure PaintUp(Sender:TObject; Button:TMouseButton; Shift:TShiftState; X,Y:Integer);
     procedure CopyDoubleClick(Sender:TObject);
     procedure PickColor;
-    procedure CopyImage(CloseAfter:Boolean=False);
+    procedure CopyImage(CloseAfter:Boolean=False;NotifySuccess:Boolean=True);
     function CompleteCapture(CaptureAction:TCaptureAction):Boolean;
     procedure CommitPin(DeferOverlay:Boolean=False);
     function SourcePoint(X,Y:Integer):TPoint;

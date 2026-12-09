@@ -100,7 +100,7 @@ begin
    Check((Flow.PinReports=Before+1)and not Flow.LastSuccess and(Flow.Reports=Reports),'pin receives the rethrown write failure and owns its one failure notification');
    Check(IsWindow(EditorWindow)and(HistoryCount=History),'failed pin copy preserves the editing window and does not archive unfinished pixels');
    Flow.FailWrites:=False;Before:=Flow.PinReports;Picture.OnDblClick(Picture);Application.ProcessMessages;Editor:=nil;
-   Check((Flow.PinReports=Before+1)and Flow.LastSuccess and(Flow.Reports=Reports)and not IsWindow(EditorWindow),'pin success emits its own single notification without a duplicate controller toast');
+   Check((Flow.PinReports=Before)and(Flow.Reports=Reports)and not IsWindow(EditorWindow),'successful double click closes the image without a pin or controller success notification');
    Check(HistoryCount=History+1,'retrying a failed pin copy archives exactly the successful final image');
    Check(TestApplicationWindowIsolated and TestDesktopWidgetsMatch and not CopyFeedbackSnapshot.Visible,'all feedback is isolated; no user clipboard, toast or desktop pixels are accessed');
    WriteLn('PASS ',Checks,' real copy-command success failure ordering and feedback checks');
