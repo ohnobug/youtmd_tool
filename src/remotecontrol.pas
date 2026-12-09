@@ -14,6 +14,7 @@ type
   FShareURL:string;FShareAvailable:Boolean;
   FFiles:TRemoteFileReceiver;FEpoch:QWord;FFileEventOwner,FFileEvent:string;
   FKeys:array[0..255]of Boolean;FButtons:array[0..2]of Boolean;
+  procedure ReleaseHeldInputs;
   procedure ReleaseInputs;
   procedure Expire;
   procedure AbortFiles(const Code:string);
@@ -100,14 +101,16 @@ end;
 destructor TDesktopRemoteControl.Destroy;
 begin SetRunning(False);FFiles.Free;FSink.Free;FGuard.Free;inherited;end;
 function TDesktopRemoteControl.Clock:QWord;begin Result:=GetTickCount64;end;
-procedure TDesktopRemoteControl.ReleaseInputs;
+procedure TDesktopRemoteControl.ReleaseHeldInputs;
 var I:Integer;E:TRemoteInput;
 begin
- AbortFiles('revoked');Inc(FEpoch);
  FillChar(E,SizeOf(E),0);E.Kind:=riKey;E.Down:=False;
  for I:=0 to 255 do if FKeys[I]then begin E.Value:=I;try FSink.Send(E);except end;FKeys[I]:=False;end;
  E.Kind:=riButton;for I:=0 to 2 do if FButtons[I]then begin E.Value:=I;try FSink.Send(E);except end;FButtons[I]:=False;end;
- FOwner:='';FExpires:=0;
+end;
+procedure TDesktopRemoteControl.ReleaseInputs;
+begin
+ AbortFiles('revoked');Inc(FEpoch);ReleaseHeldInputs;FOwner:='';FExpires:=0;
 end;
 procedure TDesktopRemoteControl.Expire;
 begin if(FOwner<>'')and(Clock>=FExpires)then ReleaseInputs;end;
@@ -200,6 +203,7 @@ begin
  try
   Expire;if not FAllowed or not FRunning or(FOwner<>ID)or(ID='')then Exit;
   Kind:=Data.Get('type','');if Kind='heartbeat'then begin FExpires:=Clock+8000;Exit(True);end;
+  if Kind='suspend'then begin ReleaseHeldInputs;FExpires:=Clock+8000;Exit(True);end;
   if Kind='reset'then begin ReleaseInputs;Exit(True);end;
   E:=Default(TRemoteInput);
   if(Kind='move')or(Kind='button')then begin

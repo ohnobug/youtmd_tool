@@ -9,8 +9,8 @@ function Header(Headers:TStrings;const Key:string):string;
 var I,P:Integer;
 begin Result:='';for I:=1 to Headers.Count-1 do begin P:=Pos(':',Headers[I]);if(P>0)and SameText(Copy(Headers[I],1,P-1),Key)then Exit(Trim(Copy(Headers[I],P+1,MaxInt)));end;end;
 procedure ServeRemoteWebSocket(Socket:TSocket;Headers:TStrings;Control:TDesktopRemoteControl;Stopping:PBoolean);
-var Key,Decoded,AcceptKey,Raw,ID,Payload,MessageType,FileReply:string;Digest:TSHA1Digest;G:TGUID;
- N,Opcode,State:Integer;LastSeen,NextStatus:QWord;D:TJSONData;
+var Key,Decoded,AcceptKey,Raw,ID,Payload,MessageType,FileReply,PendingPing:string;Digest:TSHA1Digest;G:TGUID;
+ Opcode,State:Integer;LastSeen,NextStatus,NextPing:QWord;D:TJSONData;Heartbeat:TJSONObject;
  function Send(const Bytes:RawByteString):Boolean;
  var At,Count:Integer;Ready:TFDSet;Timeout:TTimeVal;Deadline:QWord;
  begin
@@ -55,15 +55,32 @@ begin
  if(Length(Decoded)<>16)or(EncodeStringBase64(Decoded)<>Key)then begin Reject;Exit;end;
  Digest:=SHA1String(Key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11');SetString(Decoded,PAnsiChar(@Digest[0]),SizeOf(Digest));AcceptKey:=EncodeStringBase64(Decoded);
  if not Send('HTTP/1.1 101 Switching Protocols'#13#10'Upgrade: websocket'#13#10'Connection: Upgrade'#13#10'Sec-WebSocket-Accept: '+AcceptKey+#13#10#13#10)then Exit;
- CreateGUID(G);ID:=GUIDToString(G);Raw:='';LastSeen:=GetTickCount64;NextStatus:=0;
+ CreateGUID(G);ID:=GUIDToString(G);Raw:='';PendingPing:='';LastSeen:=GetTickCount64;NextStatus:=0;NextPing:=LastSeen+2000;
+ Heartbeat:=TJSONObject.Create(['type','heartbeat']);
  try
   while not Stopping^and(GetTickCount64-LastSeen<8000)do begin
+   if GetTickCount64>=NextPing then begin
+    // Browser networking answers Ping independently of throttled JS timers.
+    // Retain one outstanding challenge until its matching Pong arrives.
+    if PendingPing=''then begin if CreateGUID(G)<>0 then Break;PendingPing:=GUIDToString(G);end;
+    if not Frame(PendingPing,9)then Break;NextPing:=GetTickCount64+2000;
+   end;
    FileReply:=Control.FileTick(ID);if(FileReply<>'')and not Frame(FileReply)then Break;
    if GetTickCount64>=NextStatus then begin if not Frame(Control.Status(ID))then Break;NextStatus:=GetTickCount64+1000;end;
-   State:=ReadFrame(Payload,Opcode);if State<0 then Break;if State=0 then Continue;LastSeen:=GetTickCount64;
+   State:=ReadFrame(Payload,Opcode);if State<0 then Break;if State=0 then Continue;
+   if Opcode=10 then begin
+    // Unsolicited/replayed/mismatched Pongs neither keep the socket alive nor
+    // extend its input lease. Accept renews only an allowed current owner;
+    // it never claims a released, revoked or another client's lease.
+    if(PendingPing<>'')and(Payload=PendingPing)then begin
+     PendingPing:='';LastSeen:=GetTickCount64;Control.Accept(ID,Heartbeat);
+    end;
+    Continue;
+   end;
+   LastSeen:=GetTickCount64;
    if Opcode=8 then begin Frame('',8);Break;end;
    if Opcode=9 then begin if not Frame(Payload,10)then Break;Continue;end;
-   if Opcode=10 then Continue;if Opcode<>1 then Break;
+   if Opcode<>1 then Break;
    D:=nil;
    try
     try
@@ -78,6 +95,6 @@ begin
     end;
    finally D.Free;end;
   end;
- finally Control.Release(ID);end;
+ finally Heartbeat.Free;Control.Release(ID);end;
 end;
 end.

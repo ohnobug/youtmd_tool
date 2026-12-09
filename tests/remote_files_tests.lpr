@@ -96,7 +96,10 @@ begin
   Expect(BeginFile(1),'error','denied');Control.SetPasteAllowed(True);
   Expect(BeginFile(0,'空文件.txt'),'ready');Expect(EndFile(1),'done');Check((Ctx.Commits=1)and(Ctx.Bytes=''),'empty file completed');
   SetLength(Bytes,4097);for I:=1 to Length(Bytes)do Bytes[I]:=Chr((I*37)mod 256);
-  Expect(BeginFile(Length(Bytes),'二进制.bin'),'ready');O:=Chunk(1,0,Copy(Bytes,1,4096));Check(O.Get('received',Int64(-1))=4096,'ACK cumulative bytes');Expect(O,'ack');Expect(Chunk(2,4096,Copy(Bytes,4097,1)),'ack');Expect(EndFile(3),'done');Check(Ctx.Bytes=Bytes,'binary exact including zero bytes');
+  Expect(BeginFile(Length(Bytes),'二进制.bin'),'ready');O:=Chunk(1,0,Copy(Bytes,1,4096));Check(O.Get('received',Int64(-1))=4096,'ACK cumulative bytes');Expect(O,'ack');
+  D:=GetJSON('{"type":"suspend"}');try Check(Control.Accept('owner',TJSONObject(D)),'focus suspension retains the active owner');finally D.Free;end;
+  Check(Ctx.Cancels=0,'focus suspension does not cancel an authorized file transfer');
+  Expect(Chunk(2,4096,Copy(Bytes,4097,1)),'ack');Expect(EndFile(3),'done');Check(Ctx.Bytes=Bytes,'binary exact including zero bytes after focus suspension');
   Expect(BeginFile(1),'ready');Expect(Chunk(2,0,'x'),'error','invalid_seq');Check(Ctx.Cancels=1,'bad seq cleans temp');
   Expect(BeginFile(1),'ready');Expect(Chunk(1,1,'x'),'error','invalid_seq');
   Expect(BeginFile(1),'ready');Expect(Send('{"type":"file_chunk","id":"'+TransferID+'","seq":1,"offset":0,"data":"eA==\n"}'),'error','invalid_chunk');

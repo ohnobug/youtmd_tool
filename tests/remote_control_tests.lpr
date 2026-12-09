@@ -29,6 +29,12 @@ begin
    Check(Apply('a','{"type":"button","x":0.5,"y":0.5,"button":0,"down":true}'),'mouse button moves to the intended point before pressing');
    Check((Sink.Events[High(Sink.Events)-1].Kind=riMove)and(Sink.Events[High(Sink.Events)].Kind=riButton),'click ordering follows cursor placement');
    Check(Apply('a','{"type":"key","code":"ControlLeft","down":true}'),'modifier can be held');
+   Check(Apply('a','{"type":"suspend"}'),'temporary page blur can release held input without ending control');
+   Check((Sink.Events[High(Sink.Events)].Kind=riButton)and not Sink.Events[High(Sink.Events)].Down,'suspension releases held mouse buttons');
+   Check(not Control.Claim('b'),'another viewer cannot take ownership during temporary focus loss');
+   N:=Length(Sink.Events);Check(not Apply('b','{"type":"suspend"}')and(Length(Sink.Events)=N),'another viewer cannot suspend the active controller input');
+   Check(Apply('a','{"type":"key","code":"ControlLeft","down":true}'),'the same controller can continue without another claim');
+   Check(Apply('a','{"type":"button","x":0.5,"y":0.5,"button":0,"down":true}'),'mouse input resumes after focus returns');
    Control.Release('a');Check((Sink.Events[High(Sink.Events)].Kind=riButton)and not Sink.Events[High(Sink.Events)].Down,'disconnect releases held mouse buttons');
    Check(Control.Claim('b'),'released session can be acquired by another viewer');
    Check(Apply('b','{"type":"text","text":"中文输入 Hello"}'),'UTF-8 text input accepted');Check(Sink.Events[High(Sink.Events)].Text=UnicodeString('中文输入 Hello'),'Unicode is passed to native text input unchanged');
