@@ -15,13 +15,15 @@ begin
     else begin FFrozen.SetSize(Image.Width,Image.Height);FFrozen.Canvas.Draw(0,0,Image);FSourceArea:=FEditor.Viewport;end;
   end;
   FZoom:=100;FPinScaleX:=1;FPinScaleY:=1; FShowTools:=True; FTool:=atMove;FEditing:=Editing;FInteractive:=ShowNow;
-  BorderStyle:=bsNone; FormStyle:=fsStayOnTop; ShowInTaskbar:=stNever; Scaled:=False;DoubleBuffered:=True;
+  BorderStyle:=bsNone;FormStyle:=fsStayOnTop;
+  if not FEditing then FormStyle:=fsSystemStayOnTop;
+  ShowInTaskbar:=stNever;PopupMode:=pmNone;Scaled:=False;DoubleBuffered:=True;
   Caption:=Tr('截图 · 拖动图片移动'); Color:=$00251B11; Font.Name:='Microsoft YaHei UI';
   if FEditing then Caption:=Tr('截图编辑');
   Position:=poDesigned; SetBounds(Origin.X,Origin.Y,Image.Width,Image.Height);
   OnChangeBounds:=@PositionToolbar;
   FToolbar:=TForm.CreateNew(nil); FToolbar.Caption:=Tr('截图工具');
-  FToolbar.BorderStyle:=bsNone; FToolbar.FormStyle:=fsStayOnTop; FToolbar.ShowInTaskbar:=stNever;
+  FToolbar.BorderStyle:=bsNone;FToolbar.FormStyle:=FormStyle;FToolbar.ShowInTaskbar:=stNever;
   FToolbar.Position:=poDesigned; FToolbar.Scaled:=False; FToolbar.Color:=Color;
   FToolbar.Font.Assign(Font); FToolbar.Font.PixelsPerInch:=96; FToolbar.PopupMode:=pmExplicit; FToolbar.PopupParent:=Self;
   FToolbar.SetBounds(0,0,CaptureToolbarWidth,CaptureToolbarHeight);FToolbar.OnMouseDown:=@MoveImage;FToolbar.OnMouseMove:=@PaintMove;FToolbar.OnMouseUp:=@PaintUp;
@@ -82,6 +84,20 @@ begin
     if FOverlay<>nil then begin FOverlay.Visible:=True;ShowWindow(FOverlay.Handle,SW_SHOWNOACTIVATE);end;
     Show;FShadow.SetVisible(True);FToolbar.Show;BringToFront;
   end;
+end;
+
+procedure TPinForm.CreateWnd;
+var ExStyle:PtrInt;
+begin
+  inherited CreateWnd;
+  // LCL stNever assigns Application.Handle as the Win32 owner even when
+  // CreateNew has no component owner. A pinned image must not participate
+  // in that hidden proxy's minimize/ShowOwnedPopups lifecycle. Keep its
+  // own toolbar and shadow owned by this independent top-level window.
+  SetLastError(0);
+  if(SetWindowLongPtrW(Handle,GWLP_HWNDPARENT,0)=0)and(GetLastError<>0)then RaiseLastOSError;
+  ExStyle:=GetWindowLongPtrW(Handle,GWL_EXSTYLE);
+  SetWindowLongPtrW(Handle,GWL_EXSTYLE,(ExStyle or WS_EX_TOOLWINDOW)and not WS_EX_APPWINDOW);
 end;
 
 destructor TPinForm.Destroy;
@@ -576,6 +592,9 @@ begin
   end else FreeAndNil(FOverlay);
   FreeAndNil(FFrozen);
   FEditing:=False;Caption:=Tr('截图 · 拖动图片移动');FTool:=atMove;FPicture.Cursor:=crSizeAll;
+  // Both values are stay-on-top styles, so LCL updates the policy without
+  // recreating the HWND and invalidating the toolbar/shadow owner handles.
+  FormStyle:=fsSystemStayOnTop;FToolbar.FormStyle:=fsSystemStayOnTop;
   FPinSelected:=False;FPinScaleX:=FZoom/100;FPinScaleY:=FPinScaleX;
   FMovePending:=False;FDrawing:=False;if GetCaptureControl=FPicture then SetCaptureControl(nil);
   FShowTools:=False;FToolbar.Hide;FPinMenu.Visible:=False;

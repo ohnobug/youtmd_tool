@@ -134,6 +134,7 @@ type
     procedure OverlayMove(Sender:TObject;Shift:TShiftState;X,Y:Integer);
     procedure OverlayUp(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
   protected
+    procedure CreateWnd;override;
     function IsShortCut(var Message:TLMKey):Boolean;override;
   public
     constructor CreatePin(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;Editing,ShowNow:Boolean;DesktopSource:TBitmap;const DesktopArea:TRect;Completion:TScreenshotCompletion=nil);
