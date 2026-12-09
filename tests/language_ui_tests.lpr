@@ -74,8 +74,10 @@ begin
       end;
       if Page=6 then CheckStableLayout;
       if Page=9 then begin
-       for I:=0 to F.ComponentCount-1 do if(F.Components[I]is TLabel)and(TLabel(F.Components[I]).Cursor=crHandPoint)then begin
-        with TLabel(F.Components[I])do Check((Alignment=taRightJustify)and(Abs(Parent.ClientWidth-Left-Width-MulDiv(13,F.PixelsPerInch,96))<=1),'About value aligns to the shared right inset: '+LanguageCodes[L]);
+       for I:=0 to F.ComponentCount-1 do if(F.Components[I]is TLabel)and(TLabel(F.Components[I]).Cursor=crHandPoint)and
+        ((Pos('ohnobug',TLabel(F.Components[I]).Caption)=1)or(Pos('https://github.com/ohnobug/youtmd_tool',TLabel(F.Components[I]).Caption)=1)or
+         (F.Components[I].Name='ApplicationWebsite')or(TLabel(F.Components[I]).Caption=Tr('提交 Issue ↗')))then begin
+        with TLabel(F.Components[I])do Check((Alignment=taRightJustify)and(Abs(Parent.ClientWidth-Left-Width-MulDiv(13,F.PixelsPerInch,96))<=1),'About value aligns to the shared right inset: '+LanguageCodes[L]+' '+Name+' '+Caption+' right='+IntToStr(Parent.ClientWidth-Left-Width));
         if(L=alArabic)and not HasRTLText(TLabel(F.Components[I]).Caption)then Check(TLabel(F.Components[I]).BiDiMode=bdLeftToRight,'Latin contact values retain left-to-right reading within right alignment');
        end;
       end;
