@@ -35,7 +35,7 @@ public static class YoutmdIconBuilder {
                     outline.AddArc(tile.Right-arc,tile.Top,arc,arc,270,90);
                     outline.AddArc(tile.Right-arc,tile.Bottom-arc,arc,arc,0,90);
                     outline.AddArc(tile.Left,tile.Bottom-arc,arc,arc,90,90);outline.CloseFigure();
-                    using (LinearGradientBrush face = new LinearGradientBrush(tile,Color.FromArgb(59,130,246),Color.FromArgb(98,88,232),45f))
+                    using (SolidBrush face = new SolidBrush(Color.FromArgb(255,0,0)))
                         graphics.FillPath(face,outline);
                 }
                 using (Pen letter = new Pen(Color.White,size*7/64f)) {

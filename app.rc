@@ -3,7 +3,7 @@ MAINICON ICON "assets/youtmd.ico"
 1 24 "assets/app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,1,4,0
-PRODUCTVERSION 1,1,4,2
+PRODUCTVERSION 1,1,4,3
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -14,7 +14,7 @@ BEGIN
       VALUE "FileDescription", "Youtmd\0"
       VALUE "FileVersion", "1.1.4\0"
       VALUE "ProductName", "Youtmd\0"
-      VALUE "ProductVersion", "1.1.4-dev.2\0"
+      VALUE "ProductVersion", "1.1.4-dev.3\0"
       VALUE "CompanyName", "ohnobug\0"
       VALUE "LegalCopyright", "Copyright (c) 2026 ohnobug - MIT\0"
       VALUE "Comments", "https://youtmd.com | https://github.com/ohnobug/youtmd_tool\0"
