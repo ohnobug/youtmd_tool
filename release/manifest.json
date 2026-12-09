@@ -1,24 +1,24 @@
 {
-  "version": "1.1.4",
-  "sourceCommit": "a57be87207cca6dad84fbc9ce08b39093543d632",
+  "version": "1.1.5",
+  "sourceCommit": "45d4c7d9d42a8d174f8210b9321849a07fb51e8a",
   "assets": [
     {
-      "name": "youtmd-tool-1.1.4-windows-x64.zip",
-      "bytes": 10685079,
-      "sha256": "3479ba15eb267631228e466b5c625f89bc844c054c575d1e61b3e64312044b63",
-      "url": "https://youtmd.com/downloads/youtmd-tool-1.1.4-windows-x64.zip"
+      "name": "youtmd-tool-1.1.5-windows-x64.zip",
+      "bytes": 12111082,
+      "sha256": "967d3114fdf6167c161401d1b65f581fbb07623e83527557eafbe8b4dd821ea0",
+      "url": "https://youtmd.com/downloads/youtmd-tool-1.1.5-windows-x64.zip"
     },
     {
-      "name": "youtmd-tool-1.1.4-windows-x64-ocr.zip",
-      "bytes": 23895512,
-      "sha256": "b102330bd76fc95c624db8b58f2aa661b51f3208bea976e53d96ec7967d3027e",
-      "url": "https://youtmd.com/downloads/youtmd-tool-1.1.4-windows-x64-ocr.zip"
+      "name": "youtmd-tool-1.1.5-windows-x64-ocr.zip",
+      "bytes": 25321512,
+      "sha256": "5d80120c7aca2ce107d8413d9c1eec43f4598bfd059278ebd8d9d0f943afbb53",
+      "url": "https://youtmd.com/downloads/youtmd-tool-1.1.5-windows-x64-ocr.zip"
     },
     {
-      "name": "ocr-int8-models-1.1.4.zip",
+      "name": "ocr-int8-models-1.1.5.zip",
       "bytes": 3755499,
       "sha256": "43b51136236960f7a2da59f3cc93bab3d61916b48bb62daed418641ed5296857",
-      "url": "https://youtmd.com/downloads/ocr-int8-models-1.1.4.zip"
+      "url": "https://youtmd.com/downloads/ocr-int8-models-1.1.5.zip"
     }
   ]
 }
