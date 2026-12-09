@@ -1,5 +1,7 @@
-妮挺萌哒 / YOUTMD 1.1.2 · Windows 10/11 x64 · 作者 ohnobug
+妮挺萌哒 / YOUTMD 1.1.3 · Windows 10/11 x64 · 作者 ohnobug
 
+- 修复 F1 整屏框选黑屏/花屏：采用明确的 Windows 原生像素拷贝、初始化底图并移除无效透明度语义。
+- 轻量版内置 SRS.exe 与许可证，桌面直播可离线使用；OCR 仍可按需安装。
 - 录像列表右键可转换为 GIF，先预览并设置时段、尺寸、帧率、色数、抖动与循环；原生后台导出可取消，无需 FFmpeg，保留原视频和已有 GIF。
 - 固定贴图单击后显示缩放手柄，失焦隐藏；保留原图像素、复制与移动交互。
 - 直播设置统一为 IM 风格的状态卡，观看地址在开播前生成，直接显示手机扫码二维码。
@@ -18,9 +20,9 @@
 
 下载选择：
 
-- `youtmd-tool-1.1.2-windows-x64.zip`：轻量便携版，OCR 与 SRS 可在设置中按需安装。
-- `youtmd-tool-1.1.2-windows-x64-ocr.zip`：完整离线版，包含原生 OCR、INT8 权重与 SRS，无需 Python。
-- `ocr-int8-models-1.1.2.zip`：独立模型组件，与 1.1.0 使用相同模型权重。
+- `youtmd-tool-1.1.3-windows-x64.zip`：轻量便携版，OCR 与 SRS 可在设置中按需安装。
+- `youtmd-tool-1.1.3-windows-x64-ocr.zip`：完整离线版，包含原生 OCR、INT8 权重与 SRS，无需 Python。
+- `ocr-int8-models-1.1.3.zip`：独立模型组件，与 1.1.0 使用相同模型权重。
 
 请完整解压后运行 `妮挺萌哒.exe`。升级时保留 `data`、截图、录像及其他用户文件。校验值见 `SHA256SUMS.txt`。
 

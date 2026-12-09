@@ -1,7 +1,8 @@
-param([string]$Version = '1.1.2', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR,[switch]$UPX)
+param([string]$Version = '1.1.3', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR,[switch]$UPX)
 $ErrorActionPreference = 'Stop'
 if ($Lite -and $FullRuntime) { throw 'Choose Lite or FullRuntime, not both.' }
-if ($Lite -and $NoOCR) { throw 'NoOCR includes live components; choose Lite or NoOCR.' }
+if ($NoOCR -and $FullRuntime) { throw 'Choose NoOCR or FullRuntime, not both.' }
+if ($Lite -and $NoOCR) { throw 'Lite and NoOCR both exclude OCR; choose one switch.' }
 $Lite = !$FullRuntime -and !$NoOCR
 if ($Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw 'Invalid release version.' }
 Push-Location $PSScriptRoot
@@ -45,7 +46,8 @@ try {
     $qrDestination = Join-Path $stageDir 'runtime\qr'
     New-Item -ItemType Directory -Path $qrDestination -Force | Out-Null
     foreach ($qrFile in $qrFiles) { Copy-Item -LiteralPath (Join-Path $qrRuntime $qrFile) -Destination $qrDestination }
-    if (!$Lite) {
+    # Every flavor must support desktop streaming offline. Lite excludes the
+    # installed OCR runtime and weights, not the SRS transport component.
     $runtimeDestination = Join-Path $stageDir 'runtime'
     New-Item -ItemType Directory -Path $runtimeDestination -Force | Out-Null
     $liveDestination = Join-Path $stageDir 'runtime\live'
@@ -53,11 +55,10 @@ try {
     foreach ($liveFile in @('srs.exe','SRS-LICENSE.txt')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('runtime\live\' + $liveFile)) -Destination $liveDestination
     }
-    if (!$NoOCR) {
+    if ($FullRuntime) {
         $nativeOCR=Join-Path $PSScriptRoot 'runtime\ocr'
         if(!(Test-Path -LiteralPath (Join-Path $nativeOCR 'ocr-build.json'))){throw 'Native OCR runtime missing; run tools\build-native-ocr.ps1'}
         Copy-Item -LiteralPath $nativeOCR -Destination (Join-Path $stageDir 'runtime\ocr') -Recurse
-    }
     }
     if(Test-Path -LiteralPath (Join-Path $stageDir 'runtime\python')){throw 'Python must not be distributed'}
     Set-Content -LiteralPath (Join-Path $stageDir 'portable.ini') -Value '[Portable]' -Encoding ascii
@@ -72,6 +73,8 @@ try {
     $zipName = $projectName + '-v' + $Version + $flavor
     $zipPath = Join-Path $releaseDir $zipName
     Compress-Archive -Path (Join-Path $stageDir '*') -DestinationPath $zipPath -CompressionLevel Optimal -Force
+    $contractFlavor = if ($FullRuntime) { 'Full' } elseif ($NoOCR) { 'NoOCR' } else { 'Lite' }
+    & (Join-Path $PSScriptRoot 'tests\package_contract_tests.ps1') -Archive $zipPath -Flavor $contractFlavor
     Copy-Item -LiteralPath (Join-Path $stageDir $binaryName) -Destination (Join-Path $releaseDir $binaryName) -Force
     $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $checksumName = if ($Lite) { 'SHA256SUMS-lite.txt' } elseif ($NoOCR) { 'SHA256SUMS-no-ocr.txt' } else { 'SHA256SUMS.txt' }

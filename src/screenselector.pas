@@ -56,6 +56,7 @@ function ApplyScreenshotOCR(const Target:TOCRCaptureTarget;Data:TJSONObject):Boo
 function FailScreenshotOCR(const Target:TOCRCaptureTarget):Boolean;
 function ScreenshotRecognizedText(Image:TBitmap):string;
 function CaptureRectangle(const Bounds: TRect): TBitmap;
+function CaptureDCRegion(SourceDC:HDC;const Bounds:TRect):TBitmap;
 function CreateSelectionShade(Image:TBitmap):TBitmap;
 procedure PinImage(Image: TBitmap);
 procedure ShowScreenshot(Image:TBitmap; Handler:TScreenshotCommand);
@@ -197,23 +198,59 @@ begin
   Result.Right := Result.Left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
   Result.Bottom := Result.Top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
 end;
-function CaptureRectangle(const Bounds: TRect): TBitmap;
-var DC: HDC;W,H:Int64;
+function CaptureDCRegion(SourceDC:HDC;const Bounds:TRect):TBitmap;
+var W,H:Int64;MemoryDC:HDC;Bitmap,Previous:HBITMAP;Info:Windows.TBitmapInfo;
+ Pixels:Pointer;Pixel:PCardinal;I,PixelCount:PtrUInt;
 begin
   Result:=nil;W:=Int64(Bounds.Right)-Bounds.Left;H:=Int64(Bounds.Bottom)-Bounds.Top;
   // A changing display configuration can briefly report an empty desktop.
   // Skip capture before allocating a bitmap or requesting a screen DC.
   if(W<=0)or(H<=0)or(W>MaxInt)or(H>MaxInt)or(W*H>MaxInt div 4)then Exit;
-  Result := TBitmap.Create;
+  if SourceDC=0 then begin SetLastError(ERROR_INVALID_HANDLE);RaiseLastOSError;end;
+  MemoryDC:=0;Bitmap:=0;Previous:=0;Pixels:=nil;
   try
-    Result.PixelFormat := pf32bit;
-    Result.SetSize(W,H);
-    DC := GetDC(0);
+    FillChar(Info,SizeOf(Info),0);Info.bmiHeader.biSize:=SizeOf(Info.bmiHeader);
+    Info.bmiHeader.biWidth:=Integer(W);Info.bmiHeader.biHeight:=-Integer(H);
+    Info.bmiHeader.biPlanes:=1;Info.bmiHeader.biBitCount:=32;Info.bmiHeader.biCompression:=BI_RGB;
+    MemoryDC:=Windows.CreateCompatibleDC(SourceDC);
+    if MemoryDC=0 then RaiseLastOSError;
+    Bitmap:=Windows.CreateDIBSection(SourceDC,Info,DIB_RGB_COLORS,Pixels,0,0);
+    if(Bitmap=0)or(Pixels=nil)then RaiseLastOSError;
+    Previous:=Windows.SelectObject(MemoryDC,Bitmap);
+    if(Previous=0)or(Previous=HBITMAP(-1))then RaiseLastOSError;
+    PixelCount:=PtrUInt(W)*PtrUInt(H);
+    // A virtual desktop may contain gaps between displays. Initialize pixels
+    // before capture, and never let undefined BGRX bytes become image alpha.
+    Windows.GdiFlush;FillChar(Pixels^,PixelCount*4,0);
+    // LCLIntf.BitBlt treats 32-bpp DCs as alpha images. Screen capture needs
+    // the native RGB copy, matching the recorder's explicit top-down DIB.
+    if not Windows.BitBlt(MemoryDC,0,0,Integer(W),Integer(H),SourceDC,
+      Bounds.Left,Bounds.Top,SRCCOPY or $40000000)then RaiseLastOSError;
+    if not Windows.GdiFlush then RaiseLastOSError;
+    Pixel:=PCardinal(Pixels);
+    for I:=0 to PixelCount-1 do begin Pixel^:=Pixel^or $FF000000;Inc(Pixel);end;
+    Windows.SelectObject(MemoryDC,Previous);Previous:=0;
+    Result:=TBitmap.Create;
     try
-      if not BitBlt(Result.Canvas.Handle,0,0,Result.Width,Result.Height,DC,
-        Bounds.Left,Bounds.Top,SRCCOPY or $40000000) then RaiseLastOSError;
-    finally ReleaseDC(0,DC); end;
-  except Result.Free; raise; end;
+      // Transfer a completed surface, rather than bypassing the change/cache
+      // notifications of a previously materialized LCL bitmap Canvas.
+      Result.Handle:=Bitmap;Bitmap:=0;Result.Transparent:=False;
+    except FreeAndNil(Result);raise;end;
+  finally
+    if(Previous<>0)and(Previous<>HBITMAP(-1))then Windows.SelectObject(MemoryDC,Previous);
+    if Bitmap<>0 then Windows.DeleteObject(Bitmap);
+    if MemoryDC<>0 then Windows.DeleteDC(MemoryDC);
+  end;
+end;
+function CaptureRectangle(const Bounds: TRect): TBitmap;
+var DC:HDC;W,H:Int64;
+begin
+ Result:=nil;W:=Int64(Bounds.Right)-Bounds.Left;H:=Int64(Bounds.Bottom)-Bounds.Top;
+ if(W<=0)or(H<=0)or(W>MaxInt)or(H>MaxInt)or(W*H>MaxInt div 4)then Exit;
+ DC:=Windows.GetDC(0);
+ if DC=0 then RaiseLastOSError;
+ try Result:=CaptureDCRegion(DC,Bounds);
+ finally Windows.ReleaseDC(0,DC);end;
 end;
 function CreateSelectionShade(Image:TBitmap):TBitmap;
 begin Result:=DimScreenshotBackdrop(Image);end;

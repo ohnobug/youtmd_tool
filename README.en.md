@@ -1,6 +1,6 @@
 # 妮挺萌哒 · Native Windows desktop tools
 
-Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.1.2**, available from the official website and GitHub Releases. The source repository is `youtmd_tool`.
+Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.1.3**, available from the official website and GitHub Releases. The source repository is `youtmd_tool`.
 
 Official website: [https://youtmd.com](https://youtmd.com)
 
@@ -12,14 +12,14 @@ Ongoing development and test updates use the `dev` branch.
 
 New sharing configurations prefer local `192.168.*` addresses, then `172.16–31.*`, `10.*`, other valid IPv4 addresses, the all-interface listener `0.0.0.0`, and loopback. Explicitly saved choices are retained.
 
-## Download 1.1.2
+## Download 1.1.3
 
-Downloads are provided on the official website and [GitHub Releases](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.2). Development continues on the dev branch.
+Downloads are provided on the official website and [GitHub Releases](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.3). Development continues on the dev branch.
 
 | Download | Contents |
 | --- | --- |
-| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.1.2-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
-| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.1.2-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
+| [Lightweight portable ZIP](https://youtmd.com/downloads/youtmd-tool-1.1.3-windows-x64.zip) | Excludes the OCR runtime. Install local text-recognition components on demand. |
+| [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.1.3-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
 Fully extract the archive, then run `妮挺萌哒.exe`.

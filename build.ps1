@@ -83,6 +83,7 @@ try {
         $nativeTests += @('live_preview_tests','live_qr_ui_tests')
         $nativeTests += @('fps_settings_tests','service_links_tests','remote_files_tests','native_error_i18n_tests','native_error_dialog_tests')
         $nativeTests += @('video_gif_config_tests','video_gif_tests','video_gif_dialog_tests','video_gif_i18n_tests','pin_resize_selection_tests')
+        $nativeTests += @('capture_surface_tests')
         if ($InteractiveEffects) {
             # These legacy integration checks deliberately capture the desktop,
             # replace system cursors, or attach widgets to Explorer.
