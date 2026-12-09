@@ -40,3 +40,15 @@ git revert --no-edit 67855a0a2719b4827e66e18123443e258dd2d301
 ```
 
 第一条仅撤销复制反馈与相关检查，第二条仅撤销录屏焦点修复；实际恢复线上服务优先复用已验证的 1.1.2 目录和环境快照，执行前确认没有其它任务的后续发布需要保留。保留所有下载、TLS 卷、文章、图片、数据库、采集记录、个人配置、截图、录像及共享文件。
+
+官网恢复 1.1.2 的精确命令（不恢复到 1.1.0）：
+
+```sh
+cd /opt/youtmd
+cp operations/20261209-before-1.1.3-final/site.env .env
+cp operations/20261209-before-1.1.3-final/compose.yaml compose.yaml
+cp operations/20261209-before-1.1.3-final/Caddyfile Caddyfile
+docker compose up -d --wait
+```
+
+官网最终审计提交 `bdb3c3fce9f496c0f798add42c6349d5ade891c2`，详见[独立官网部署记录](https://github.com/ohnobug/youtmd_com/blob/dev/deploy/DEPLOYMENT.md)。
