@@ -8,7 +8,7 @@ type
   TOCRCaptureTarget=record Window:HWND;Instance,Revision:QWord;end;
   TScreenshotCommand = procedure(Action:TCaptureAction; Image:TBitmap) of object;
   TScreenshotCompletion=function(Action:TCaptureAction;Image:TBitmap):Boolean of object;
-  TSelectMode = (smScreenshot, smRecording, smLive);
+  TSelectMode = (smScreenshot, smRecording, smLive,smColor);
   TScreenSelector = class(TForm)
   private
     FDesktop, FDimmed: TBitmap;
@@ -37,7 +37,10 @@ type
     procedure PositionTools;
     function CornerAt(X,Y: Integer): Integer;
     procedure UpdateWindowTarget(X,Y:Integer);
+    procedure CopyPointerColor;
   protected
+    function InspectorPointer:TPoint;virtual;
+    procedure WriteColorValue(const ColorValue:string);virtual;
     procedure CreateWnd;override;
     procedure SetVisible(Value:Boolean);override;
     procedure WndProc(var Message:TLMessage);override;
@@ -147,6 +150,7 @@ type
     procedure PaintMove(Sender:TObject; Shift:TShiftState; X,Y:Integer);
     procedure PaintUp(Sender:TObject; Button:TMouseButton; Shift:TShiftState; X,Y:Integer);
     procedure CopyDoubleClick(Sender:TObject);
+    procedure PickColor;
     procedure CopyImage(CloseAfter:Boolean=False);
     function CompleteCapture(CaptureAction:TCaptureAction):Boolean;
     procedure CommitPin(DeferOverlay:Boolean=False);
@@ -303,7 +307,7 @@ const Captions:array[0..4] of string=('复制','保存','识别文字','贴到�
 begin
   inherited CreateNew(nil);
   PopupMode:=pmExplicit;PopupParent:=nil;
-  FMode := Mode; FAction := caNone;
+  FMode := Mode; FAction := caNone;FHex:=True;FInspect:=Mode in[smScreenshot,smColor];
   if Source=nil then begin FBounds:=DesktopBounds;FDesktop:=CaptureRectangle(FBounds);end
   else begin
    FBounds:=Types.Rect(SourceX,SourceY,SourceX+Source.Width,SourceY+Source.Height);
@@ -336,7 +340,7 @@ end;
 procedure TScreenSelector.UpdateWindowTarget(X,Y:Integer);
 var Target:TCaptureWindowTarget;R:TRect;
 begin
- if FDragging or FSelected then Exit;
+ if(FMode=smColor)or FDragging or FSelected then Exit;
  Target:=FindCaptureWindowAt(Types.Point(X+FBounds.Left,Y+FBounds.Top),Handle);
  if Target.Window<>0 then begin
   R:=Target.Bounds;OffsetRect(R,-FBounds.Left,-FBounds.Top);
@@ -364,6 +368,7 @@ begin
     Exit;
   end;
   if Button<>mbLeft then Exit;
+  if FMode=smColor then begin FPointer:=Types.Point(EnsureRange(X,0,FDesktop.Width-1),EnsureRange(Y,0,FDesktop.Height-1));Invalidate;Exit;end;
   UpdateWindowTarget(X,Y);FWindowClick:=not FSelected and(FHoverTarget.Window<>0);
   FClickTarget:=FHoverTarget.Bounds;
   FCorner:=CornerAt(X,Y);
@@ -435,7 +440,7 @@ end;
 procedure TScreenSelector.PaintScreen(Sender:TObject);
 var R,HintRect:TRect; S:string; P:TPoint;
 begin
-  Canvas.Draw(0,0,FDimmed);
+  if FMode=smColor then Canvas.Draw(0,0,FDesktop)else Canvas.Draw(0,0,FDimmed);
   if not FSelected and not FDragging and(FHoverTarget.Window<>0)then begin
     Canvas.CopyRect(FHoverTarget.Bounds,FDesktop.Canvas,FHoverTarget.Bounds);
     Canvas.Brush.Style:=bsClear;Canvas.Pen.Color:=clRed;Canvas.Pen.Width:=2;Canvas.Rectangle(FHoverTarget.Bounds);Canvas.Brush.Style:=bsSolid;
@@ -453,6 +458,7 @@ begin
     smScreenshot:S:=Tr('拖动框选 · 松开后编辑 · 双击复制 · ')+EditorShortcutCaption(eaPin)+Tr(' 贴到屏幕 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
     smRecording:S:=Tr('单击选择窗口 · 拖动框选录屏区域 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
     smLive:S:=Tr('单击选择窗口 · 拖动框选直播区域 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
+    smColor:S:=Tr('移动鼠标取色 · Ctrl+C 复制色值 · Esc 返回');
   end;
   if (FMode=smLive) and FSelected and not FStartLive.Visible then S:=Tr('请框选至少 100 × 44 的区域，再点击选框内的“开始推流”');
   Canvas.Brush.Color:=$00251B11; Canvas.Font.Color:=clWhite;
@@ -467,25 +473,33 @@ begin
    if(GetWindowLongPtrW(Handle,GWL_EXSTYLE)and WS_EX_TOPMOST)=0 then
     SetWindowPos(Handle,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER);
   end;
-  GetCursorPos(P);Dec(P.X,FBounds.Left);Dec(P.Y,FBounds.Top);
+  P:=InspectorPointer;Dec(P.X,FBounds.Left);Dec(P.Y,FBounds.Top);
   if not FDragging and not FSelected then UpdateWindowTarget(P.X,P.Y);
-  if FMode<>smScreenshot then Exit;
-  InspectNow:=EditorInspectorHeld(@InspectorKeyDown);ShiftNow:=EditorInspectorSubkeyDown(eaColorFormat,@InspectorKeyDown);
-  CopyNow:=EditorInspectorSubkeyDown(eaColorCopy,@InspectorKeyDown);GetCursorPos(P);
+  if not(FMode in[smScreenshot,smColor])then Exit;
+  InspectNow:=True;ShiftNow:=EditorInspectorSubkeyDown(eaColorFormat,@InspectorKeyDown);
+  CopyNow:=EditorInspectorSubkeyDown(eaColorCopy,@InspectorKeyDown)or(InspectorKeyDown(VK_CONTROL)and InspectorKeyDown(Ord('C'))and not InspectorKeyDown(VK_MENU));P:=InspectorPointer;
+  if GetForegroundWindow<>Handle then begin CopyNow:=False;ShiftNow:=False;end;
   Dec(P.X,FBounds.Left); Dec(P.Y,FBounds.Top);
   P.X:=EnsureRange(P.X,0,FDesktop.Width-1); P.Y:=EnsureRange(P.Y,0,FDesktop.Height-1);
   NeedsPaint:=(InspectNow<>FInspect)or(P.X<>FPointer.X)or(P.Y<>FPointer.Y);
   FPointer:=P; FInspect:=InspectNow;
   if not FDragging and not FSelected then UpdateWindowTarget(P.X,P.Y);
   if FInspect and ShiftNow and not FShiftHeld then begin FHex:=not FHex; NeedsPaint:=True; end;
-  if FInspect and CopyNow and not FCopyHeld then begin
-    try
-      WriteClipboardText(Handle,PixelColorText(FDesktop.Canvas.Pixels[P.X,P.Y],FHex));
-      ShowCopyFeedback(Self,True);
-    except on E:Exception do ShowCopyFeedback(Self,False,NativeExceptionMessage(E));end;
-  end;
+  if FInspect and CopyNow and not FCopyHeld then CopyPointerColor;
   FShiftHeld:=ShiftNow; FCopyHeld:=CopyNow;
   if NeedsPaint then Invalidate;
+end;
+function TScreenSelector.InspectorPointer:TPoint;
+begin GetCursorPos(Result);end;
+procedure TScreenSelector.WriteColorValue(const ColorValue:string);
+begin WriteClipboardText(Handle,ColorValue);end;
+procedure TScreenSelector.CopyPointerColor;
+var P:TPoint;
+begin
+ P:=InspectorPointer;Dec(P.X,FBounds.Left);Dec(P.Y,FBounds.Top);
+ FPointer:=Types.Point(EnsureRange(P.X,0,FDesktop.Width-1),EnsureRange(P.Y,0,FDesktop.Height-1));
+ try WriteColorValue(PixelColorText(FDesktop.Canvas.Pixels[FPointer.X,FPointer.Y],FHex));ShowCopyFeedback(Self,True);
+ except on E:Exception do ShowCopyFeedback(Self,False,NativeExceptionMessage(E));end;
 end;
 procedure TScreenSelector.PaintInspector;
 var R,Area,Source,Target:TRect; P:TPoint; Sample:TBitmap; C:TColor; X,Y:Integer;KeyHint:string;Style:TTextStyle;
@@ -513,13 +527,17 @@ begin
   Canvas.FillRect(R.Left+12,R.Top+207,R.Left+25,R.Top+220); Canvas.Brush.Color:=$00251B11;
   Canvas.TextOut(R.Left+32,R.Top+203,PixelColorText(C,FHex));
   Canvas.Font.Size:=8; Canvas.Font.Color:=$00B9ACA0;
-  KeyHint:=EditorShortcutCaption(eaColorCopy)+Tr(' 复制 · ')+EditorShortcutCaption(eaColorFormat)+Tr(' 切换');
+  KeyHint:=Tr('Ctrl+C 复制色值')+' · '+EditorShortcutCaption(eaColorFormat)+Tr(' 切换');
   Source:=Types.Rect(R.Left+12,R.Top+228,R.Right-8,R.Bottom-3);Style:=Canvas.TextStyle;Style.SingleLine:=True;Style.EndEllipsis:=True;Style.Clipping:=True;
   Canvas.TextRect(Source,Source.Left,Source.Top,KeyHint,Style);Canvas.Font.Size:=10;
 end;
 procedure TScreenSelector.KeyPressed(Sender:TObject; var Key:Word; Shift:TShiftState);
 begin
+  if(FMode=smColor)and(Key=VK_ESCAPE)then begin ModalResult:=mrCancel;Key:=0;Exit;end;
   if EditorShortcutMatches(eaCancel,Key,Shift)then begin ModalResult:=mrCancel;Key:=0;Exit;end;
+  if(FMode in[smScreenshot,smColor])and not FSelected and(Key=Ord('C'))and(Shift=[ssCtrl])then begin
+   if not FCopyHeld then CopyPointerColor;FCopyHeld:=True;Key:=0;Exit;
+  end;
   if not FSelected then Exit;
   if FMode=smLive then Exit;
   if EditorShortcutMatches(eaConfirm,Key,Shift)or EditorShortcutMatches(eaCopy,Key,Shift)then FAction:=caCopy

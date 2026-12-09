@@ -51,7 +51,8 @@ Type
       procedure PaintLogo(Sender:TObject);
     private
       FSave,FCancel: TButton;
-      FShotDir,FRecordDir:TEdit;
+      FShotDir,FRecordDir,FLiveDrawingDir:TEdit;
+      FSaveLiveDrawing:TV16CheckBox;
       FShotKey,FRecordKey,FLiveKey:TV16Combo;
       FAllShotKey,FAllRecordKey,FAllLiveKey:TV16Combo;
       FRecordStopKey,FRecordPauseKey,FLiveStopKey,FAllRecordStopKey,FAllRecordPauseKey,FAllLiveStopKey:TV16Combo;
@@ -345,7 +346,7 @@ const Navs:array[0..9]of string=('录像列表','截屏列表','截屏设置','�
 var Side,Titlebar:TPanel;RecBody,LiveBody,KeysBody:TScrollBox;Logo:TPaintBox;Shot,Rec,Live,Share,Cur,Clock,Keys,About:TTabSheet;
       Basic,Options,ComponentCard:TV16Card;I:Integer;Language:TAppLanguage;
   function Page(const S:string):TTabSheet;
-  begin Result:=TV16LazyTabSheet.Create(Self);Result.PageControl:=FPages;Result.Caption:=S;Result.Color:=V16Background;end;
+  begin Result:=TV16LazyTabSheet.Create(Self);Result.PageControl:=FPages;Result.Caption:=S;Result.Color:=V16Background;Result.DoubleBuffered:=True;end;
   procedure Small(P:TWinControl;const S:string;X,Y:Integer);
   begin with LabelAt(P,S,X,Y)do begin Font.Height:=-11;Font.Color:=V16Muted;end;end;
   procedure AlignAboutValue(L:TLabel);
@@ -376,7 +377,7 @@ begin
   FTitle:=LabelAt(Self,Tr('录像列表'),137,43);FTitle.Font.Height:=-20;FTitle.Font.Style:=[fsBold];
   FHeadCount:=LabelAt(Self,'',235,49);FHeadCount.Font.Height:=-12;FHeadCount.Font.Color:=V16Muted;
   FHeadActions:=TPanel.Create(Self);FHeadActions.Parent:=Self;FHeadActions.SetBounds(527,40,182,32);FHeadActions.BevelOuter:=bvNone;FHeadActions.Color:=V16Background;FHeadActions.ParentBackground:=False;
-  FPages:=TV16PageControl.Create(Self);FPages.Parent:=Self;FPages.SetBounds(133,78,580,413);FPages.ShowTabs:=False;FPages.Style:=tsFlatButtons;
+  FPages:=TV16PageControl.Create(Self);FPages.Parent:=Self;FPages.SetBounds(133,78,580,413);FPages.ShowTabs:=False;FPages.Style:=tsFlatButtons;FPages.DoubleBuffered:=True;
   FMediaPage:=Page(Tr('文件'));Shot:=Page(Tr('截屏'));Rec:=Page(Tr('录屏'));Live:=Page(Tr('直播'));Share:=Page(Tr('共享'));Cur:=Page(Tr('鼠标'));Clock:=Page(Tr('时钟'));Keys:=Page(Tr('快捷键'));About:=Page(Tr('关于'));
   LiveBody:=TV16ScrollBox.Create(Self);LiveBody.Parent:=Live;LiveBody.Align:=alClient;LiveBody.BorderStyle:=bsNone;LiveBody.Color:=V16Background;LiveBody.HorzScrollBar.Visible:=False;
   KeysBody:=TV16ScrollBox.Create(Self);KeysBody.Parent:=Keys;KeysBody.Align:=alClient;KeysBody.BorderStyle:=bsNone;KeysBody.Color:=V16Background;KeysBody.HorzScrollBar.Visible:=False;
@@ -418,7 +419,11 @@ begin
   FLiveQRCode:=TPaintBox.Create(Self);FLiveQRCode.Parent:=Basic;FLiveQRCode.Name:='LiveQRCode';FLiveQRCode.SetBounds(388,40,154,154);FLiveQRCode.ShowHint:=True;FLiveQRCode.OnPaint:=@PaintLiveQRCode;
   FLiveQRHint:=LabelAt(Basic,Tr('手机扫码访问'),387,196);FLiveQRHint.Name:='LiveQRHint';FLiveQRHint.AutoSize:=False;FLiveQRHint.SetBounds(388,196,154,18);FLiveQRHint.Alignment:=taCenter;FLiveQRHint.Font.Height:=-11;FLiveQRHint.Font.Color:=V16Muted;
   FLiveAction:=ButtonAt(Self,Tr('开始直播'),618,40,91,@LiveActionClicked);TV16Button(FLiveAction).Primary:=True;FLiveAction.Visible:=False;
-  ComponentCard:=Card(LiveBody,Tr('组件管理'),759,92);LabelAt(ComponentCard,Tr('直播组件'),12,35);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,2);
+  Basic:=Card(LiveBody,Tr('绘制截图'),759,145);Basic.Name:='LiveDrawingSettings';
+  LabelAt(Basic,Tr('保存目录'),12,35);FLiveDrawingDir:=EditAt(Basic,FTools.LiveDrawingDir,12,58,467);FLiveDrawingDir.Name:='LiveDrawingDirectory';FLiveDrawingDir.Text:=FTools.LiveDrawingDir;ButtonAt(Basic,Tr('浏览'),488,58,54,@Browse,2);
+  V16Rule(Self,Basic,99,555);LabelAt(Basic,Tr('退出绘制时自动保存'),12,113);
+  FSaveLiveDrawing:=TV16CheckBox.Create(Self);FSaveLiveDrawing.Parent:=Basic;FSaveLiveDrawing.Name:='LiveDrawingAutoSave';FSaveLiveDrawing.Caption:='';FSaveLiveDrawing.SwitchStyle:=True;FSaveLiveDrawing.SetBounds(Basic.Width-52,111,38,26);FSaveLiveDrawing.Checked:=FTools.LiveDrawingAutoSave;
+  ComponentCard:=Card(LiveBody,Tr('组件管理'),912,92);LabelAt(ComponentCard,Tr('直播组件'),12,35);ButtonAt(ComponentCard,Tr('安装 / 修复组件'),ComponentCard.Width-124,43,110,@Install,2);
   UpdateLiveState(lpsIdle,'','');
   FShare:=TSharePage.Create(Self);FShare.Parent:=Share;FShare.Align:=alClient;
   FCursors:=TCursorPage.Create(Self);FCursors.Parent:=Cur;FCursors.Align:=alClient;
@@ -548,7 +553,7 @@ begin
     // A child may safely resume redraw while its top-level parent is hidden;
     // this cannot reveal the workspace or change its taskbar membership.
     SendMessageW(W,WM_SETREDRAW,1,0);
-    RedrawWindow(W,nil,0,RDW_INVALIDATE or RDW_ERASE or RDW_FRAME or RDW_ALLCHILDREN);
+    RedrawWindow(W,nil,0,RDW_INVALIDATE or RDW_ERASE or RDW_FRAME or RDW_ALLCHILDREN or RDW_UPDATENOW);
   end;
   end;
 end;
@@ -807,8 +812,9 @@ Begin
   If Assigned(FOnPageChanged)Then FOnPageChanged(Self);
       EnsureMediaLoaded;
       UpdateEditorKeyError;
+      if Visible and not FInitializing then PrepareCurrentPage;
   finally EndPageUpdate;end;
-  if Visible and not FInitializing then begin PrepareCurrentPage;SchedulePrewarm;end;
+  if Visible and not FInitializing then SchedulePrewarm;
 End;
 procedure TClockSettingsForm.DrawNavigation(Control:TWinControl;Index:Integer;R:TRect;State:TOwnerDrawState);
 var C:TCanvas;Ink,Back:TColor;Y,S:Integer;Group:string;TextBox,IconBox:TRect;
@@ -900,6 +906,7 @@ Begin
   Result.LiveKey := GlobalHotkeyChoiceValue(FLiveKey.Text);Result.LiveStopKey:=GlobalHotkeyChoiceValue(FLiveStopKey.Text);
   Result.ScreenshotDir := Trim(FShotDir.Text);
   Result.RecordDir := Trim(FRecordDir.Text);
+  Result.LiveDrawingDir:=Trim(FLiveDrawingDir.Text);Result.LiveDrawingAutoSave:=FSaveLiveDrawing.Checked;
   Result.RecordFPS := StrToIntDef(FRecordFPSSelect.Text,FRecordFPS.Value);
   Result.RecordCursor := FRecordCursor.Checked;
   Result.SaveScreenshotHistory := FHistory.Checked;
@@ -916,6 +923,7 @@ begin
  Result.LivePort:=FLivePort.Value;Result.LiveFPS:=FLiveFPS.Value;Result.LiveQuality:=FLiveQuality.Value;Result.LiveMaxViewers:=FLiveMaxViewers.Value;
  Result.LiveRemoteControl:=FLiveRemoteControl.Checked;Result.LivePasteAllowed:=FLivePasteAllowed.Checked;
  Result.LiveAddress:=FLiveInterface.Text;Result.LiveAccessKey:=FLiveAccessKey.Text;
+ Result.LiveDrawingDir:=Trim(FLiveDrawingDir.Text);Result.LiveDrawingAutoSave:=FSaveLiveDrawing.Checked;
 end;
 procedure TClockSettingsForm.LiveActionClicked(Sender:TObject);
 var C:TDesktopToolsConfig;Error:string;
@@ -1080,10 +1088,8 @@ Procedure TClockSettingsForm.Browse(Sender:TObject);
 
 Var P: string;
 Begin
-  If TControl(Sender).Tag=0 Then P := FShotDir.Text
-  Else P := FRecordDir.Text;
-  If SelectDirectory(Tr('保存目录'),'',P)Then If TControl(Sender).Tag=0 Then FShotDir.Text := P
-  Else FRecordDir.Text := P;
+  case TControl(Sender).Tag of 0:P:=FShotDir.Text;1:P:=FRecordDir.Text;else P:=FLiveDrawingDir.Text;end;
+  if SelectDirectory(Tr('保存目录'),'',P)then case TControl(Sender).Tag of 0:FShotDir.Text:=P;1:FRecordDir.Text:=P;else FLiveDrawingDir.Text:=P;end;
 End;
 Procedure TClockSettingsForm.Install(Sender:TObject);
 

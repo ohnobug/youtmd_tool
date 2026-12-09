@@ -4,9 +4,9 @@ interface
 uses AppLanguage, Classes, SysUtils, Windows, AppConfig, ConfigStore;
 type
   TDesktopToolsConfig = record
-    ScreenshotKey, RecordKey, RecordStopKey,RecordPauseKey,LiveKey,LiveStopKey,ScreenshotDir,RecordDir,LiveAddress,LiveAccessKey: string;
+    ScreenshotKey, RecordKey, RecordStopKey,RecordPauseKey,LiveKey,LiveStopKey,ScreenshotDir,RecordDir,LiveAddress,LiveAccessKey,LiveDrawingDir: string;
     RecordFPS, LiveFPS, LivePort, LiveQuality, LiveMaxViewers: Integer;
-    RecordCursor,SaveScreenshotHistory,LiveRemoteControl,LivePasteAllowed: Boolean;
+    RecordCursor,SaveScreenshotHistory,LiveRemoteControl,LivePasteAllowed,LiveDrawingAutoSave: Boolean;
   end;
 function LoadToolsConfig: TDesktopToolsConfig;
 procedure SaveToolsConfig(const C: TDesktopToolsConfig);
@@ -123,6 +123,9 @@ begin
       if (Copy(Result.ScreenshotDir,2,1)<>':')and(Copy(Result.ScreenshotDir,1,1)<>'\') then Result.ScreenshotDir:=AbsoluteUTF8Path(Base+Result.ScreenshotDir);
       if (Copy(Result.RecordDir,2,1)<>':')and(Copy(Result.RecordDir,1,1)<>'\') then Result.RecordDir:=AbsoluteUTF8Path(Base+Result.RecordDir);
     end;
+    Result.LiveDrawingDir:=I.ReadString('Live','DrawingDirectory',IncludeTrailingPathDelimiter(Result.ScreenshotDir)+'live-drawings');
+    if IsPortableMode and(Result.LiveDrawingDir<>'')and(Copy(Result.LiveDrawingDir,2,1)<>':')and(Copy(Result.LiveDrawingDir,1,1)<>'\')then Result.LiveDrawingDir:=AbsoluteUTF8Path(Base+Result.LiveDrawingDir);
+    Result.LiveDrawingAutoSave:=I.ReadBool('Live','DrawingAutoSave',True);
     Result.RecordFPS := I.ReadInteger('Recording','FPS',30);
     if (Result.RecordFPS < 1) or (Result.RecordFPS > 240) then Result.RecordFPS := 30;
     Result.RecordCursor := I.ReadBool('Recording','Cursor',True);
@@ -141,13 +144,14 @@ begin
   finally I.Free; end;
 end;
 procedure SaveToolsConfig(const C: TDesktopToolsConfig);
-var I: TJsonSettings; ShotDir,RecordDir,Base: string;
+var I: TJsonSettings; ShotDir,RecordDir,DrawDir,Base: string;
 begin
-  ShotDir:=C.ScreenshotDir; RecordDir:=C.RecordDir; Base:=ExtractFilePath(ExtractFileDir(ConfigFileName));
+  ShotDir:=C.ScreenshotDir; RecordDir:=C.RecordDir;DrawDir:=C.LiveDrawingDir; Base:=ExtractFilePath(ExtractFileDir(ConfigFileName));
   if IsPortableMode then
   begin
     if SameText(Copy(ShotDir,1,Length(Base)),Base) then ShotDir:=ExtractRelativePath(Base,ShotDir);
     if SameText(Copy(RecordDir,1,Length(Base)),Base) then RecordDir:=ExtractRelativePath(Base,RecordDir);
+    if SameText(Copy(DrawDir,1,Length(Base)),Base)then DrawDir:=ExtractRelativePath(Base,DrawDir);
   end;
   I := TJsonSettings.Create('tools');
   try
@@ -170,6 +174,8 @@ begin
     I.WriteBool('Live','PasteAllowed',C.LivePasteAllowed);
     I.WriteString('Live','Address',C.LiveAddress);
     I.WriteString('Live','AccessKey',C.LiveAccessKey);
+    I.WriteString('Live','DrawingDirectory',DrawDir);
+    I.WriteBool('Live','DrawingAutoSave',C.LiveDrawingAutoSave);
     I.UpdateFile;
   finally I.Free; end;
 end;
@@ -236,6 +242,7 @@ begin
   end;
   if (Trim(C.ScreenshotDir) = '') or (Trim(C.RecordDir) = '') then
   begin ErrorText := Tr('请选择截图和录屏保存目录。'); Exit; end;
+  if C.LiveDrawingAutoSave and((Trim(C.LiveDrawingDir)='')or(Pos(#0,C.LiveDrawingDir)>0))then begin ErrorText:=Tr('请选择绘制截图目录。');Exit;end;
   if (C.RecordFPS < 1) or (C.RecordFPS > 240) or (C.LiveFPS < 1) or (C.LiveFPS > 240) then
   begin ErrorText := Tr('请检查帧率设置。'); Exit; end;
   if (C.LivePort < 1024) or (C.LivePort > 65535) then

@@ -32,6 +32,8 @@ Type
       FToolDPI: Integer;
       FInputSuspended,FSuspendedToolsVisible,FSuspendedTransparent:Boolean;
       FLastPixels: array Of DWORD;
+      FFrozen:TBitmap;
+      FOnExitDrawing:TNotifyEvent;
       Procedure Command(Sender:TObject);
       Procedure WidthChanged(Sender:TObject);
       Procedure DownAt(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
@@ -47,17 +49,24 @@ Type
       Procedure Place(Const Region:TRect;BarY:Integer);
       Procedure Toggle;
       Procedure HideTools;
+      procedure BeginFrozenDrawing(Image:TBitmap);
+      procedure EndFrozenDrawing;
+      procedure TogglePalette;
+      procedure ExitDrawing;
+      function Snapshot:TBitmap;
+      function FrozenActive:Boolean;
       procedure RestoreWindowOrder(AboveWindow:HWND=0);
       procedure SetInputSuspended(Value:Boolean);
       Function PixelAt(X,Y:Integer): DWORD;
       property Tools: TForm read FTools;
+      property OnExitDrawing:TNotifyEvent read FOnExitDrawing write FOnExitDrawing;
     protected
       procedure CapturePointer(Value:Boolean);virtual;
   End;
 
 Implementation
 
-Uses V16Storage,fpjson,MultiMon,ActionShortcuts;
+Uses V16Storage,fpjson,MultiMon,ActionShortcuts,GraphType;
 procedure TRecordDrawingWindow.DoSendShowHideToInterface;
 var NewVisible:Boolean;
 begin
@@ -144,11 +153,11 @@ FTools.Color := $362c23;
 FTools.ClientWidth := 66;
 FTools.ClientHeight := 319;
 B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4,4,26,26);B.Kind:=25;B.Tag:=-1;B.Hint:=Tr('绘图工具栏');B.ShowHint:=True;B.OnMouseDown:=@DragTools;
-B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(35,4,26,26);B.Kind:=24;B.Tag:=12;B.Hint:=Tr('关闭绘图');B.ShowHint:=True;B.OnClick:=@Command;
+B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(35,4,26,26);B.Kind:=24;B.Tag:=12;B.Hint:=Tr('退出绘制（Esc）');B.ShowHint:=True;B.OnClick:=@Command;
 for I:=0 to 10 do begin B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4+Round((I mod 2)*30.5),33+(I div 2)*29,26,26);B.Kind:=Icons[I];B.Tag:=I;B.Hint:=Hints[I];B.ShowHint:=True;B.OnClick:=@Command;if I<=9 then B.GroupIndex:=1;end;
 for I:=0 to 8 do begin B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4+Round((I mod 3)*20.667),207+(I div 3)*20,16,16);B.Kind:=11;B.Font.Color:=Colors[I];B.Tag:=100+I;B.Hint:=IntToHex(Colors[I],6);B.ShowHint:=True;B.OnClick:=@Command;end;
 FRange:=TV5Range.Create(FTools);FRange.Parent:=FTools;FRange.SetBounds(4,266,58,20);FRange.Position:=FWidth;FRange.TabStop:=True;FRange.Hint:=Tr('线宽');FRange.ShowHint:=True;FRange.OnChange:=@WidthChanged;
-for I:=0 to 1 do begin B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4+Round(I*30.5),289,26,26);if I=0 then begin B.Kind:=9;B.Tag:=11;B.Hint:=Tr('撤销');end else begin B.Kind:=24;B.Tag:=12;B.Hint:=Tr('关闭');end;B.ShowHint:=True;B.OnClick:=@Command;end;End;
+for I:=0 to 1 do begin B:=TCaptureIconButton.Create(FTools);B.Parent:=FTools;B.RecordingStyle:=True;B.SetBounds(4+Round(I*30.5),289,26,26);if I=0 then begin B.Kind:=9;B.Tag:=11;B.Hint:=Tr('撤销');end else begin B.Kind:=24;B.Tag:=12;B.Hint:=Tr('退出绘制（Esc）');end;B.ShowHint:=True;B.OnClick:=@Command;end;End;
 destructor TRecordOverlay.Destroy;
 
 Var O: TJSONObject;
@@ -162,7 +171,7 @@ Begin
   Finally
     O.Free;
 End;
-FTools.Free;FRedo.Free;
+FFrozen.Free;FTools.Free;FRedo.Free;
 FCommands.Free;
 inherited;
 End;
@@ -269,15 +278,51 @@ Begin
 End;
 Procedure TRecordOverlay.HideTools;
 Begin
+  FCurrent:=nil;CapturePointer(False);
   if FInputSuspended then begin FSuspendedToolsVisible:=False;FSuspendedTransparent:=True;end;
   FTools.Hide;
   SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)or WS_EX_TRANSPARENT);
   Render;
 End;
+function TRecordOverlay.FrozenActive:Boolean;
+begin Result:=FFrozen<>nil;end;
+procedure TRecordOverlay.BeginFrozenDrawing(Image:TBitmap);
+begin
+ if(Image=nil)or(Image.Width<>Width)or(Image.Height<>Height)then raise Exception.Create(Tr('绘制画面尺寸无效。'));
+ FreeAndNil(FFrozen);FFrozen:=TBitmap.Create;FFrozen.Assign(Image);
+ FCommands.Clear;FRedo.Clear;FCurrent:=nil;FNumber:=1;FTools.Hide;
+ SetWindowLongPtrW(Handle,GWL_EXSTYLE,GetWindowLongPtrW(Handle,GWL_EXSTYLE)and not WS_EX_TRANSPARENT);
+ Render;ShowDrawingWindow(Self);RestoreWindowOrder;
+end;
+procedure TRecordOverlay.EndFrozenDrawing;
+begin
+ FCurrent:=nil;CapturePointer(False);FTools.Hide;Hide;FreeAndNil(FFrozen);
+end;
+procedure TRecordOverlay.TogglePalette;
+begin
+ if FInputSuspended then Exit;
+ if not FrozenActive then begin Toggle;Exit;end;
+ if FTools.Visible then FTools.Hide else ShowDrawingWindow(FTools);
+ Render;RestoreWindowOrder;
+end;
+procedure TRecordOverlay.ExitDrawing;
+begin
+ if Assigned(FOnExitDrawing)and FrozenActive then FOnExitDrawing(Self)else HideTools;
+end;
+function TRecordOverlay.Snapshot:TBitmap;
+var Raw:TRawImage;
+begin
+ Render;Result:=TBitmap.Create;
+ try
+  Raw.Init;Raw.Description.Init_BPP32_B8G8R8A8_BIO_TTB(Width,Height);Raw.CreateData(False);
+  try Move(FLastPixels[0],Raw.Data^,Width*Height*4);Result.LoadFromRawImage(Raw,False);finally Raw.FreeData;end;
+ except Result.Free;raise;end;
+end;
 procedure TRecordOverlay.KeyPressed(Sender:TObject;var Key:Word;Shift:TShiftState);
 begin
  if FInputSuspended then Exit;
- if(Key=VK_ESCAPE)or EditorShortcutMatches(eaCancel,Key,Shift)then begin HideTools;Key:=0;Exit;end;
+ if EditorShortcutMatches(eaFrameDraw,Key,Shift)then begin TogglePalette;Key:=0;Exit;end;
+ if(Key=VK_ESCAPE)or EditorShortcutMatches(eaCancel,Key,Shift)then begin ExitDrawing;Key:=0;Exit;end;
  if EditorShortcutMatches(eaUndo,Key,Shift)then begin
   if FCommands.Count>0 then FRedo.Add(FCommands.Extract(FCommands[FCommands.Count-1]));FCurrent:=nil;Render;Key:=0;Exit;
  end;
@@ -312,7 +357,7 @@ Begin
     0..9:
           Begin
             FMode := I;
-            If I=0 Then SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)or WS_EX_TRANSPARENT)
+            If(I=0)and not FrozenActive Then SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)or WS_EX_TRANSPARENT)
             Else SetWindowLongPtr(Handle,GWL_EXSTYLE,GetWindowLongPtr(Handle,GWL_EXSTYLE)and not WS_EX_TRANSPARENT);
             Render;
           End;
@@ -330,7 +375,7 @@ Begin
           FCurrent := Nil;
           Render;
         End;
-    12: HideTools;
+    12: ExitDrawing;
   End;
 End;
 Procedure TRecordOverlay.DownAt(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
@@ -421,7 +466,7 @@ Begin
   Try
     If (Mask=Nil)Or(Dest=Nil)Then raise Exception.Create(Tr('无法分配绘图画布，请缩小录制区域'));
     FillChar(Dest^[0],Width*Height*4,0);
-    If FTools.Visible And(FMode>0)Then For J:=0 To Width*Height-1 Do
+    If(FFrozen=nil)And FTools.Visible And(FMode>0)Then For J:=0 To Width*Height-1 Do
                                          Dest^[J].A := 1;
     SetBkMode(MaskDC,TRANSPARENT);
     SetTextColor(MaskDC,$FFFFFF);
@@ -498,8 +543,20 @@ Begin
       DeleteObject(NativeFont);
       SelectObject(MaskDC,OldBrush);
 End;
-If FTools.Visible And(FMode>0)Then For J:=0 To Width*Height-1 Do
+If(FFrozen=nil)And FTools.Visible And(FMode>0)Then For J:=0 To Width*Height-1 Do
                                      If Dest^[J].A=0 Then Dest^[J].A := 1;
+// Composite the annotation layer over an immutable screenshot. Erasing and
+// clearing affect annotations only; the frozen source is never modified.
+if FFrozen<>nil then begin
+ BitBlt(MaskDC,0,0,Width,Height,FFrozen.Canvas.Handle,0,0,SRCCOPY);GdiFlush;
+ for J:=0 to Width*Height-1 do begin
+  Inv:=255-Dest^[J].A;
+  Dest^[J].R:=Dest^[J].R+Mask^[J].R*Inv div 255;
+  Dest^[J].G:=Dest^[J].G+Mask^[J].G*Inv div 255;
+  Dest^[J].B:=Dest^[J].B+Mask^[J].B*Inv div 255;
+  Dest^[J].A:=255;
+ end;
+end;
 SetLength(FLastPixels,Width*Height);
 Move(Dest^[0],FLastPixels[0],Width*Height*4);
 P := Types.Point(Left,Top);

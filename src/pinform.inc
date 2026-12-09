@@ -54,6 +54,7 @@ begin
   end;
   B:=TV16Button.Create(Self);B.Parent:=FToolbar;B.Caption:=Tr('更多颜色…');B.Tag:=12;TV16Button(B).Dark:=True;B.Font.Height:=-11;
   B.SetBounds(320,44,128,26);B.OnClick:=@Command;
+  S:=TCaptureIconButton.Create(Self);S.Parent:=FToolbar;S.Name:='CaptureColorPicker';TCaptureIconButton(S).Kind:=34;S.Tag:=15;S.SetBounds(284,44,28,26);S.Hint:=Tr('取色器 · I');S.ShowHint:=True;S.OnClick:=@Command;
   for I:=0 to 5 do
   begin
     B:=TV16Button.Create(Self);B.Parent:=FToolbar;B.Caption:=Tr(Names[I]);B.Tag:=Tags[I];TV16Button(B).Dark:=True;B.Font.Height:=-11;
@@ -415,6 +416,7 @@ begin
   FMenu:=TPopupMenu.Create(Self); FMenu.OnPopup:=@PrepareMenu;
   FPinMenu:=Item(FMenu.Items,Tr('贴到屏幕'),8);FPinMenu.Visible:=FEditing;
   Item(FMenu.Items,Tr('复制图像'),0); Item(FMenu.Items,Tr('图像另存为…'),1); Item(FMenu.Items,Tr('提取文本'),2);Item(FMenu.Items,Tr('识别二维码'),9);
+  Item(FMenu.Items,Tr('取色器'),15).ShortCut:=ShortCut(Ord('I'),[]);
   Item(FMenu.Items,Tr('复制全部文字'),14);Item(FMenu.Items,Tr('查看文本结果'),13);
   Item(FMenu.Items,'-',-1);
   FToolbarMenu:=Item(FMenu.Items,Tr('显示工具栏'),4); FShadowMenu:=Item(FMenu.Items,Tr('窗口阴影'),5);
@@ -486,6 +488,7 @@ begin
     end;
     8:begin CommitPin;Exit;end;
     9:begin ShowScreenshotQRCode(Self,FEditor.Bitmap,FInteractive);Exit;end;
+    15:begin PickColor;Exit;end;
     10:begin FEditor.Undo; RefreshImage; Exit; end;
     11:begin FEditor.Redo; RefreshImage; Exit; end;
     12:begin
@@ -559,6 +562,15 @@ procedure TPinForm.CopyDoubleClick(Sender:TObject);
 begin
   CopyImage(True);
 end;
+procedure TPinForm.PickColor;
+var Picker:TScreenSelector;Source,Image:TBitmap;Area,Selection:TRect;
+begin
+ if not FInteractive then Exit;
+ if FEditing and(FFrozen<>nil)then begin
+  Source:=FFrozen;Area:=FSourceArea;Picker:=TScreenSelector.CreateSelector(smColor,Source,Area.Left,Area.Top);
+ end else Picker:=TScreenSelector.CreateSelector(smColor);
+ try Picker.Execute(Selection,Image);Image.Free;finally Picker.Free;end;
+end;
 procedure TPinForm.CopyImage(CloseAfter:Boolean);
 begin
   if FOCR.Visible and not CloseAfter then begin FOCR.CopyText;Exit;end;
@@ -607,6 +619,7 @@ procedure TPinForm.ClosePin(Sender:TObject; var Key:Word; Shift:TShiftState);
 begin
   if EditorShortcutMatches(eaCancel,Key,Shift)then begin Close;Key:=0;Exit;end;
   if FEditing and EditorShortcutMatches(eaConfirm,Key,Shift)then begin CopyImage;Key:=0;Exit;end;
+  if(Key=Ord('I'))and(Shift=[])then begin PickColor;Key:=0;Exit;end;
   if EditorShortcutMatches(eaCopy,Key,Shift)then begin CopyImage;Key:=0;Exit;end;
   if FOCR.Visible and FOCR.HandleSelectionKey(Key,Shift)then Exit;
   if EditorShortcutMatches(eaPin,Key,Shift)then begin CommitPin;Key:=0;Exit;end;

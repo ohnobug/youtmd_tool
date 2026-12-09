@@ -16,6 +16,8 @@ type
     FSelecting:Boolean;
     FHotkeyInputActive:Boolean;
     FRegisteredHotkeyOwner:HWND;
+    FDrawingHotkeyOwner:HWND;FDrawingHotkeyChord:string;
+    FDrawingHotkeyWanted,FDrawingEscapeWanted:Boolean;
     FCaptureRecordVisible,FCaptureLiveVisible:Boolean;
     FPreviousSelectorShow:TNotifyEvent;
     FHotkeyRoutes:array[0..5]of TGlobalActions;
@@ -31,6 +33,8 @@ type
     FCreatingWorkspace:Boolean;
     FOnSettingsChanged,FOnAdjustPosition:TNotifyEvent;
     procedure ScreenshotShown(Sender:TObject);
+    procedure SyncDrawingHotkeys;
+    procedure SaveLiveDrawing(Image:TBitmap);
     function EnsureWorkspace:Boolean;
     procedure WorkspaceApplied(Sender:TObject);
     procedure WorkspaceLanguageChanged(Sender:TObject;SourceLanguage:TAppLanguage);
@@ -131,9 +135,9 @@ type
     property LivePicker:TRegionPicker read FLivePicker;
     property RecordPicker:TRegionPicker read FRecordPicker;
   end;
-const HK_CAPTURE=31001;HK_RECORD=31002;HK_LIVE=31003;HK_RECORD_STOP=31004;HK_RECORD_PAUSE=31005;HK_LIVE_STOP=31006;
+const HK_CAPTURE=31001;HK_RECORD=31002;HK_LIVE=31003;HK_RECORD_STOP=31004;HK_RECORD_PAUSE=31005;HK_LIVE_STOP=31006;HK_DRAWING=31007;HK_DRAWING_EXIT=31008;
 implementation
-uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics,ConfigStore,NativeErrors,CopyFeedback;
+uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics,ConfigStore,NativeErrors,CopyFeedback,ActionShortcuts;
 function NativeSetWindowDisplayAffinity(Wnd:HWND; Affinity:DWORD):BOOL;
   stdcall; external 'user32.dll' name 'SetWindowDisplayAffinity';
 procedure SavePNG(Image:TBitmap; const Path:string);
@@ -186,9 +190,26 @@ begin
 end;
 procedure TDesktopTools.Notify(const S:string);
 begin if not FClosing and Assigned(FNotice) then FNotice(S); end;
+procedure TDesktopTools.SyncDrawingHotkeys;
+var Wanted,EscapeWanted:Boolean;Wnd:HWND;Chord:string;Mods,Key:UINT;
+begin
+ Wanted:=not FClosing and not FSelecting and not ScreenshotEditingActive and not FHotkeyInputActive and InteractiveSessionWindows and
+  (((FLivePicker<>nil)and FLivePicker.Visible)or((FRecordPicker<>nil)and FRecordPicker.Visible));
+ EscapeWanted:=Wanted and(FLivePicker<>nil)and(FLivePicker.Overlay<>nil)and FLivePicker.Overlay.FrozenActive;
+ Chord:=EditorShortcutCaption(eaFrameDraw);if not ParseHotkey(Chord,Mods,Key)then Wanted:=False;
+ Wnd:=0;if(Wanted or EscapeWanted)and FOwner.HandleAllocated then Wnd:=FOwner.Handle;
+ if(Wnd=FDrawingHotkeyOwner)and(Chord=FDrawingHotkeyChord)and(Wanted=FDrawingHotkeyWanted)and(EscapeWanted=FDrawingEscapeWanted)then Exit;
+ if FDrawingHotkeyOwner<>0 then begin Windows.UnregisterHotKey(FDrawingHotkeyOwner,HK_DRAWING);Windows.UnregisterHotKey(FDrawingHotkeyOwner,HK_DRAWING_EXIT);end;
+ FDrawingHotkeyOwner:=Wnd;FDrawingHotkeyChord:=Chord;FDrawingHotkeyWanted:=Wanted;FDrawingEscapeWanted:=EscapeWanted;
+ if Wnd=0 then Exit;
+ if Wanted and not Windows.RegisterHotKey(Wnd,HK_DRAWING,Mods or $4000,Key)then Notify(Tr('绘制快捷键被占用：')+Chord);
+ if EscapeWanted and not Windows.RegisterHotKey(Wnd,HK_DRAWING_EXIT,$4000,VK_ESCAPE)then Notify(Tr('退出绘制快捷键被占用，请使用工具栏退出。'));
+end;
 procedure TDesktopTools.UnregisterKeys;
 var I:Integer;
 begin
+ if FDrawingHotkeyOwner<>0 then begin Windows.UnregisterHotKey(FDrawingHotkeyOwner,HK_DRAWING);Windows.UnregisterHotKey(FDrawingHotkeyOwner,HK_DRAWING_EXIT);end;
+ FDrawingHotkeyOwner:=0;FDrawingHotkeyChord:='';FDrawingHotkeyWanted:=False;FDrawingEscapeWanted:=False;
  if FRegisteredHotkeyOwner=0 then Exit;
  for I:=HK_CAPTURE to HK_LIVE_STOP do Windows.UnregisterHotKey(FRegisteredHotkeyOwner,I);
  FRegisteredHotkeyOwner:=0;
@@ -220,6 +241,15 @@ begin FConfig:=LoadToolsConfig;FLive.SetControlAllowed(FConfig.LiveRemoteControl
 procedure TDesktopTools.HandleHotkey(ID:PtrInt);
 var Actions:TGlobalActions;
 begin
+  if(ID=HK_DRAWING)or(ID=HK_DRAWING_EXIT)then begin
+   if FSelecting or FClosing or FHotkeyInputActive then Exit;
+   if(FLivePicker<>nil)and FLivePicker.Visible then begin
+    if ID=HK_DRAWING then FLivePicker.DrawingShortcut else FLivePicker.ExitDrawing;
+   end else if(FRecordPicker<>nil)and FRecordPicker.Visible then begin
+    if ID=HK_DRAWING then FRecordPicker.DrawingShortcut else FRecordPicker.ExitDrawing;
+   end;
+   SyncDrawingHotkeys;Exit;
+  end;
   if FSelecting or FClosing or FHotkeyInputActive or(ID<HK_CAPTURE)or(ID>HK_LIVE_STOP)then Exit;
   Actions:=FHotkeyRoutes[ID-HK_CAPTURE];
   if gaCapture in Actions then ExecuteGlobalAction(gaCapture)
@@ -323,6 +353,17 @@ procedure TDesktopTools.WriteScreenshotClipboard(Image:TBitmap);
 begin Clipboard.Assign(Image);end;
 function TDesktopTools.CaptureRegionForClipboard(const Bounds:TRect):TBitmap;
 begin Result:=CaptureRectangle(Bounds);end;
+procedure TDesktopTools.SaveLiveDrawing(Image:TBitmap);
+var Target:string;G:TGUID;
+begin
+ if not FConfig.LiveDrawingAutoSave then Exit;
+ try
+  if(Trim(FConfig.LiveDrawingDir)='')or(Pos(#0,FConfig.LiveDrawingDir)>0)then raise Exception.Create(Tr('请选择绘制截图目录。'));
+  if not ForceDirectories(FConfig.LiveDrawingDir)then raise Exception.Create(Tr('无法创建绘制截图目录。'));
+  CreateGUID(G);Target:=IncludeTrailingPathDelimiter(FConfig.LiveDrawingDir)+Tr('直播绘制-')+FormatDateTime('yyyymmdd-hhnnss',Now)+'-'+Copy(GUIDToString(G),2,8)+'.png';
+  ArchiveScreenshot(Image,Target);
+ except on E:Exception do begin RecordApplicationException('live-drawing-save',E);Notify(Tr('绘制截图保存失败：')+NativeExceptionMessage(E));end;end;
+end;
 procedure TDesktopTools.ReportCopy(Success:Boolean;const Detail:string;Anchor:TControl);
 begin
  if not InteractiveSessionWindows then Exit;
@@ -470,6 +511,7 @@ begin
  try
   R:=InitialLiveFrameRegion;if(R.Right<=R.Left)or(R.Bottom<=R.Top)then Exit;FLivePicker:=CreateLivePicker(R);
   FLivePicker.OnStart:=@StartPickedLive;FLivePicker.OnCancel:=@CancelPicker;FLivePicker.OnAction:=@RegionAction;
+  FLivePicker.OnDrawingCapture:=@CaptureRegionForClipboard;FLivePicker.OnDrawingCompleted:=@SaveLiveDrawing;
   FLivePicker.ShowPicker;SyncLiveUI(lpsPreparing,'');
  except on E:Exception do begin RecordApplicationException('live-picker',E);SyncLiveUI(lpsFailed,NativeExceptionMessage(E));Notify(Tr('直播失败：')+NativeExceptionMessage(E));end;end;
 end;
@@ -746,6 +788,7 @@ end;
 procedure TDesktopTools.Poll;
 var S:string; Seconds:QWord;LibraryIndex:TRecordingLibrary;SuspendCaptureInputs:Boolean;
 begin
+  SyncDrawingHotkeys;
   // The screenshot editor outlives the modal selector. Keep a live drawing
   // canvas from intercepting its mouse until the actual edit session finishes.
   SuspendCaptureInputs:=FSelecting or ScreenshotEditingActive;
@@ -800,6 +843,7 @@ procedure TDesktopTools.StopClicked(Sender:TObject);
 begin FRecorder.Stop; end;
 procedure TDesktopTools.StopLiveClicked(Sender:TObject);
 begin
+ if(FLivePicker<>nil)and(FLivePicker.Overlay<>nil)and FLivePicker.Overlay.FrozenActive then FLivePicker.ExitDrawing;
  StopLivePublisher;FLiveReady:=False;FLiveURL:='';FLiveURLs.Clear;FreeAndNil(FLiveFrame);
  if Assigned(FLivePicker)and not FClosing then FLivePicker.ShowPicker;
  SyncLiveUI(lpsIdle,'');

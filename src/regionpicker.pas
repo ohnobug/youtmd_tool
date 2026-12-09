@@ -11,6 +11,8 @@ Type
                     rcHideWorkspace);
   TRegionActionEvent = Procedure (Sender:TObject;Command:TRegionCommand) Of object;
   TRegionStartEvent = Procedure (Sender:TObject;Const Bounds:TRect) Of object;
+  TDrawingCaptureEvent=function(const Bounds:TRect):TBitmap of object;
+  TDrawingCompletedEvent=procedure(Image:TBitmap)of object;
   TRegionPicker = Class(TForm)
     Private
       FRegion,FOriginal: TRect;
@@ -41,6 +43,9 @@ Type
       FOnStart: TRegionStartEvent;
       FOnRegionMoved:TRegionStartEvent;
       FOnCancel: TNotifyEvent;
+      FOnDrawingCapture:TDrawingCaptureEvent;
+      FOnDrawingCompleted:TDrawingCompletedEvent;
+      procedure FinishFrozenDrawing(Sender:TObject);
       procedure SetInputSuspended(Value:Boolean);
       function ConsumeDrawingEscape(var Key:Word):Boolean;
       Procedure PaintFrame(Sender:TObject);
@@ -88,6 +93,7 @@ Type
       procedure CheckRecordToolbarReveal;
       function DesktopArea:TRect;virtual;
       procedure CapturePointer(Value:Boolean);virtual;
+      function CreateDrawingOverlay:TRecordOverlay;virtual;
       function IsShortCut(var Message:TLMKey):Boolean;override;
       Procedure WndProc(Var Message:TLMessage);
       override;
@@ -102,6 +108,8 @@ Type
       procedure RaiseForCapture;
       procedure EnsureLiveWindowOrder(ForceOrder:Boolean=False);
       procedure DismissMenus;
+      procedure DrawingShortcut;
+      procedure ExitDrawing;
       procedure SetLiveURL(const URL:string);
       Procedure Start;
       Procedure UpdateSession(Const StatusText,ActionCaption:String;ActionEnabled,StopEnabled:Boolean);
@@ -111,6 +119,8 @@ Type
       property LiveToolbarCollapsed:Boolean read FLiveToolbarCollapsed;
       property InputSuspended:Boolean read FInputSuspended write SetInputSuspended;
       property OnAction: TRegionActionEvent read FOnAction write FOnAction;
+      property OnDrawingCapture:TDrawingCaptureEvent read FOnDrawingCapture write FOnDrawingCapture;
+      property OnDrawingCompleted:TDrawingCompletedEvent read FOnDrawingCompleted write FOnDrawingCompleted;
       property Region: TRect read FRegion;
       property OnStart: TRegionStartEvent read FOnStart write FOnStart;
       property OnRegionMoved:TRegionStartEvent read FOnRegionMoved write FOnRegionMoved;
@@ -549,7 +559,9 @@ Var Outer,Inner: HRGN;
 Begin
   If FActive And Not EqualRect(FRegion,Bounds)Then
     if FIsLive or FInputSuspended or(Bounds.Right-Bounds.Left<>FRegion.Right-FRegion.Left)or(Bounds.Bottom-Bounds.Top<>FRegion.Bottom-FRegion.Top)then Exit;
-  if FGeometryUpdating then Exit;FGeometryUpdating:=True;
+  if FGeometryUpdating then Exit;
+  if(FOverlay<>nil)and FOverlay.FrozenActive and not EqualRect(FRegion,Bounds)then FinishFrozenDrawing(Self);
+  FGeometryUpdating:=True;
   PreviousRegion:=FRegion;
   try
   Desktop := DesktopArea;
@@ -1017,6 +1029,7 @@ Begin
 End;
 Procedure TRegionPicker.HidePicker;
 Begin
+  if(FOverlay<>nil)and FOverlay.FrozenActive then FinishFrozenDrawing(Self);
   FSessionVisible:=False;if FLiveAutoHideTimer<>nil then FLiveAutoHideTimer.Enabled:=False;
   if FRecordRevealTimer<>nil then FRecordRevealTimer.Enabled:=False;
   if FCanvasMenu<>nil then TRecordingMenuWindow(FCanvasMenu).CloseAll;
@@ -1179,10 +1192,11 @@ Begin
   Else HidePicker;
 End;
 Procedure TRegionPicker.ToggleDraw;
+var Image:TBitmap;
 Begin
   If FOverlay=Nil Then
     Begin
-      FOverlay := TRecordOverlay.CreateOverlay;FOverlay.FormStyle:=FormStyle;FOverlay.Tools.FormStyle:=FormStyle;
+      FOverlay := CreateDrawingOverlay;FOverlay.FormStyle:=FormStyle;FOverlay.Tools.FormStyle:=FormStyle;
       try
         FOverlay.Place(FRegion,FHeader.Top);
         SetCaptureAffinity(FOverlay.Tools.Handle,$11);
@@ -1190,10 +1204,35 @@ Begin
       except FreeAndNil(FOverlay);raise;end;
     End;
   FOverlay.SetInputSuspended(FInputSuspended);
-  if not FOffscreenPreview then FOverlay.Toggle;
+  if not FOffscreenPreview then begin
+   if FIsLive and Assigned(FOnDrawingCapture)then begin
+    if FOverlay.FrozenActive then FOverlay.TogglePalette
+    else begin
+     FOverlay.Place(FRegion,FHeader.Top);
+     Image:=FOnDrawingCapture(FRegion);
+     try FOverlay.OnExitDrawing:=@FinishFrozenDrawing;FOverlay.BeginFrozenDrawing(Image);finally Image.Free;end;
+    end;
+   end else FOverlay.Toggle;
+  end;
   EnsureLiveWindowOrder(True);
   FDrawButton.Down := False;
 End;
+function TRegionPicker.CreateDrawingOverlay:TRecordOverlay;
+begin Result:=TRecordOverlay.CreateOverlay;end;
+procedure TRegionPicker.DrawingShortcut;
+begin if FSessionVisible and not FInputSuspended then ToggleDraw;end;
+procedure TRegionPicker.ExitDrawing;
+begin if(FOverlay<>nil)and not FInputSuspended then FOverlay.ExitDrawing;end;
+procedure TRegionPicker.FinishFrozenDrawing(Sender:TObject);
+var Image:TBitmap;
+begin
+ if(FOverlay=nil)or not FOverlay.FrozenActive then Exit;
+ Image:=nil;
+ try
+  try Image:=FOverlay.Snapshot;finally FOverlay.EndFrozenDrawing;end;
+  if Assigned(FOnDrawingCompleted)then FOnDrawingCompleted(Image);
+ finally Image.Free;end;
+end;
 function TRegionPicker.IsShortCut(var Message:TLMKey):Boolean;
 begin
  SyncShortcuts;if FInputSuspended then Exit(False);
@@ -1202,8 +1241,8 @@ begin
 end;
 function TRegionPicker.ConsumeDrawingEscape(var Key:Word):Boolean;
 begin
- Result:=not FInputSuspended and(Key=VK_ESCAPE)and(FOverlay<>nil)and FOverlay.Tools.Visible;
- if Result then begin FOverlay.HideTools;Key:=0;end;
+ Result:=not FInputSuspended and(Key=VK_ESCAPE)and(FOverlay<>nil)and(FOverlay.Tools.Visible or FOverlay.FrozenActive);
+ if Result then begin FOverlay.ExitDrawing;Key:=0;end;
 end;
 Procedure TRegionPicker.KeyPressed(Sender:TObject;Var Key:Word;Shift:TShiftState);
 var Index,CommandID:Integer;

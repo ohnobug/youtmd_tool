@@ -7470,5 +7470,117 @@
     "es": "Instalado",
     "ja": "インストール済み",
     "ar": "مثبّت"
+  },
+  "绘制画面尺寸无效。": {
+    "zh-TW": "繪製畫面尺寸無效。",
+    "en": "Invalid drawing image size.",
+    "ru": "Недопустимый размер изображения.",
+    "es": "Tamaño de imagen no válido.",
+    "ja": "描画画像のサイズが無効です。",
+    "ar": "حجم صورة الرسم غير صالح."
+  },
+  "请选择绘制截图目录。": {
+    "zh-TW": "請選擇繪製截圖目錄。",
+    "en": "Choose a drawing screenshot folder.",
+    "ru": "Выберите папку для снимков с рисунками.",
+    "es": "Elige una carpeta para las capturas anotadas.",
+    "ja": "描画スクリーンショットの保存先を選択してください。",
+    "ar": "اختر مجلد لقطات الرسم."
+  },
+  "无法创建绘制截图目录。": {
+    "zh-TW": "無法建立繪製截圖目錄。",
+    "en": "Could not create the drawing screenshot folder.",
+    "ru": "Не удалось создать папку для снимков.",
+    "es": "No se pudo crear la carpeta de capturas.",
+    "ja": "描画スクリーンショットのフォルダーを作成できません。",
+    "ar": "تعذر إنشاء مجلد لقطات الرسم."
+  },
+  "直播绘制-": {
+    "zh-TW": "直播繪製-",
+    "en": "Live-drawing-",
+    "ru": "Рисунок-трансляции-",
+    "es": "Dibujo-directo-",
+    "ja": "ライブ描画-",
+    "ar": "رسم-البث-"
+  },
+  "绘制截图保存失败：": {
+    "zh-TW": "繪製截圖儲存失敗：",
+    "en": "Could not save drawing: ",
+    "ru": "Не удалось сохранить рисунок: ",
+    "es": "No se pudo guardar el dibujo: ",
+    "ja": "描画の保存に失敗しました：",
+    "ar": "تعذر حفظ الرسم: "
+  },
+  "绘制截图": {
+    "zh-TW": "繪製截圖",
+    "en": "Drawing screenshots",
+    "ru": "Снимки с рисунками",
+    "es": "Capturas anotadas",
+    "ja": "描画スクリーンショット",
+    "ar": "لقطات الرسم"
+  },
+  "退出绘制时自动保存": {
+    "zh-TW": "退出繪製時自動儲存",
+    "en": "Save drawing on exit",
+    "ru": "Сохранять рисунок при выходе",
+    "es": "Guardar el dibujo al salir",
+    "ja": "描画終了時に自動保存",
+    "ar": "حفظ الرسم عند الخروج"
+  },
+  "绘制快捷键被占用：": {
+    "zh-TW": "繪製快捷鍵已被佔用：",
+    "en": "Drawing shortcut is in use: ",
+    "ru": "Сочетание для рисования занято: ",
+    "es": "El atajo de dibujo está en uso: ",
+    "ja": "描画のショートカットは使用中です：",
+    "ar": "اختصار الرسم مستخدم: "
+  },
+  "退出绘制快捷键被占用，请使用工具栏退出。": {
+    "zh-TW": "退出繪製快捷鍵已被佔用，請使用工具列退出。",
+    "en": "Drawing exit shortcut is in use. Use the toolbar exit button.",
+    "ru": "Сочетание выхода занято. Используйте кнопку панели.",
+    "es": "El atajo de salida está en uso. Usa el botón de la barra.",
+    "ja": "終了ショートカットは使用中です。ツールバーから終了してください。",
+    "ar": "اختصار الخروج مستخدم. استخدم زر الخروج في شريط الأدوات."
+  },
+  "移动鼠标取色 · Ctrl+C 复制色值 · Esc 返回": {
+    "zh-TW": "移動滑鼠取色 · Ctrl+C 複製色值 · Esc 返回",
+    "en": "Move to sample · Ctrl+C copies color · Esc returns",
+    "ru": "Переместите указатель · Ctrl+C — цвет · Esc — назад",
+    "es": "Mueve el cursor · Ctrl+C copia el color · Esc vuelve",
+    "ja": "マウスで色を選択 · Ctrl+C でコピー · Esc で戻る",
+    "ar": "حرّك المؤشر لاختيار اللون · Ctrl+C للنسخ · Esc للعودة"
+  },
+  "Ctrl+C 复制色值": {
+    "zh-TW": "Ctrl+C 複製色值",
+    "en": "Ctrl+C copy color",
+    "ru": "Ctrl+C — цвет",
+    "es": "Ctrl+C copia el color",
+    "ja": "Ctrl+C で色をコピー",
+    "ar": "Ctrl+C لنسخ اللون"
+  },
+  "取色器 · I": {
+    "zh-TW": "取色器 · I",
+    "en": "Color picker · I",
+    "ru": "Пипетка · I",
+    "es": "Cuentagotas · I",
+    "ja": "カラーピッカー · I",
+    "ar": "منتقي الألوان · I"
+  },
+  "取色器": {
+    "zh-TW": "取色器",
+    "en": "Color picker",
+    "ru": "Пипетка",
+    "es": "Cuentagotas",
+    "ja": "カラーピッカー",
+    "ar": "منتقي الألوان"
+  },
+  "退出绘制（Esc）": {
+    "zh-TW": "退出繪製（Esc）",
+    "en": "Exit drawing (Esc)",
+    "ru": "Завершить рисование (Esc)",
+    "es": "Salir del dibujo (Esc)",
+    "ja": "描画を終了 (Esc)",
+    "ar": "إنهاء الرسم (Esc)"
   }
 }
