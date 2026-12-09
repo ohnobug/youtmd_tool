@@ -9,7 +9,7 @@ type
     FBackdrop:TBitmap;
     FHasRegion:Boolean;FPreviousImage,FPreviousTools:TRect;FPreviousToolsVisible:Boolean;
     FSelectionChrome:Boolean;FSelectionWidth,FSelectionHeight,FDPI:Integer;
-    FDragBuffer:TBitmap;FDragActive,FDragDirty,FDragStablePixels:Boolean;
+    FDragBuffer:TBitmap;FDragActive,FDragDirty,FDragStablePixels,FDragCommitting:Boolean;
     FDragImage,FRenderedImage,FRenderedBounds:TRect;FRenderedDPI:Integer;FDragPainter:TCaptureSelectionPainter;
     procedure RenderDragScene;
     function DragUpdateRegion(const ImageRect,PaintBounds:TRect):HRGN;
@@ -25,7 +25,7 @@ type
     procedure SetSelectionChrome(ShowChrome:Boolean;PixelWidth,PixelHeight,DPI:Integer);
     function BeginSelectionDrag(const ImageArea:TRect;PixelWidth,PixelHeight,DPI:Integer;Painter:TCaptureSelectionPainter;StablePixels:Boolean=True):Boolean;
     procedure UpdateSelectionDrag(const ImageArea:TRect;PixelWidth,PixelHeight,DPI:Integer);
-    procedure EndSelectionDrag;
+    procedure EndSelectionDrag(const ImageArea,ToolsArea:TRect;ToolsVisible:Boolean);
     property SelectionDragging:Boolean read FDragActive;
     property DragSelection:TRect read FDragImage;
   end;
@@ -74,7 +74,7 @@ var Region,Hole,PreviousRegion,CurrentRegion,ChangedRegion:HRGN;R:TRect;
     R:=Area;OffsetRect(R,-Left,-Top);Result:=CreateRectRgn(R.Left,R.Top,R.Right,R.Bottom);
   end;
 begin
-  if FDragActive then Exit;
+  if FDragActive and not FDragCommitting then Exit;
   if FHasRegion and EqualRect(ImageArea,FPreviousImage)and EqualRect(ToolsArea,FPreviousTools)and(ToolsVisible=FPreviousToolsVisible)then Exit;
   CurrentRegion:=LocalRegion(ImageArea);
   try
@@ -168,9 +168,14 @@ begin
  finally SelectClipRgn(DC,0);DeleteObject(Region);end;
  FRenderedImage:=R;FRenderedBounds:=Current;FRenderedDPI:=FDPI;FDragDirty:=False;
 end;
-procedure TCaptureEditOverlay.EndSelectionDrag;
+procedure TCaptureEditOverlay.EndSelectionDrag(const ImageArea,ToolsArea:TRect;ToolsVisible:Boolean);
 begin
- FDragActive:=False;FDragDirty:=False;FDragPainter:=nil;FHasRegion:=False;
+ // Keep the last complete scene available during every synchronous native
+ // message caused by changing the region. Disabling it first exposes an
+ // intermediate dim-only surface before the final image hole is ready.
+ RenderDragScene;FDragCommitting:=True;
+ try UpdateExclusions(ImageArea,ToolsArea,ToolsVisible);
+ finally FDragCommitting:=False;FDragActive:=False;FDragDirty:=False;FDragPainter:=nil;end;
 end;
 procedure TCaptureEditOverlay.PaintBackdrop(Sender:TObject);
 begin DrawBackdrop(Canvas.Handle);end;

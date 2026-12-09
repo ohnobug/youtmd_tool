@@ -88,6 +88,7 @@ try {
         $nativeTests += @('pin_window_isolation_tests')
         $nativeTests += @('live_frozen_drawing_tests','screenshot_color_picker_tests','selector_performance_tests')
         $nativeTests += @('recording_audio_tests')
+        $nativeTests += @('capture_resize_commit_tests')
         if ($InteractiveEffects) {
             # These legacy integration checks deliberately capture the desktop,
             # replace system cursors, or attach widgets to Explorer.

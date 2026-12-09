@@ -349,12 +349,17 @@ begin
   if FFixedDrag then begin R:=ResizeWindowBounds(FEditor.Viewport);SetBounds(R.Left,R.Top,R.Right-R.Left,R.Bottom-R.Top);end;
  finally
   FResizing:=False;
-  if FFixedDrag then FOverlay.EndSelectionDrag;
-  FFixedDrag:=False;RefreshImage;PositionToolbar(nil);
-  if Visible then Repaint;
-  if FToolbarBeforeResize and FShowTools then FToolbar.Show;
-  FToolbarBeforeResize:=False;
-  if FShadow<>nil then FShadow.SetVisible(FShadowBeforeResize);
+  try
+   // Prepare the final image HWND and tools under the still-complete frozen
+   // preview. Only then switch its region to the final editor exclusions.
+   RefreshImage;PositionToolbar(nil);
+   if Visible then Repaint;
+   if FToolbarBeforeResize and FShowTools then begin FToolbar.Show;FToolbar.Repaint;end;
+   if FShadow<>nil then FShadow.SetVisible(FShadowBeforeResize);
+  finally
+   try if FFixedDrag then FOverlay.EndSelectionDrag(BoundsRect,FToolbar.BoundsRect,FShowTools);
+   finally FFixedDrag:=False;FToolbarBeforeResize:=False;end;
+  end;
  end;
 end;
 procedure TPinForm.OverlayDown(Sender:TObject;Button:TMouseButton;Shift:TShiftState;X,Y:Integer);
