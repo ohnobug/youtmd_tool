@@ -66,7 +66,7 @@ def main():
         assets.append(checksum)
         expected[checksum.name] = digest(checksum)
         if not existing:
-            gh("release", "create", tag, "--verify-tag", "--draft", "--title", "妮挺萌哒 / YOUTMD " + version,
+            gh("release", "create", tag, "--verify-tag", "--draft", "--title", "Youtmd " + version,
                "--notes-file", str(ROOT / "release/NOTES.md"))
         gh("release", "upload", tag, *map(str, assets), "--clobber")
         verify = work / "verify"
