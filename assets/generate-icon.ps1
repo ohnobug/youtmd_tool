@@ -1,4 +1,4 @@
-param([string]$OutputDirectory=$PSScriptRoot,[string]$DiagnosticsDirectory='')
+param([string]$OutputDirectory=$PSScriptRoot,[string]$DiagnosticsDirectory='',[string]$SourceImage=(Join-Path $PSScriptRoot 'brand/youtmd-symbol.png'))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
@@ -16,6 +16,7 @@ using System.Runtime.InteropServices;
 public static class YoutmdIconBuilder {
     sealed class Frame { public int Size; public byte[] Premultiplied; public byte[] Straight; public byte[] PNG; }
 
+    static string SourcePNG;
     static Frame Render(int size) {
         const int samples = 8;
         int side = size * samples;
@@ -23,26 +24,12 @@ public static class YoutmdIconBuilder {
         using (Bitmap bitmap = new Bitmap(side, side, PixelFormat.Format32bppPArgb)) {
             using (Graphics graphics = Graphics.FromImage(bitmap)) {
                 graphics.Clear(Color.Transparent);
-                graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                graphics.CompositingMode = CompositingMode.SourceCopy;
                 graphics.CompositingQuality = CompositingQuality.HighQuality;
-                graphics.ScaleTransform(samples, samples);
-                float margin = Math.Max(.375f, size / 64f);
-                RectangleF tile = new RectangleF(margin,margin,size-2*margin,size-2*margin);
-                float radius = size*14/64f, arc=radius*2;
-                using (GraphicsPath outline = new GraphicsPath()) {
-                    outline.AddArc(tile.Left,tile.Top,arc,arc,180,90);
-                    outline.AddArc(tile.Right-arc,tile.Top,arc,arc,270,90);
-                    outline.AddArc(tile.Right-arc,tile.Bottom-arc,arc,arc,0,90);
-                    outline.AddArc(tile.Left,tile.Bottom-arc,arc,arc,90,90);outline.CloseFigure();
-                    using (SolidBrush face = new SolidBrush(Color.FromArgb(255,0,0)))
-                        graphics.FillPath(face,outline);
-                }
-                using (Pen letter = new Pen(Color.White,size*7/64f)) {
-                    letter.StartCap=LineCap.Round;letter.EndCap=LineCap.Round;letter.LineJoin=LineJoin.Round;
-                    graphics.DrawLines(letter,new PointF[]{new PointF(size*18/64f,size*19/64f),new PointF(size*32/64f,size*34/64f),new PointF(size*46/64f,size*19/64f)});
-                    graphics.DrawLine(letter,size*32/64f,size*34/64f,size*32/64f,size*47/64f);
-                }
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                using (Bitmap original = new Bitmap(SourcePNG))
+                    graphics.DrawImage(original, new Rectangle(0,0,side,side), 0,0,original.Width,original.Height, GraphicsUnit.Pixel);
             }
             BitmapData data = bitmap.LockBits(new Rectangle(0,0,side,side),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
             try { for(int y=0;y<side;y++) Marshal.Copy(IntPtr.Add(data.Scan0,y*data.Stride),high,y*side*4,side*4); }
@@ -108,7 +95,8 @@ public static class YoutmdIconBuilder {
         }
     }
 
-    public static void Generate(string directory,string diagnostics) {
+    public static void Generate(string directory,string diagnostics,string sourcePNG) {
+        SourcePNG=sourcePNG;
         Directory.CreateDirectory(directory);
         List<Frame> frames=new List<Frame>();
         foreach(int size in new int[]{16,20,24,32,40,48,64,128,256}) frames.Add(Render(size));
@@ -136,5 +124,5 @@ if (-not ('YoutmdIconBuilder' -as [type])) {
     $references += @(Get-ChildItem -LiteralPath $drawingDirectory -Filter 'System.Private.Windows.*.dll' | Select-Object -ExpandProperty FullName)
     Add-Type -TypeDefinition $source -ReferencedAssemblies $references
 }
-[YoutmdIconBuilder]::Generate([IO.Path]::GetFullPath($OutputDirectory),$(if($DiagnosticsDirectory){[IO.Path]::GetFullPath($DiagnosticsDirectory)}else{''}))
-Write-Output 'Generated Youtmd transparent 32-bit Y mark: 16,20,24,32,40,48,64,128,256.'
+[YoutmdIconBuilder]::Generate([IO.Path]::GetFullPath($OutputDirectory),$(if($DiagnosticsDirectory){[IO.Path]::GetFullPath($DiagnosticsDirectory)}else{''}),[IO.Path]::GetFullPath($SourceImage))
+Write-Output 'Encoded image-gen Youtmd pictogram as transparent 32-bit ICO frames: 16,20,24,32,40,48,64,128,256.'

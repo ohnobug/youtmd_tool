@@ -368,7 +368,7 @@ begin
   with TV16Button(ButtonAt(Titlebar,Tr('关闭'),678,1,40,@Cancel))do begin Name:='WindowClose';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgClose;Hint:=Tr('关闭窗口');ShowHint:=True;end;
 
   Side:=TPanel.Create(Self);Side.Parent:=Self;Side.SetBounds(0,31,127,509);Side.BevelOuter:=bvNone;Side.Color:=V16Sidebar;Side.ParentBackground:=False;
-  Logo:=TPaintBox.Create(Self);Logo.Name:='ApplicationBrandLogo';Logo.Parent:=Side;Logo.SetBounds(8,9,111,28);Logo.Hint:=ProductName;Logo.ShowHint:=True;Logo.OnPaint:=@PaintLogo;
+  Logo:=TPaintBox.Create(Self);Logo.Name:='ApplicationBrandLogo';Logo.Parent:=Side;Logo.SetBounds(8,5,111,37);Logo.Hint:=ProductName;Logo.ShowHint:=True;Logo.OnPaint:=@PaintLogo;
   FNavigation:=TListBox.Create(Self);FNavigation.Parent:=Side;FNavigation.SetBounds(5,51,116,411);FNavigation.BorderStyle:=bsNone;FNavigation.Color:=Side.Color;
   FNavigation.Options:=FNavigation.Options-[lboDrawFocusRect];
   FNavigation.Style:=lbOwnerDrawVariable;FNavigation.OnMeasureItem:=@MeasureNavigation;FNavigation.OnDrawItem:=@DrawNavigation;FNavigation.OnSelectionChange:=@NavigationChanged;
@@ -440,7 +440,7 @@ begin
   end;
   OnActivate:=@HotkeyWindowActivated;OnDeactivate:=@HotkeyWindowDeactivated;
   FAboutScroll:=TV16ScrollBox.Create(Self);FAboutScroll.Parent:=About;FAboutScroll.Align:=alClient;FAboutScroll.BorderStyle:=bsNone;FAboutScroll.Color:=V16Background;FAboutScroll.HorzScrollBar.Visible:=False;
-  Basic:=Card(FAboutScroll,'',0,64);Logo:=TPaintBox.Create(Self);Logo.Name:='AboutBrandLogo';Logo.Parent:=Basic;Logo.SetBounds(13,11,166,42);Logo.Hint:=ProductName;Logo.ShowHint:=True;Logo.OnPaint:=@PaintLogo;
+  Basic:=Card(FAboutScroll,'',0,64);Logo:=TPaintBox.Create(Self);Logo.Name:='AboutBrandLogo';Logo.Parent:=Basic;Logo.SetBounds(13,4,168,56);Logo.Hint:=ProductName;Logo.ShowHint:=True;Logo.OnPaint:=@PaintLogo;
   Small(Basic,Tr('原生便携版'),475,27);
   ComponentCard:=Card(FAboutScroll,Tr('项目与联系'),72,165);LabelAt(ComponentCard,Tr('作者'),12,41);with LabelAt(ComponentCard,'ohnobug ↗',468,41)do begin Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
   V16Rule(Self,ComponentCard,64,555);LabelAt(ComponentCard,Tr('GitHub 项目'),12,71);with LabelAt(ComponentCard,'https://github.com/ohnobug/youtmd_tool ↗',232,71)do begin Font.Height:=-12;Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;

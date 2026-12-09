@@ -18,24 +18,24 @@ begin Inc(Checks);if not OK then raise Exception.Create(Text);WriteLn('PASS ',Te
 procedure TPaintAccess.RenderInto(DC:HDC);
 begin Canvas.Handle:=DC;try Paint;finally Canvas.Handle:=0;end;end;
 procedure RenderLogo(ExportImage:Boolean);
-var K:Integer;Image:TPortableNetworkGraphic;Stream:TResourceStream;
+var K,W,H:Integer;Image:TPortableNetworkGraphic;Stream:TResourceStream;Dest:TRect;
 begin
  Image:=TPortableNetworkGraphic.Create;
  try
   Stream:=TResourceStream.Create(HInstance,'YOUTMD_WORDMARK',RT_RCDATA);
   try Image.LoadFromStream(Stream);finally Stream.Free;end;
-  Check((Image.Width=888)and(Image.Height=224),'rectangular wordmark is embedded as a PNG image');
+  Check(Image.Width>Image.Height*2,'image-gen horizontal wordmark is embedded as a PNG image');
   for K:=0 to High(LogoNames)do begin
    Box:=TPaintBox(F.FindComponent(LogoNames[K]));Check((Box<>nil)and Assigned(Box.OnPaint),'real '+LogoNames[K]+' has a paint handler');
-   Check((Box.Width>Box.Height*3)and(Box.Width<Box.Height*5),'app wordmark stays horizontal at DPI '+IntToStr(PPI));
+   Check((Box.Width>Box.Height*2)and(Box.Width<Box.Height*5),'app wordmark stays horizontal at DPI '+IntToStr(PPI));
    Actual.SetSize(Box.Width,Box.Height);Actual.Canvas.Brush.Color:=clWhite;Actual.Canvas.FillRect(0,0,Actual.Width,Actual.Height);
    Reference.SetSize(Box.Width,Box.Height);Reference.Canvas.Brush.Color:=clWhite;Reference.Canvas.FillRect(0,0,Reference.Width,Reference.Height);
-   Reference.Canvas.StretchDraw(Types.Rect(0,0,Box.Width,Box.Height),Image);
+   W:=Box.Width;H:=Round(W*Image.Height/Image.Width);if H>Box.Height then begin H:=Box.Height;W:=Round(H*Image.Width/Image.Height);end;Dest:=Types.Rect((Box.Width-W)div 2,(Box.Height-H)div 2,(Box.Width-W)div 2+W,(Box.Height-H)div 2+H);Reference.Canvas.StretchDraw(Dest,Image);
    TPaintAccess(Box).RenderInto(Actual.Canvas.Handle);GdiFlush;EqualPixels:=True;
    for Y:=0 to Actual.Height-1 do for X:=0 to Actual.Width-1 do
     if ColorToRGB(Actual.Canvas.Pixels[X,Y])<>ColorToRGB(Reference.Canvas.Pixels[X,Y])then EqualPixels:=False;
    Check(EqualPixels,'native '+LogoNames[K]+' displays the actual rectangular PNG at DPI '+IntToStr(PPI));
-   Check(ColorToRGB(Actual.Canvas.Pixels[0,0])=clRed,'wordmark has rectangular red corners');
+   Check(ColorToRGB(Actual.Canvas.Pixels[0,0])=clWhite,'generated image keeps a clean transparent outer margin');
    if ExportImage then with TPortableNetworkGraphic.Create do try Assign(Actual);SaveToFile(Base+'/'+LogoNames[K]+'-'+IntToStr(PPI)+'.png');finally Free;end;
   end;
  finally Image.Free;end;
