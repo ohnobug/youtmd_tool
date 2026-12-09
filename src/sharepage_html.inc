@@ -39,6 +39,7 @@ const SharePageTemplate =
 '@media(max-width:1060px){.chat-collapse,.summary .chat-expand{min-width:44px;min-height:44px}}'+#10+
 '.summary strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.summary-actions{flex-shrink:0}'+#10+
 '.brand-group{display:flex;align-items:center;gap:14px;min-width:0}.product-site{display:flex;align-items:center;justify-content:center;min-height:36px;color:#627187;font-size:12px;white-space:nowrap}.product-site:hover{color:var(--primary);text-decoration:underline}.site-label{display:none}@media(max-width:760px){.brand-group{gap:6px}.product-site{min-height:44px;min-width:44px;font-size:12px}.site-url{display:none}.site-label{display:inline}}'+#10+
+'.upload-item-head,.transfer-head{flex-wrap:wrap;row-gap:4px}.upload-item-name,.transfer-name{flex:1 1 120px}.upload-item-state,.transfer-status{white-space:normal;overflow-wrap:anywhere}progress{height:8px}'+#10+
 '</style>'+#10+
 '</head>'+#10+
 '<body>'+#10+
@@ -196,12 +197,12 @@ const SharePageTemplate =
 'const d=$(''#drop''),picker=$(''#file-picker''),choose=$(''#choose-files''),shortcut=$(''#upload-shortcut'');let busy=false,dragDepth=0,fileXHR=null;'+#10+
 'if(d){choose.addEventListener(''click'',()=>picker.click());if(shortcut)shortcut.addEventListener(''click'',()=>picker.click());picker.addEventListener(''change'',()=>upload(picker.files));d.ondragenter=e=>{e.preventDefault();dragDepth++;d.classList.add(''over'')};d.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect=busy?''none'':''copy''};d.ondragleave=e=>{e.preventDefault();if(--dragDepth<=0){dragDepth=0;d.classList.remove(''over'')}};d.ondrop=e=>{e.preventDefault();e.stopPropagation();dragDepth=0;d.classList.remove(''over'');upload(e.dataTransfer.files)}}'+#10+
 'document.addEventListener(''dragover'',e=>{if([...e.dataTransfer.types].includes(''Files''))e.preventDefault()});document.addEventListener(''drop'',e=>{if(![...e.dataTransfer.types].includes(''Files''))return;e.preventDefault();if(d)upload(e.dataTransfer.files);else announce(''请在允许上传的共享根目录接收文件'')});'+#10+
-'function errorFor(status){return({400:''文件名不受支持，请重命名后重试'',403:''没有上传权限，请重新打开共享链接'',408:''上传超时，请重试'',409:''同名文件已存在，原文件未被覆盖'',413:''文件超过 100 MB'',503:''共享正忙，请稍后重试''})[status]||''上传失败，请重试''}'+#10+
+'function errorFor(status){return({400:''文件名或上传请求不受支持，请检查后重试'',403:''没有上传权限，请重新打开共享链接'',408:''上传超时，请重试'',409:''同名文件已存在，原文件未被覆盖'',413:''上传请求无法处理，请检查文件后重试'',503:''共享正忙，请稍后重试''})[status]||''上传失败，请重试''}'+#10+
 'async function upload(input){if(!uploadAllowed||staleCredentials){announce(''当前不允许上传文件'');return}if(busy){announce(''正在上传，请等待当前任务完成'');return}const files=Array.from(input||[]);if(!files.length)return;busy=true;syncUploadControls();d.setAttribute(''aria-busy'',''true'');const results=$(''#upload-results'');results.hidden=false;results.replaceChildren();$(''#upload-summary'').hidden=true;let succeeded=0,failed=0;'+#10+
 'try{for(const file of files){const row=document.createElement(''div'');row.className=''upload-item'';const head=document.createElement(''div'');head.className=''upload-item-head'';const name=document.createElement(''span'');name.className=''upload-item-name'';name.textContent=file.name;const state=document.createElement(''span'');state.className=''upload-item-state'';state.textContent=''等待上传'';head.append(name,state);row.append(head);const bar=document.createElement(''progress'');bar.max=100;bar.value=0;bar.setAttribute(''aria-label'',file.name+'' 上传进度'');row.append(bar);results.append(row);'+#10+
-'if(!uploadAllowed||staleCredentials||file.size>104857600||!file.name||/[\\/\0]/.test(file.name)||file.name===''.''||file.name===''..''){row.classList.add(''error'');state.textContent=!uploadAllowed||staleCredentials?''当前不允许上传'':file.size>104857600?''超过 100 MB'':''文件名不受支持'';bar.hidden=true;failed++;continue}'+#10+
+'if(!uploadAllowed||staleCredentials||!file.name||/[\\/\0]/.test(file.name)||file.name===''.''||file.name===''..''){row.classList.add(''error'');state.textContent=!uploadAllowed||staleCredentials?''当前不允许上传'':''文件名不受支持'';bar.hidden=true;failed++;continue}'+#10+
 'await new Promise(resolve=>{const x=new XMLHttpRequest();fileXHR=x;let finished=false;function done(ok,text){if(finished)return;finished=true;if(fileXHR===x)fileXHR=null;row.classList.add(ok?''success'':''error'');state.textContent=text;if(ok){bar.value=100;succeeded++}else{bar.hidden=true;failed++}resolve()}'+#10+
-'try{const target=new URL(encodeURIComponent(file.name),location.origin+d.dataset.uploadRoot);x.open(''PUT'',target.href);x.timeout=300000;x.setRequestHeader(''X-CSRF-Token'',''{{CSRF}}'');state.textContent=''上传中 0%'';x.upload.onprogress=e=>{if(e.lengthComputable&&e.total>0){const p=Math.round(e.loaded/e.total*100);bar.value=p;state.textContent=''上传中 ''+p+''%''}};x.onload=()=>done(x.status===201,x.status===201?''上传成功'':errorFor(x.status));x.onerror=()=>done(false,''网络连接中断，请重试'');x.ontimeout=()=>done(false,''上传超时，请重试'');x.onabort=()=>done(false,''上传已取消'');x.send(file)}catch{done(false,''无法发送这个文件，请检查文件名后重试'')}})}'+#10+
+'try{const target=new URL(encodeURIComponent(file.name),location.origin+d.dataset.uploadRoot);x.open(''PUT'',target.href);x.timeout=0;x.setRequestHeader(''X-CSRF-Token'',''{{CSRF}}'');uploadProgress(bar,state,0,file.size);x.upload.onprogress=e=>{if(e.lengthComputable)uploadProgress(bar,state,e.loaded,e.total)};x.upload.onload=()=>uploadProgress(bar,state,file.size,file.size);x.onload=()=>done(x.status===201,x.status===201?''上传成功'':errorFor(x.status));x.onerror=()=>done(false,''网络连接中断，请重试'');x.ontimeout=()=>done(false,''上传超时，请重试'');x.onabort=()=>done(false,''上传已取消'');x.send(file)}catch{done(false,''无法发送这个文件，请检查文件名后重试'')}})}'+#10+
 'if(succeeded){try{await refreshFiles(true)}catch{announce(''文件已上传，请点击刷新查看'')}}$(''#upload-summary'').textContent=''完成 ''+succeeded+'' 个''+(failed?'' · 失败 ''+failed+'' 个'':'''');$(''#upload-summary'').hidden=false;'+#10+
 '}finally{busy=false;syncUploadControls();picker.value='''';d.setAttribute(''aria-busy'',''false'')}}'+#10+
 ''+#10+
@@ -267,7 +268,7 @@ const SharePageTemplate =
 'function validMessage(message){'+#10+
 ' if(!message||!Number.isSafeInteger(message.id)||message.id<=0||typeof message.name!==''string''||typeof message.text!==''string''||typeof message.time!==''string''||codepoints(message.name)>24||codepoints(message.text)>1000)return false;'+#10+
 ' if(message.type===undefined||message.type===''text'')return true;'+#10+
-' const attachment=message.attachment;return message.type===''file''&&attachment&&typeof attachment.name===''string''&&!!attachment.name&&Number.isSafeInteger(attachment.size)&&attachment.size>=0&&attachment.size<=104857600&&!!safeAttachmentURL(attachment.path);'+#10+
+' const attachment=message.attachment;return message.type===''file''&&attachment&&typeof attachment.name===''string''&&!!attachment.name&&Number.isSafeInteger(attachment.size)&&attachment.size>=0&&!!safeAttachmentURL(attachment.path);'+#10+
 '}'+#10+
 'function validateBatch(data,post){if(!data||typeof data.session!==''string''||!/^[a-f0-9]{32}$/i.test(data.session)||!Number.isSafeInteger(data.lastId)||data.lastId<0)throw Error(''invalid-response'');const messages=post?[data.message]:data.messages;if(!Array.isArray(messages)||messages.length>200||messages.some(message=>!validMessage(message)||message.id>data.lastId))throw Error(''invalid-response'');return messages}'+#10+
 'function requireRefresh(text){staleCredentials=true;showChatError(text);$(''#chat-reload'').hidden=false;updateComposer();syncUploadControls();cancelChatTransfers(''链接已更新，请刷新页面后重试'')}'+#10+
@@ -331,13 +332,18 @@ const SharePageTemplate =
 'function messageIcon(kind,extra=''''){'+#10+
 ' const svg=document.createElementNS(''http://www.w3.org/2000/svg'',''svg''),use=document.createElementNS(''http://www.w3.org/2000/svg'',''use'');svg.setAttribute(''class'',''icon''+(extra?'' ''+extra:''''));svg.setAttribute(''aria-hidden'',''true'');use.setAttribute(''href'',''#i-''+kind);svg.append(use);return svg;'+#10+
 '}'+#10+
-'function fileSize(value){if(value<1024)return value+'' B'';if(value<1048576)return (value/1024).toFixed(value<10240?1:0)+'' KB'';return (value/1048576).toFixed(value<10485760?1:0)+'' MB''}'+#10+
+'function fileSize(value){if(value<1024)return value+'' B'';if(value<1048576)return (value/1024).toFixed(value<10240?1:0)+'' KB'';if(value<1073741824)return (value/1048576).toFixed(value<10485760?1:0)+'' MB'';return (value/1073741824).toFixed(1)+'' GB''}'+#10+
+'function uploadProgress(bar,label,loaded,total){'+#10+
+' const complete=loaded>=total,percent=complete?100:Math.min(99,Math.floor(loaded/total*100));bar.value=percent;'+#10+
+' label.textContent=(complete?''100% · 等待接收端确认'':''上传中 ''+percent+''%'')+'' · ''+fileSize(loaded)+'' / ''+fileSize(total);'+#10+
+' bar.setAttribute(''aria-valuetext'',label.textContent);'+#10+
+'}'+#10+
 'function attachmentLink(attachment){'+#10+
 ' const link=document.createElement(''a'');link.className=''message-attachment'';link.href=safeAttachmentURL(attachment.path).href;link.download=attachment.name;link.setAttribute(''aria-label'',''下载 ''+attachment.name+''，''+fileSize(attachment.size));const info=document.createElement(''span'');info.className=''attachment-info'';const name=document.createElement(''span'');name.className=''attachment-name'';name.textContent=attachment.name;const size=document.createElement(''span'');size.className=''attachment-size'';size.textContent=fileSize(attachment.size);info.append(name,size);link.append(messageIcon(''file''),info,messageIcon(''download'',''attachment-download''));return link;'+#10+
 '}'+#10+
 'function syncUploadControls(){'+#10+
 ' const denied=!uploadAllowed||staleCredentials,chatDenied=denied||!chatEnabled;'+#10+
-' attach.disabled=chatPicker.disabled=chatDenied;attach.title=chatDenied?''当前不允许发送文件'':''发送文件，单个不超过100 MB'';'+#10+
+' attach.disabled=chatPicker.disabled=chatDenied;attach.title=chatDenied?''当前不允许发送文件'':''发送文件'';'+#10+
 ' if(choose)choose.disabled=denied||busy;if(picker)picker.disabled=denied||busy;if(shortcut)shortcut.disabled=denied||busy;'+#10+
 ' for(const task of transferQueue)task.retry.disabled=chatDenied;'+#10+
 ' dropHint.classList.toggle(''blocked'',chatDenied);dropHint.textContent=chatDenied?''当前不允许发送文件'':''松开发送文件'';'+#10+
@@ -357,7 +363,7 @@ const SharePageTemplate =
 '  const row=document.createElement(''div'');row.className=''chat-transfer'';const head=document.createElement(''div'');head.className=''transfer-head'';const name=document.createElement(''span'');name.className=''transfer-name'';name.textContent=file.name;name.title=file.name;const status=document.createElement(''span'');status.className=''transfer-status'';const bar=document.createElement(''progress'');bar.max=100;bar.value=0;bar.setAttribute(''aria-label'',file.name+'' 发送进度'');const retry=document.createElement(''button'');retry.type=''button'';retry.className=''transfer-retry'';retry.textContent=''重试'';retry.hidden=true;head.append(name,status);row.append(head,bar,retry);transfers.append(row);'+#10+
 '  const task={file,row,status,bar,retry,state:''queued'',xhr:null,cancelReason:''''};transferQueue.push(task);'+#10+
 '  retry.addEventListener(''click'',()=>{if(task.state!==''error''||!uploadAllowed||staleCredentials||!chatEnabled||!task.file)return;task.cancelReason='''';task.bar.value=0;transferState(task,''queued'',''等待发送'');pumpChatFiles()});'+#10+
-'  if(file.size>104857600||!file.name||/[\\/\u0000-\u001f\u007f]/u.test(file.name)||file.name===''.''||file.name===''..''){task.file=null;retry.hidden=true;transferState(task,''error'',file.size>104857600?''文件超过100 MB'':''文件名不受支持'');retry.hidden=true}else transferState(task,''queued'',''等待发送'');'+#10+
+'  if(!file.name||/[\\/\u0000-\u001f\u007f]/u.test(file.name)||file.name===''.''||file.name===''..''){task.file=null;retry.hidden=true;transferState(task,''error'',''文件名不受支持'');retry.hidden=true}else transferState(task,''queued'',''等待发送'');'+#10+
 ' }'+#10+
 ' transfers.scrollTop=transfers.scrollHeight;pumpChatFiles();'+#10+
 '}'+#10+
@@ -367,8 +373,9 @@ const SharePageTemplate =
 ' const x=new XMLHttpRequest(),generation=epoch,chatVersion=chatGeneration;task.xhr=x;task.cancelReason='''';transferState(task,''uploading'',''发送中 0%'');let finished=false;'+#10+
 ' function done(ok,text){if(finished)return;finished=true;task.xhr=null;if(activeTransfer===task)activeTransfer=null;transferState(task,ok?''done'':''error'',text);if(ok){task.file=null;setTimeout(()=>{task.row.remove();const index=transferQueue.indexOf(task);if(index>=0)transferQueue.splice(index,1);transfers.hidden=!transfers.children.length},4000)}if(!disposed)pumpChatFiles()}'+#10+
 ' try{'+#10+
-'  const target=new URL(encodeURIComponent(task.file.name),chatRootURL);target.searchParams.set(''im'',''attachment'');target.searchParams.set(''name'',nickname);x.open(''PUT'',target.href);x.timeout=300000;x.setRequestHeader(''X-CSRF-Token'',''{{CSRF}}'');'+#10+
-'  x.upload.onprogress=event=>{if(event.lengthComputable&&event.total>0){const percent=Math.round(event.loaded/event.total*100);task.bar.value=percent;task.status.textContent=percent===100?''正在确认…'':''发送中 ''+percent+''%''}};'+#10+
+'  const target=new URL(encodeURIComponent(task.file.name),chatRootURL);target.searchParams.set(''im'',''attachment'');target.searchParams.set(''name'',nickname);x.open(''PUT'',target.href);x.timeout=0;x.setRequestHeader(''X-CSRF-Token'',''{{CSRF}}'');uploadProgress(task.bar,task.status,0,task.file.size);'+#10+
+'  x.upload.onprogress=event=>{if(event.lengthComputable)uploadProgress(task.bar,task.status,event.loaded,event.total)};'+#10+
+'  x.upload.onload=()=>{if(task.file)uploadProgress(task.bar,task.status,task.file.size,task.file.size)};'+#10+
 '  x.onload=()=>{'+#10+
 '   if(disposed||generation!==epoch||chatVersion!==chatGeneration||!chatEnabled){done(false,task.cancelReason||''未确认发送结果，请刷新后检查'');return}'+#10+
 '   if(x.status!==201){if(x.status===403)schedulePoll(0);done(false,x.status===403?''文件未发送，上传权限或链接已更新'':errorFor(x.status));return}'+#10+

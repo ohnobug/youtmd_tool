@@ -2,7 +2,6 @@ unit NativeShare;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
 uses AppLanguage, Classes,SysUtils,Windows,WinSock,SyncObjs,fpjson,V16Storage,NativeChat;
-const ShareMaxUpload=ChatFileLimit;
 type
   TShareConfig=record Root,Address,AccessKey:string; Port:Integer; Upload,Enabled:Boolean; end;
   TNativeShare=class;
@@ -330,7 +329,7 @@ begin
       Name:=ExtractFileName(Full);
       if (Name='')or(Name[1]='.')or(Pos('/',Rel)>0)or(Pos('..',Name)>0)or(Pos('?',Name)>0)or(Pos('*',Name)>0)or(Pos('|',Name)>0)or(Pos('"',Name)>0)or(Pos('<',Name)>0)or(Pos('>',Name)>0)or(Name[Length(Name)] in [' ','.']) then begin Fail(400); Exit; end;
       if AttachmentUpload and not ValidChatFileName(UTF8String(Name))then begin Fail(400);Exit;end;
-      if not TryStrToInt64(Headers.Values['content-length'],Size)or(Size<0)or(Size>ShareMaxUpload) then begin Fail(413); Exit; end;
+      if not TryStrToInt64(Headers.Values['content-length'],Size)or(Size<0)then begin Fail(400);Exit;end;
       if Headers.Values['transfer-encoding']<>'' then begin Fail(400); Exit; end;
       if FileExists(Full)or DirectoryExists(Full) then begin Fail(409); Exit; end;
       Temp:=IncludeTrailingPathDelimiter(FOwner.FConfig.Root)+'.upload-'+RandomSecret+'.part';
@@ -338,7 +337,9 @@ begin
       F:=CreateFileW(PWideChar(UTF8Decode(Temp)),GENERIC_WRITE,0,nil,CREATE_NEW,FILE_ATTRIBUTE_TEMPORARY,0);
       if F=INVALID_HANDLE_VALUE then begin FOwner.JournalUpload(Temp,FOwner.FConfig.Root,False);Fail(500); Exit; end;
       try
-        Left:=Size;Deadline:=GetTickCount64+300000;
+        // Stream fixed-size chunks to disk. Receive still enforces idle and
+        // permission checks; a progressing large transfer has no total timer.
+        Left:=Size;Deadline:=High(QWord);
         while Left>0 do begin
           if GetTickCount64>=Deadline then begin Fail(408);Exit;end;
           N:=SizeOf(Buf);if Left<N then N:=Left;N:=Receive(@Buf[0],N,Deadline,Permit,True,ChatPermit,AttachmentUpload);
@@ -351,7 +352,8 @@ begin
           finally FOwner.FPermissionGuard.Release;end;
           if UploadStatus<>0 then begin Fail(UploadStatus);Exit;end;Dec(Left,N);
         end;
-        FlushFileBuffers(F); CloseHandle(F); F:=INVALID_HANDLE_VALUE;
+        if not FlushFileBuffers(F)then begin Fail(500);Exit;end;
+        CloseHandle(F); F:=INVALID_HANDLE_VALUE;
         // MoveFile refuses to overwrite a concurrent upload's completed file.
         UploadStatus:=0;FOwner.FPermissionGuard.Acquire;
         try

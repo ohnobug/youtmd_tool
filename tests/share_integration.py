@@ -94,7 +94,7 @@ try:
     assert req('PUT', 'denied.txt', b'bad origin', {**headers, 'Origin': 'http://evil.invalid'})[0] == 403
     for attack in ['../outside.txt', '%2e%2e/outside.txt', 'folder%5cfile', 'file%3Astream', '%00', 'bad%ZZ']:
         assert req('GET', attack)[0] in (400, 403), attack
-    assert req('PUT', 'large.txt', b'', {**headers, 'Content-Length': '104857601'})[0] == 413
+    assert req('PUT', 'invalid-length.txt', b'', {**headers, 'Content-Length': '-1'})[0] == 400
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         assert all(s == 200 and b'ondrop' in body for s, body in pool.map(lambda _: req('GET'), range(5)))
     print('PASS native upload/download: Unicode, binary, HEAD, listing, CSRF, limits, concurrency', flush=True)

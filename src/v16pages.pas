@@ -26,7 +26,7 @@ Type
       FUpload,FChatEnabled: TCheckBox;
       FStatus,FQRHint: TLabel;
       FStatusBadge:TV16Card;
-      FStart,FBrowse,FCopyURL:TButton;
+      FStart,FBrowse,FCopyRoot,FCopyURL:TButton;
       FQRCode:TPaintBox;FQRData:TShareQR;FQRURL:string;
       FAddressError:TLabel;FAddressDirty,FBindingDirty:Boolean;
       FUpdatingUpload:Boolean;
@@ -46,6 +46,7 @@ Type
       Procedure Browse(Sender:TObject);
       Procedure Toggle(Sender:TObject);
       Procedure CopyURL(Sender:TObject);
+      Procedure CopyRoot(Sender:TObject);
     Public constructor Create(AOwner:TComponent);
       override;
       Procedure Save;
@@ -236,7 +237,9 @@ begin
   inherited;C:=Services.Share.Config;
   Scroll:=TV16ScrollBox.Create(Self);Scroll.Name:='ShareContent';Scroll.Parent:=Self;Scroll.SetBounds(0,0,572,409);Scroll.BorderStyle:=bsNone;Scroll.Color:=V16Background;Scroll.HorzScrollBar.Visible:=False;Scroll.BottomPadding:=6;
   Card:=V16Card(Self,Scroll,Types.Rect(0,0,555,166),Tr('共享设置'));Card.Name:='ShareSettingsCard';
-  L(Tr('共享目录'),13,35,Card);FRoot:=E(C.Root,13,58,327,Card);FRoot.Name:='ShareFolder';FBrowse:=B(Tr('选择目录'),348,58,76,@Browse,Card);
+  L(Tr('共享目录'),13,35,Card);FRoot:=E(C.Root,13,58,255,Card);FRoot.Name:='ShareFolder';
+  FCopyRoot:=B(Tr('复制'),276,58,64,@CopyRoot,Card);FCopyRoot.Name:='ShareCopyFolder';
+  FBrowse:=B(Tr('选择目录'),348,58,76,@Browse,Card);FBrowse.Name:='ShareBrowseFolder';
   with L(Tr('服务端口'),432,35,Card)do begin AutoSize:=False;Width:=110;end;
   FPort:=N(C.Port,1024,65535,432,58,110,Card);FPort.Name:='SharePort';
   Permission:=V16Card(Self,Card,Types.Rect(13,105,271,151));Permission.Name:='ShareUploadPanel';Permission.Color:=V16Background;Permission.Cursor:=crHandPoint;Permission.OnClick:=@UploadLabelClick;
@@ -263,7 +266,7 @@ end;
 procedure TSharePage.UpdateState;
 var Active:Boolean;AddressValue:string;
 begin
- Active:=Services.Share.Running;FRoot.Enabled:=not Active;FBrowse.Enabled:=not Active;FPort.Enabled:=not Active;FUpload.Enabled:=True;FAddress.Enabled:=not Active;
+ Active:=Services.Share.Running;FRoot.Enabled:=True;FRoot.ReadOnly:=Active;FBrowse.Enabled:=not Active;FPort.Enabled:=not Active;FUpload.Enabled:=True;FAddress.Enabled:=not Active;
  FUpdatingUpload:=True;try
   FUpload.Checked:=Services.Share.UploadAllowed;FChatEnabled.Checked:=Services.Share.ChatEnabled;
   if not FAddressDirty then begin
@@ -353,6 +356,7 @@ Procedure TSharePage.Browse(Sender:TObject);
 
 Var P: string;
 Begin
+  if Services.Share.Running then Exit;
   P := FRoot.Text;
   If SelectDirectory(Tr('共享文件夹'),'',P)Then FRoot.Text := P;
 End;
@@ -395,6 +399,11 @@ Begin
   Except
     on E: Exception Do begin UpdateState;MessageDlg(E.Message,mtError,[mbOK],0);end;
 End;
+End;
+Procedure TSharePage.CopyRoot(Sender:TObject);
+Begin
+  try WriteClipboardText(GetParentForm(Self).Handle,FRoot.Text);ShowCopyFeedback(FCopyRoot,True);
+  except on E:Exception do ShowCopyFeedback(FCopyRoot,False,NativeExceptionMessage(E));end;
 End;
 Procedure TSharePage.CopyURL(Sender:TObject);
 Begin

@@ -58,7 +58,7 @@ Single-click the tray icon to open the workspace, defaulting to the recording li
 
 ## IM file sharing in the browser
 
-The native **IM文件共享** page selects a folder, controls the HTTP service and upload permission, and provides the full URL. **Chat exists on the web page, not in a native chat client.** Other LAN devices open the link to browse, preview, download and chat. Check **允许上传** to allow browser uploads; each file is limited to 100 MB, with no overwrite. Toggling uploads while running leaves chat and downloads available.
+The native **IM文件共享** page selects a folder, controls the HTTP service and upload permission, and provides the full URL. **Chat exists on the web page, not in a native chat client.** Other LAN devices open the link to browse, preview, download and chat. Check **允许上传** to allow browser uploads; there is no fixed file size cap, with no overwrite. Progress, percentage and transferred bytes are shown. Toggling uploads while running leaves chat and downloads available.
 
 The native **开启聊天** (Enable chat) checkbox defaults to on. Turning it off hides the panel and chat entry points, makes files full width, and rejects text/chat attachments. Browsing, downloads and permitted ordinary uploads continue. Hot enable restores chat without restarting the service or clearing its current history.
 
@@ -66,7 +66,7 @@ When enabled, collapse the sidebar with its header action and expand it using Ch
 
 A single topbar contains the upload action, permission status and **扫码打开** (Open by QR). The page fills the available viewport; files and chat scroll independently, with a Files/Chat switch on phones. Single-click a folder, press Enter, or choose Open from its context menu; breadcrumbs show the current path. Small file/folder icons leave room for image thumbnails.
 
-Use the chat **文件** (File) button or drop files into chat to send real attachments. Progress, failures and explicit retry are shown; a successful message contains the original filename, size and download link. Receiving must be allowed. The same 100 MB and no-overwrite rules apply. Disabling uploads aborts incomplete sends; re-enabling does not automatically resume/replay them. Text chat and existing downloads continue.
+Use the chat **文件** (File) button or drop files into chat to send real attachments. Progress, failures and explicit retry are shown; a successful message contains the original filename, size and download link. Receiving must be allowed. There is no fixed file size cap; the no-overwrite rule applies. Disabling uploads aborts incomplete sends; re-enabling does not automatically resume/replay them. Text chat and existing downloads continue.
 
 The page automatically assigns a random visitor number. Users may change their nickname; only nickname and chat-panel display preferences are stored in same-origin `localStorage`, with a memory fallback when storage is unavailable. Messages and credentials are not persisted in browser storage. Enter sends, Shift+Enter inserts a newline. Nicknames accept 24 Unicode codepoints and messages 1000.
 

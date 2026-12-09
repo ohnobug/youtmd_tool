@@ -2,7 +2,7 @@ unit NativeChat;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
 uses Classes,SysUtils,Windows,SyncObjs,fpjson;
-const ChatBodyLimit=8192;ChatHistoryLimit=200;ChatFileLimit=100*1024*1024;
+const ChatBodyLimit=8192;ChatHistoryLimit=200;
 type
   TChatMessage=record
     ID:Int64;Name,Text,Time:UTF8String;
@@ -215,7 +215,7 @@ end;
 function TNativeChat.PostAttachment(const Nickname,FileName:UTF8String;Size:Int64;out Response:UTF8String):Boolean;
 var M:TChatMessage;
 begin
-  Result:=False;Response:='';if not ValidChatNickname(Nickname)or not ValidChatFileName(FileName)or(Size<0)or(Size>ChatFileLimit)then Exit;
+  Result:=False;Response:='';if not ValidChatNickname(Nickname)or not ValidChatFileName(FileName)or(Size<0)then Exit;
   M.Name:=Nickname;M.Text:='';M.IsFile:=True;M.FileName:=FileName;M.FilePath:=RelativeFileURL(FileName);M.FileSize:=Size;
   Append(M,Response);Result:=True;
 end;

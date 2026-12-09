@@ -253,7 +253,7 @@ try:
         check(request('PUT', 'invalid-query.bin'+query, b'x', headers)[0] == 400, 'unknown, ambiguous or invalid UTF8 attachment query is rejected')
     for path in ['../outside.bin', '%2e%2e/outside.bin', 'folder%2Ffile.bin', 'file%3Astream', '.hidden', 'bad%5Cname.bin']:
         check(request('PUT', path+'?im=attachment&name=IM', b'x', headers)[0] in (400,403), 'attachment path validation cannot escape or create nested shared paths')
-    check(upload('too-large.bin', b'', custom_headers={**headers,'Content-Length':'104857601'})[0] == 413, 'chat attachment size limit is exactly the existing 100 MiB policy')
+    check(upload('invalid-length.bin', b'', custom_headers={**headers,'Content-Length':'-1'})[0] == 400, 'negative upload lengths are rejected before receiving data')
     for forged in [
         {'name':'IM','text':'','attachment':{'name':'fake','path':'https://evil.invalid','size':1}},
         {'name':'IM','text':'','type':'file','attachment':{'path':'../outside'}},
@@ -299,7 +299,7 @@ try:
         check(state() == old_state and history() == old_chat and config.read_bytes() == old_disk, 'failed address persistence changes neither live state, chat nor config.json')
     finally:
         Path(str(config)+'.tmp').rmdir()
-    for bad in ['', '/', '//bad', 'https://127.0.0.1:8080/', 'http://127.0.0.1:8080/path',
+    for bad in ['', '/', '//bad', 'https://127.0.0.1:8080/', 'http://127.0.0.1:8080/path/nested',
                 'http://example.com:8080/', 'http://127.0.0.1:8080/?x=1', 'http://u@127.0.0.1:8080/',
                 'http://127.0.0.1:8080/#f', 'http://203.0.113.1:8080/']:
         check(command('access-url='+bad).startswith('REJECTED ') and state() == old_state and config.read_bytes() == old_disk, 'invalid editable address is atomic and leaves the prior state intact')

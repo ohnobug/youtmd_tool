@@ -104,7 +104,7 @@ try:
  check(request('GET',urllib.parse.quote(filename))[2]==payload,'uploaded binary is actually downloadable')
  check(request('PUT',urllib.parse.quote(filename),b'overwrite',auth)[0]==409 and(FIXTURE/filename).read_bytes()==payload,'same-name upload cannot overwrite the original')
  check(request('PUT','bad-csrf.txt',b'bad',{})[0]==403,'upload CSRF enforcement is unchanged')
- check(request('PUT','huge.bin',b'',{**auth,'Content-Length':'104857601'})[0]==413,'server still enforces the 100 MB upload limit')
+ check(request('PUT','invalid-length.bin',b'',{**auth,'Content-Length':'-1'})[0]==400,'server rejects invalid upload lengths')
  profile=OUT/('edge-'+uuid.uuid4().hex);browser=subprocess.Popen([str(EDGE),'--headless','--disable-gpu','--no-first-run','--remote-debugging-port=0','--remote-allow-origins=*','--user-data-dir='+str(profile),'about:blank'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  deadline=time.time()+20
  while not(profile/'DevToolsActivePort').exists()and time.time()<deadline:time.sleep(.1)

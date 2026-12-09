@@ -38,10 +38,10 @@ begin
       finally Data.Free;end;
       Before:=Chat.ReadSince(0);
       Check(not Chat.PostAttachment('IM','../outside.bin',1,Response)and not Chat.PostAttachment('IM','https://evil.invalid/x',1,Response),'attachment metadata cannot point outside the shared filename namespace');
-      Check(not Chat.PostAttachment('IM','file.bin',-1,Response)and not Chat.PostAttachment('IM','file.bin',ChatFileLimit+1,Response),'attachment metadata rejects negative or excessive byte counts');
+      Check(not Chat.PostAttachment('IM','file.bin',-1,Response),'attachment metadata rejects negative byte counts');
       Body:='{"name":"IM","text":"","attachment":{"path":"https://evil.invalid"}}';
       Check(not Chat.PostJSON(Body,Response)and(Chat.ReadSince(0)=Before),'untrusted JSON cannot create attachments or increment chat IDs');
-      Check(Chat.PostAttachment('IM','limit.bin',ChatFileLimit,Response),'the trusted attachment factory accepts the exact 100 MiB boundary');
+      Check(Chat.PostAttachment('IM','large.bin',Int64(5)*1024*1024*1024,Response),'attachment metadata accepts files beyond 100 MiB and 32-bit byte counts');
       Data:=Parse(Chat.ReadSince(0,True));
       try Check(TJSONObject(Data).Get('uploadAllowed',False),'history carries the server-supplied current upload permission');finally Data.Free;end;
       Before:=Chat.ReadSince(0,True,True);Data:=Parse(Chat.ReadSince(0,True,False));

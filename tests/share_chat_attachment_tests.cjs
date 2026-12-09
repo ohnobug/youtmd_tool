@@ -15,10 +15,10 @@ async function dropFiles(page,files){const data=await page.evaluateHandle(values
 async function uploadPicker(page,name,buffer){await page.locator("#chat-file-picker").setInputFiles({name,mimeType:"application/octet-stream",buffer})}
 async function pane(page,name){if(await page.locator("[data-pane-button="+name+"]").isVisible())await page.locator("[data-pane-button="+name+"]").click()}
 async function layout(page,width,height){
- await page.setViewportSize({width,height});await pane(page,"files");
+ await page.setViewportSize({width,height});await pane(page,"files");await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  const metrics=await page.evaluate(()=>{const b=id=>{const r=document.querySelector(id).getBoundingClientRect();return{x:r.x,right:r.right,top:r.y,bottom:r.bottom,height:r.height,width:r.width}};return{width:innerWidth,height:innerHeight,docWidth:document.documentElement.scrollWidth,docHeight:document.documentElement.scrollHeight,file:b("#files-panel"),scroll:b("#file-scroll"),main:b("main"),folder:[...document.querySelectorAll(".folder-row .kind-icon")].map(item=>item.getBoundingClientRect().height)}});
  check(metrics.docWidth<=width&&metrics.docHeight<=height&&metrics.file.x<=22&&width-metrics.file.right<=(width>1060?480:16),width+"px uses available width without document overflow");
- check(height-metrics.file.bottom>=9&&height-metrics.file.bottom<=20&&metrics.scroll.height>100&&metrics.folder.every(value=>value<=36),width+"px fills available height and keeps folder icons compact");
+ check(height-metrics.file.bottom>=9&&height-metrics.file.bottom<=20&&metrics.scroll.height>100&&metrics.folder.every(value=>value<=36),width+"px fills available height and keeps folder icons compact; gap="+(height-metrics.file.bottom));
  await page.screenshot({path:path.join(out,"files-"+width+".png")});await pane(page,"chat");
  const chat=await page.evaluate(()=>{const r=document.querySelector("#chat-panel").getBoundingClientRect(),input=document.querySelector("#chat-compose").getBoundingClientRect(),feed=document.querySelector("#chat-messages").getBoundingClientRect();return{right:r.right,bottom:r.bottom,left:r.left,inputBottom:input.bottom,feedHeight:feed.height,docWidth:document.documentElement.scrollWidth}});
  check(chat.left>=0&&chat.right<=width&&height-chat.bottom<=20&&chat.inputBottom<=height&&chat.feedHeight>100&&chat.docWidth<=width,width+"px keeps chat composer and independent message viewport usable");

@@ -4,7 +4,7 @@ program ShareUploadUITests;
 uses Interfaces,Forms,Classes,SysUtils,Math,Windows,WinSock,Controls,Graphics,ExtCtrls,StdCtrls,Spin,LMessages,IntfGraphics,FPImage,
  NativeShare,V16Pages,DesktopServices,V16Storage,fpjson,TestWindowIsolation,QRDecoder;
 var Base,Folder,OldProfile,OriginalURL,EditedURL:string;Owner:TForm;Page:TSharePage;
- Upload,Chat:TCheckBox;UploadLabel,ChatLabel,AddressError:TLabel;URL,AccessKey:TEdit;Listen:TComboBox;Port:TSpinEdit;
+ Upload,Chat:TCheckBox;UploadLabel,ChatLabel,AddressError:TLabel;URL,AccessKey,FolderEdit:TEdit;Listen:TComboBox;Port:TSpinEdit;
  Toggle,CopyButton:TButton;QRCode:TPaintBox;QRHint:TLabel;Status:TComponent;SettingsCard,Badge:TControl;EnterKey:Word;
  C,Before:TShareConfig;W:TWSAData;K,Count,PPI,NewPort:Integer;O:TJSONObject;Reloaded:TNativeShare;
 procedure Check(OK:Boolean;const Text:string);
@@ -68,6 +68,9 @@ begin
    Upload:=TCheckBox(Page.FindComponent('ShareUploadAllowed'));Chat:=TCheckBox(Page.FindComponent('ShareChatEnabled'));
    UploadLabel:=TLabel(Page.FindComponent('ShareUploadLabel'));ChatLabel:=TLabel(Page.FindComponent('ShareChatLabel'));
    URL:=TEdit(Page.FindComponent('ShareAccessURL'));Listen:=TComboBox(Page.FindComponent('ShareListenAddress'));Port:=TSpinEdit(Page.FindComponent('SharePort'));
+   FolderEdit:=TEdit(Page.FindComponent('ShareFolder'));
+   Check((FolderEdit<>nil)and FolderEdit.Enabled and not FolderEdit.ReadOnly,'stopped share directory remains editable');
+   Check(Page.FindComponent('ShareCopyFolder')is TButton,'shared directory has a dedicated copy button');
    Check(Page.FindComponent('ShareApplyAddress')=nil,'removed Apply control has no hidden or placeholder instance');AddressError:=TLabel(Page.FindComponent('ShareAddressError'));
    CopyButton:=TButton(Page.FindComponent('ShareCopyAddress'));Check(Page.FindComponent('ShareQRCode')is TPaintBox,'scan entry is an inline QR instead of the removed button');
    QRCode:=TPaintBox(Page.FindComponent('ShareQRCode'));QRHint:=TLabel(Page.FindComponent('ShareQRHint'));Status:=Page.FindComponent('ShareServiceStatus');Toggle:=nil;
@@ -91,6 +94,12 @@ begin
    SubmitAddress;Check((Services.Share.Config.Address='0.0.0.0')and not Services.Share.Running,'all-interface selection is not replaced by its displayed IP');
    URL.Text:=Format('http://127.0.0.1:%d/',[NewPort]);SubmitAddress;OriginalURL:=Services.Share.URL;
    Toggle.Click;Check(Services.Share.Running and(URL.Text=OriginalURL),'start opens the prefilled root address');
+   Check(FolderEdit.Enabled and FolderEdit.ReadOnly and FolderEdit.TabStop,'running shared directory remains focusable and selectable but read only');
+   FolderEdit.HandleNeeded;FolderEdit.SelectAll;
+   Check(FolderEdit.SelText=Folder,'the entire running shared directory can be selected');
+   SendMessageW(FolderEdit.Handle,WM_CHAR,Ord('X'),0);
+   Check((FolderEdit.Text=Folder)and(Services.Share.Config.Root=Folder),'native typing cannot change the running shared directory');
+   Check(TButton(Page.FindComponent('ShareCopyFolder')).Enabled,'directory copy remains available while sharing');
    Check(not Port.Enabled and not Listen.Enabled and not URL.ReadOnly,'live URL remains editable while separate binding controls are read only');
    Upload.HandleNeeded;SendMessageW(Upload.Handle,BM_CLICK,0,0);
    Check(Services.Share.Running and not Services.Share.UploadAllowed and(URL.Text=OriginalURL),'upload checkbox revokes upload without changing URL or listener');
@@ -129,6 +138,9 @@ begin
    Check(Services.Share.Running and(Services.Share.URL=OriginalURL),'Save preserves the committed listener and permissions');
    for PPI in[96,144,192]do begin
     Owner.AutoAdjustLayout(lapAutoAdjustForDPI,Owner.PixelsPerInch,PPI,1,1);
+    with TControl(Page.FindComponent('ShareCopyFolder'))do
+     Check((FolderEdit.Parent.Left+FolderEdit.Parent.Width<Left)and(Left+Width<=TControl(Page.FindComponent('ShareBrowseFolder')).Left),
+       'folder, copy and browse do not overlap at DPI '+IntToStr(PPI));
     Check((URL.Parent.Top+URL.Parent.Height<CopyButton.Top)and(CopyButton.Left+CopyButton.Width<QRCode.Left),
       'editor, sole Copy action and inline QR stay separate at DPI '+IntToStr(PPI));
     Check((QRHint<>nil)and(Abs(QRHint.Top-MulDiv(196,PPI,96))<=1),'QR caption moves closer without changing the QR paint area at DPI '+IntToStr(PPI));
@@ -150,6 +162,7 @@ begin
    end;
    URL.Text:='http://bad/unfinished';Toggle.Click;
    Check(not Services.Share.Running and not Services.Share.Config.Enabled,'invalid draft cannot prevent stopping the service');
+   Check(FolderEdit.Enabled and not FolderEdit.ReadOnly,'stopping restores directory editing');
    URL.Text:=OriginalURL;SubmitAddress;
    Check((URL.Text=OriginalURL)and CopyButton.Enabled and QRCode.Enabled,'stop preserves the editable copyable address and inline QR');
    // Encode a maximum-length IPv4 endpoint while stopped; this never opens a
