@@ -1,17 +1,17 @@
 {
   "version": "1.1.4",
-  "sourceCommit": "fce63e36f85b270d0e9b5e621ec15020835f4d19",
+  "sourceCommit": "a57be87207cca6dad84fbc9ce08b39093543d632",
   "assets": [
     {
       "name": "youtmd-tool-1.1.4-windows-x64.zip",
-      "bytes": 10688448,
-      "sha256": "c7017f163cd68ac78bf638fd3cba8cba74dacb5aa09fee5ad265a0c736abfcaa",
+      "bytes": 10685079,
+      "sha256": "3479ba15eb267631228e466b5c625f89bc844c054c575d1e61b3e64312044b63",
       "url": "https://youtmd.com/downloads/youtmd-tool-1.1.4-windows-x64.zip"
     },
     {
       "name": "youtmd-tool-1.1.4-windows-x64-ocr.zip",
-      "bytes": 23898883,
-      "sha256": "bb4c68a2a93aa0da4a637514c0eb8e1db319d3f0e7c5b29ad2b3d4bfedc1c1ce",
+      "bytes": 23895512,
+      "sha256": "b102330bd76fc95c624db8b58f2aa661b51f3208bea976e53d96ec7967d3027e",
       "url": "https://youtmd.com/downloads/youtmd-tool-1.1.4-windows-x64-ocr.zip"
     },
     {
