@@ -11,7 +11,15 @@ type
   TSelectMode = (smScreenshot, smRecording, smLive,smColor);
   TScreenSelector = class(TForm)
   private
-    FDesktop, FDimmed: TBitmap;
+    FDesktop, FDimmed, FScene, FSample: TBitmap;
+    FPaintedImage,FPaintedChrome,FPaintedInspector,FPaintedArea:TRect;
+    FPaintedPointer,FLookupPointer:TPoint;
+    FFramePending,FPainted,FShownHex:Boolean;
+    function SceneImage:TRect;
+    function InspectorBounds:TRect;
+    procedure QueueScene;
+    procedure PresentScene(DC:HDC;Region:HRGN);
+  private
     FBounds, FSelection, FOriginal: TRect;
     FDown, FAnchor: TPoint;
     FDragging, FSelected, FMoving: Boolean;
@@ -28,6 +36,7 @@ type
     FSelectionSession:Boolean;
     procedure PollInspector(Sender:TObject);
     procedure PaintInspector;
+    procedure RenderScene;
     procedure PaintScreen(Sender: TObject);
     procedure PointerDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X,Y: Integer);
     procedure PointerMove(Sender: TObject; Shift: TShiftState; X,Y: Integer);
@@ -39,6 +48,8 @@ type
     procedure UpdateWindowTarget(X,Y:Integer);
     procedure CopyPointerColor;
   protected
+    procedure RefreshFrame;
+    function QueryWindowTarget(const P:TPoint):TCaptureWindowTarget;virtual;
     function InspectorPointer:TPoint;virtual;
     procedure WriteColorValue(const ColorValue:string);virtual;
     procedure CreateWnd;override;
@@ -99,11 +110,36 @@ begin
 end;
 procedure TScreenSelector.SetVisible(Value:Boolean);
 begin
- if FSelectionSession and(ModalResult=mrNone)and not Value and not(csDestroying in ComponentState)then Exit;
+ if FSelectionSession and((ModalResult=mrNone)or(FSelected and(FAction in[caEdit,caOcr])))and not Value and not(csDestroying in ComponentState)then Exit;
  inherited SetVisible(Value);
 end;
 procedure TScreenSelector.WndProc(var Message:TLMessage);
+var DC:HDC;PS:Windows.TPaintStruct;Region:HRGN;Origin:TPoint;Clip:TRect;
 begin
+ if FScene<>nil then begin
+  if(Message.Msg=WM_ERASEBKGND)or(Message.Msg=LM_ERASEBKGND)then begin Message.Result:=1;Exit;end;
+  if Message.Msg=WM_PRINTCLIENT then begin PresentScene(HDC(Message.WParam),0);Message.Result:=0;Exit;end;
+  if(Message.Msg=WM_PAINT)or(Message.Msg=LM_PAINT)then begin
+   if Message.WParam<>0 then begin
+    DC:=HDC(Message.WParam);Region:=CreateRectRgn(0,0,0,0);
+    try
+     // LCL has already called BeginPaint. Its native paint DC contains the
+     // exact dirty region; mirror it into our persistent bitmap as well.
+     if GetRandomRgn(DC,Region,4)=1 then begin
+      Windows.GetDCOrgEx(DC,Origin);OffsetRgn(Region,-Origin.X,-Origin.Y);
+     end else if GetClipRgn(DC,Region)<>1 then begin
+      Windows.GetClipBox(DC,Clip);SetRectRgn(Region,Clip.Left,Clip.Top,Clip.Right,Clip.Bottom);
+     end;
+     PresentScene(DC,Region);
+    finally DeleteObject(Region);end;
+    Message.Result:=0;Exit;
+   end;
+   Region:=CreateRectRgn(0,0,0,0);GetUpdateRgn(Handle,Region,False);
+   DC:=Windows.BeginPaint(Handle,PS);
+   try PresentScene(DC,Region);finally Windows.EndPaint(Handle,PS);DeleteObject(Region);end;
+   Message.Result:=0;Exit;
+  end;
+ end;
  if FSelectionSession and(ModalResult=mrNone)and not(csDestroying in ComponentState)then begin
   if(Message.Msg=WM_WINDOWPOSCHANGING)and(Message.LParam<>0)then
    PWindowPos(Message.LParam)^.flags:=PWindowPos(Message.LParam)^.flags and not SWP_HIDEWINDOW;
@@ -317,7 +353,7 @@ begin
   if(FDesktop=nil)or(FDesktop.Width<=0)or(FDesktop.Height<=0)then Exit;
   FDimmed:=CreateSelectionShade(FDesktop);
   BorderStyle := bsNone; ShowInTaskbar := stNever; FormStyle := fsSystemStayOnTop;
-  Scaled := False; Position := poDesigned; KeyPreview := True; DoubleBuffered := True;
+  Scaled := False; Position := poDesigned; KeyPreview := True; DoubleBuffered := False;
   SetBounds(FBounds.Left,FBounds.Top,FDesktop.Width,FDesktop.Height);
   Cursor := crCross; Font.Name := 'Microsoft YaHei UI'; Font.Size := 10;
   OnPaint := @PaintScreen; OnMouseDown := @PointerDown; OnMouseMove := @PointerMove;
@@ -333,23 +369,25 @@ begin
   FStartLive := TButton.Create(Self); FStartLive.Parent := Self;
   FStartLive.Caption := Tr('开始推流'); FStartLive.Tag := 5;
   FStartLive.OnClick := @ChooseAction; FStartLive.Visible := False;
-  FPointer:=Types.Point(0,0);
+  FPointer:=Types.Point(0,0);FLookupPointer:=Types.Point(Low(Integer),Low(Integer));
+  FScene:=TBitmap.Create;FScene.SetSize(FDesktop.Width,FDesktop.Height);FScene.Canvas.Font.Assign(Font);
+  FSample:=TBitmap.Create;FSample.SetSize(17,17);FFramePending:=True;
   FInspectorTimer:=TTimer.Create(Self); FInspectorTimer.Enabled:=False;
-  FInspectorTimer.Interval:=30; FInspectorTimer.OnTimer:=@PollInspector;
+  FInspectorTimer.Interval:=16; FInspectorTimer.OnTimer:=@PollInspector;
 end;
 procedure TScreenSelector.UpdateWindowTarget(X,Y:Integer);
 var Target:TCaptureWindowTarget;R:TRect;
 begin
  if(FMode=smColor)or FDragging or FSelected then Exit;
- Target:=FindCaptureWindowAt(Types.Point(X+FBounds.Left,Y+FBounds.Top),Handle);
+ Target:=QueryWindowTarget(Types.Point(X+FBounds.Left,Y+FBounds.Top));
  if Target.Window<>0 then begin
   R:=Target.Bounds;OffsetRect(R,-FBounds.Left,-FBounds.Top);
   if not IntersectRect(Target.Bounds,R,Types.Rect(0,0,FDesktop.Width,FDesktop.Height))then Target.Window:=0;
  end;
- if(Target.Window<>FHoverTarget.Window)or not EqualRect(Target.Bounds,FHoverTarget.Bounds)then begin FHoverTarget:=Target;Invalidate;end;
+ if(Target.Window<>FHoverTarget.Window)or not EqualRect(Target.Bounds,FHoverTarget.Bounds)then begin FHoverTarget:=Target;FFramePending:=True;end;
 end;
 destructor TScreenSelector.Destroy;
-begin FDesktop.Free; FDimmed.Free; inherited Destroy; end;
+begin FreeAndNil(FSample);FreeAndNil(FScene);FreeAndNil(FDesktop);FreeAndNil(FDimmed);inherited Destroy;end;
 function TScreenSelector.CornerAt(X,Y:Integer):Integer;
 begin
   Result := 0;
@@ -387,10 +425,9 @@ procedure TScreenSelector.PointerMove(Sender:TObject; Shift:TShiftState; X,Y:Int
 var DX,DY:Integer;
 begin
   FPointer:=Types.Point(EnsureRange(X,0,FDesktop.Width-1),EnsureRange(Y,0,FDesktop.Height-1));
-  if FInspect then Invalidate;
+  FFramePending:=True;
   if not FDragging then
   begin
-    UpdateWindowTarget(X,Y);
     if CornerAt(X,Y) in [1,3] then Cursor:=crSizeNWSE
     else if CornerAt(X,Y) in [2,4] then Cursor:=crSizeNESW
     else if FSelected and PtInRect(FSelection,Types.Point(X,Y)) then Cursor:=crSizeAll
@@ -406,7 +443,7 @@ begin
   end
   else if FWindowClick and(Abs(X-FDown.X)<GetSystemMetrics(SM_CXDRAG))and(Abs(Y-FDown.Y)<GetSystemMetrics(SM_CYDRAG))then FSelection:=FClickTarget
   else begin FWindowClick:=False;FSelection:=Types.Rect(Min(FAnchor.X,X),Min(FAnchor.Y,Y),Max(FAnchor.X,X),Max(FAnchor.Y,Y));end;
-  Invalidate;
+  FFramePending:=True;
 end;
 procedure TScreenSelector.PointerUp(Sender:TObject; Button:TMouseButton; Shift:TShiftState; X,Y:Integer);
 begin
@@ -438,21 +475,23 @@ begin
   FToolbar.SetBounds(R.Left,R.Top,430,44); FToolbar.Show;
 end;
 procedure TScreenSelector.PaintScreen(Sender:TObject);
+begin PresentScene(Canvas.Handle,0);end;
+procedure TScreenSelector.RenderScene;
 var R,HintRect:TRect; S:string; P:TPoint;
 begin
-  if FMode=smColor then Canvas.Draw(0,0,FDesktop)else Canvas.Draw(0,0,FDimmed);
+  if FMode=smColor then FScene.Canvas.Draw(0,0,FDesktop)else FScene.Canvas.Draw(0,0,FDimmed);
   if not FSelected and not FDragging and(FHoverTarget.Window<>0)then begin
-    Canvas.CopyRect(FHoverTarget.Bounds,FDesktop.Canvas,FHoverTarget.Bounds);
-    Canvas.Brush.Style:=bsClear;Canvas.Pen.Color:=clRed;Canvas.Pen.Width:=2;Canvas.Rectangle(FHoverTarget.Bounds);Canvas.Brush.Style:=bsSolid;
-    R:=FHoverTarget.Bounds;DrawCaptureSize(Canvas,R,ClientRect,R.Right-R.Left,R.Bottom-R.Top,96);
+    FScene.Canvas.CopyRect(FHoverTarget.Bounds,FDesktop.Canvas,FHoverTarget.Bounds);
+    FScene.Canvas.Brush.Style:=bsClear;FScene.Canvas.Pen.Color:=clRed;FScene.Canvas.Pen.Width:=2;FScene.Canvas.Rectangle(FHoverTarget.Bounds);FScene.Canvas.Brush.Style:=bsSolid;
+    R:=FHoverTarget.Bounds;DrawCaptureSize(FScene.Canvas,R,ClientRect,R.Right-R.Left,R.Bottom-R.Top,96);
   end;
   if FSelected or FDragging then
   begin
-    Canvas.CopyRect(FSelection,FDesktop.Canvas,FSelection);
+    FScene.Canvas.CopyRect(FSelection,FDesktop.Canvas,FSelection);
     R:=FSelection;
-    DrawCaptureSelection(Canvas,R,96);DrawCaptureSize(Canvas,R,ClientRect,R.Right-R.Left,R.Bottom-R.Top,96);
+    DrawCaptureSelection(FScene.Canvas,R,96);DrawCaptureSize(FScene.Canvas,R,ClientRect,R.Right-R.Left,R.Bottom-R.Top,96);
   end;
-  GetCursorPos(P); HintRect:=WorkAreaAt(P);
+  P:=Types.Point(FPointer.X+FBounds.Left,FPointer.Y+FBounds.Top); HintRect:=WorkAreaAt(P);
   OffsetRect(HintRect,-FBounds.Left,-FBounds.Top);
   case FMode of
     smScreenshot:S:=Tr('拖动框选 · 松开后编辑 · 双击复制 · ')+EditorShortcutCaption(eaPin)+Tr(' 贴到屏幕 · ')+EditorShortcutCaption(eaCancel)+Tr(' 取消');
@@ -461,33 +500,93 @@ begin
     smColor:S:=Tr('移动鼠标取色 · Ctrl+C 复制色值 · Esc 返回');
   end;
   if (FMode=smLive) and FSelected and not FStartLive.Visible then S:=Tr('请框选至少 100 × 44 的区域，再点击选框内的“开始推流”');
-  Canvas.Brush.Color:=$00251B11; Canvas.Font.Color:=clWhite;
-  Canvas.TextOut(HintRect.Left+20,HintRect.Top+18,S);
+  FScene.Canvas.Brush.Color:=$00251B11; FScene.Canvas.Font.Color:=clWhite;
+  FScene.Canvas.TextOut(HintRect.Left+20,HintRect.Top+18,S);
   if FInspect then PaintInspector;
 end;
 procedure TScreenSelector.PollInspector(Sender:TObject);
-var InspectNow,ShiftNow,CopyNow,NeedsPaint:Boolean; P:TPoint;
+var ShiftNow,CopyNow:Boolean;
 begin
-  if FSelectionSession and(ModalResult=mrNone)and HandleAllocated then begin
-   if not IsWindowVisible(Handle)or IsIconic(Handle)then ShowWindow(Handle,SW_SHOWNOACTIVATE);
-   if(GetWindowLongPtrW(Handle,GWL_EXSTYLE)and WS_EX_TOPMOST)=0 then
-    SetWindowPos(Handle,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER);
-  end;
-  P:=InspectorPointer;Dec(P.X,FBounds.Left);Dec(P.Y,FBounds.Top);
-  if not FDragging and not FSelected then UpdateWindowTarget(P.X,P.Y);
-  if not(FMode in[smScreenshot,smColor])then Exit;
-  InspectNow:=True;ShiftNow:=EditorInspectorSubkeyDown(eaColorFormat,@InspectorKeyDown);
-  CopyNow:=EditorInspectorSubkeyDown(eaColorCopy,@InspectorKeyDown)or(InspectorKeyDown(VK_CONTROL)and InspectorKeyDown(Ord('C'))and not InspectorKeyDown(VK_MENU));P:=InspectorPointer;
+ if FSelectionSession and(ModalResult=mrNone)and HandleAllocated then begin
+  if not IsWindowVisible(Handle)or IsIconic(Handle)then ShowWindow(Handle,SW_SHOWNOACTIVATE);
+  if(GetWindowLongPtrW(Handle,GWL_EXSTYLE)and WS_EX_TOPMOST)=0 then
+   SetWindowPos(Handle,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER);
+ end;
+ if FMode in[smScreenshot,smColor]then begin
+  ShiftNow:=EditorInspectorSubkeyDown(eaColorFormat,@InspectorKeyDown);
+  CopyNow:=EditorInspectorSubkeyDown(eaColorCopy,@InspectorKeyDown)or(InspectorKeyDown(VK_CONTROL)and InspectorKeyDown(Ord('C'))and not InspectorKeyDown(VK_MENU));
   if GetForegroundWindow<>Handle then begin CopyNow:=False;ShiftNow:=False;end;
-  Dec(P.X,FBounds.Left); Dec(P.Y,FBounds.Top);
-  P.X:=EnsureRange(P.X,0,FDesktop.Width-1); P.Y:=EnsureRange(P.Y,0,FDesktop.Height-1);
-  NeedsPaint:=(InspectNow<>FInspect)or(P.X<>FPointer.X)or(P.Y<>FPointer.Y);
-  FPointer:=P; FInspect:=InspectNow;
-  if not FDragging and not FSelected then UpdateWindowTarget(P.X,P.Y);
-  if FInspect and ShiftNow and not FShiftHeld then begin FHex:=not FHex; NeedsPaint:=True; end;
-  if FInspect and CopyNow and not FCopyHeld then CopyPointerColor;
-  FShiftHeld:=ShiftNow; FCopyHeld:=CopyNow;
-  if NeedsPaint then Invalidate;
+  if ShiftNow and not FShiftHeld then begin FHex:=not FHex;FFramePending:=True;end;
+  if CopyNow and not FCopyHeld then CopyPointerColor;
+  FShiftHeld:=ShiftNow;FCopyHeld:=CopyNow;
+ end;
+ RefreshFrame;
+end;
+function TScreenSelector.QueryWindowTarget(const P:TPoint):TCaptureWindowTarget;
+begin Result:=FindCaptureWindowAt(P,Handle);end;
+procedure TScreenSelector.RefreshFrame;
+var P:TPoint;
+begin
+ P:=InspectorPointer;Dec(P.X,FBounds.Left);Dec(P.Y,FBounds.Top);
+ P.X:=EnsureRange(P.X,0,FDesktop.Width-1);P.Y:=EnsureRange(P.Y,0,FDesktop.Height-1);
+ if(P.X<>FPointer.X)or(P.Y<>FPointer.Y)then PointerMove(Self,[],P.X,P.Y);
+ if not FDragging and not FSelected and((FLookupPointer.X<>P.X)or(FLookupPointer.Y<>P.Y))then begin
+  UpdateWindowTarget(P.X,P.Y);FLookupPointer:=P;
+ end;
+ if FFramePending then begin QueueScene;FFramePending:=False;end;
+end;
+function TScreenSelector.SceneImage:TRect;
+begin
+ Result:=Types.Rect(0,0,0,0);
+ if FSelected or FDragging then Result:=FSelection else if FHoverTarget.Window<>0 then Result:=FHoverTarget.Bounds;
+end;
+function TScreenSelector.InspectorBounds:TRect;
+var Area:TRect;
+begin
+ Area:=WorkAreaAt(Types.Point(FPointer.X+FBounds.Left,FPointer.Y+FBounds.Top));OffsetRect(Area,-FBounds.Left,-FBounds.Top);
+ Result:=CaptureInspectorBounds(FPointer,SceneImage,Area,194,250);
+end;
+procedure TScreenSelector.QueueScene;
+var Region,Other:HRGN;R,Chrome,Area:TRect;
+ procedure Add(const Box:TRect);
+ var Part:HRGN;
+ begin Part:=CreateRectRgn(Box.Left,Box.Top,Box.Right,Box.Bottom);try CombineRgn(Region,Region,Part,RGN_OR);finally DeleteObject(Part);end;end;
+ procedure AddChrome(const Image,Paint:TRect);
+ var Part,Hole:HRGN;Inner:TRect;
+ begin
+  Part:=CreateRectRgn(Paint.Left,Paint.Top,Paint.Right,Paint.Bottom);Inner:=Image;InflateRect(Inner,-8,-8);
+  try
+   if not IsRectEmpty(Inner)then begin Hole:=CreateRectRgn(Inner.Left,Inner.Top,Inner.Right,Inner.Bottom);try CombineRgn(Part,Part,Hole,RGN_DIFF);finally DeleteObject(Hole);end;end;
+   CombineRgn(Region,Region,Part,RGN_OR);
+  finally DeleteObject(Part);end;
+ end;
+begin
+ if not FPainted then begin Invalidate;Exit;end;
+ R:=SceneImage;Chrome:=CaptureSelectionPaintBounds(FScene.Canvas,R,ClientRect,R.Right-R.Left,R.Bottom-R.Top,96);
+ Region:=CreateRectRgn(R.Left,R.Top,R.Right,R.Bottom);Other:=CreateRectRgn(FPaintedImage.Left,FPaintedImage.Top,FPaintedImage.Right,FPaintedImage.Bottom);
+ try
+  CombineRgn(Region,Region,Other,RGN_XOR);
+  if not EqualRect(R,FPaintedImage)then begin AddChrome(R,Chrome);AddChrome(FPaintedImage,FPaintedChrome);end;
+  if FInspect and((FPointer.X<>FPaintedPointer.X)or(FPointer.Y<>FPaintedPointer.Y)or(FShownHex<>FHex)or not EqualRect(R,FPaintedImage))then begin Add(InspectorBounds);Add(FPaintedInspector);end;
+  Area:=WorkAreaAt(Types.Point(FPointer.X+FBounds.Left,FPointer.Y+FBounds.Top));OffsetRect(Area,-FBounds.Left,-FBounds.Top);
+  if not EqualRect(Area,FPaintedArea)then begin Area.Bottom:=Area.Top+70;Add(Area);Area:=FPaintedArea;Area.Bottom:=Area.Top+70;Add(Area);end;
+  InvalidateRgn(Handle,Region,False);
+ finally DeleteObject(Other);DeleteObject(Region);end;
+end;
+procedure TScreenSelector.PresentScene(DC:HDC;Region:HRGN);
+var Saved:Integer;R:TRect;
+begin
+ Saved:=SaveDC(FScene.Canvas.Handle);
+ try
+  if Region<>0 then SelectClipRgn(FScene.Canvas.Handle,Region)else SelectClipRgn(FScene.Canvas.Handle,0);
+  RenderScene;
+ finally RestoreDC(FScene.Canvas.Handle,Saved);end;
+ if Region<>0 then Windows.GetRgnBox(Region,R)else R:=ClientRect;
+ BitBlt(DC,R.Left,R.Top,R.Right-R.Left,R.Bottom-R.Top,FScene.Canvas.Handle,R.Left,R.Top,SRCCOPY);
+ FPaintedImage:=SceneImage;FPaintedChrome:=CaptureSelectionPaintBounds(FScene.Canvas,FPaintedImage,ClientRect,FPaintedImage.Right-FPaintedImage.Left,FPaintedImage.Bottom-FPaintedImage.Top,96);
+ if FInspect then FPaintedInspector:=InspectorBounds;
+ FPaintedPointer:=FPointer;FShownHex:=FHex;
+ FPaintedArea:=WorkAreaAt(Types.Point(FPointer.X+FBounds.Left,FPointer.Y+FBounds.Top));OffsetRect(FPaintedArea,-FBounds.Left,-FBounds.Top);FPainted:=True;
 end;
 function TScreenSelector.InspectorPointer:TPoint;
 begin GetCursorPos(Result);end;
@@ -498,38 +597,36 @@ var P:TPoint;
 begin
  P:=InspectorPointer;Dec(P.X,FBounds.Left);Dec(P.Y,FBounds.Top);
  FPointer:=Types.Point(EnsureRange(P.X,0,FDesktop.Width-1),EnsureRange(P.Y,0,FDesktop.Height-1));
+ FFramePending:=True;
  try WriteColorValue(PixelColorText(FDesktop.Canvas.Pixels[FPointer.X,FPointer.Y],FHex));ShowCopyFeedback(Self,True);
  except on E:Exception do ShowCopyFeedback(Self,False,NativeExceptionMessage(E));end;
 end;
 procedure TScreenSelector.PaintInspector;
-var R,Area,Source,Target:TRect; P:TPoint; Sample:TBitmap; C:TColor; X,Y:Integer;KeyHint:string;Style:TTextStyle;
+var R,Area,Source,Target:TRect; P:TPoint;  C:TColor; X,Y:Integer;KeyHint:string;Style:TTextStyle;
 begin
-  Canvas.Pen.Width:=1; Canvas.Pen.Color:=$00E9D9B9;
-  Canvas.Line(0,FPointer.Y,ClientWidth,FPointer.Y); Canvas.Line(FPointer.X,0,FPointer.X,ClientHeight);
+  FScene.Canvas.Pen.Width:=1;
   P:=Types.Point(FPointer.X+FBounds.Left,FPointer.Y+FBounds.Top); Area:=WorkAreaAt(P);
   Types.OffsetRect(Area,-FBounds.Left,-FBounds.Top);
   if FSelected or FDragging then Source:=FSelection else Source:=FHoverTarget.Bounds;
   R:=CaptureInspectorBounds(FPointer,Source,Area,194,250);
-  Canvas.Brush.Color:=$00251B11; Canvas.FillRect(R); Canvas.Pen.Color:=$00807763; Canvas.Rectangle(R);
-  Sample:=TBitmap.Create;
-  try
-    Sample.SetSize(17,17); Sample.Canvas.Brush.Color:=clBlack; Sample.Canvas.FillRect(0,0,17,17);
+  FScene.Canvas.Brush.Color:=$00251B11; FScene.Canvas.FillRect(R); FScene.Canvas.Pen.Color:=$00807763; FScene.Canvas.Rectangle(R);
+  FSample.Canvas.Brush.Color:=clBlack;FSample.Canvas.FillRect(0,0,17,17);
     Source:=Types.Rect(Max(0,FPointer.X-8),Max(0,FPointer.Y-8),Min(FDesktop.Width,FPointer.X+9),Min(FDesktop.Height,FPointer.Y+9));
     Target:=Types.Rect(Source.Left-FPointer.X+8,Source.Top-FPointer.Y+8,Source.Right-FPointer.X+8,Source.Bottom-FPointer.Y+8);
-    Sample.Canvas.CopyRect(Target,FDesktop.Canvas,Source);
-    Canvas.CopyRect(Types.Rect(R.Left+12,R.Top+10,R.Left+182,R.Top+180),Sample.Canvas,Types.Rect(0,0,17,17));
-  finally Sample.Free; end;
-  X:=R.Left+12+80; Y:=R.Top+10+80; Canvas.Brush.Style:=bsClear; Canvas.Pen.Color:=clBlack;
-  Canvas.Rectangle(X-1,Y-1,X+11,Y+11); Canvas.Pen.Color:=clWhite; Canvas.Rectangle(X,Y,X+10,Y+10);
-  Canvas.Brush.Style:=bsSolid; Canvas.Brush.Color:=$00251B11; Canvas.Font.Color:=clWhite;
-  Canvas.TextOut(R.Left+12,R.Top+184,PixelPosition(FPointer,FBounds));
-  C:=FDesktop.Canvas.Pixels[FPointer.X,FPointer.Y]; Canvas.Brush.Color:=C;
-  Canvas.FillRect(R.Left+12,R.Top+207,R.Left+25,R.Top+220); Canvas.Brush.Color:=$00251B11;
-  Canvas.TextOut(R.Left+32,R.Top+203,PixelColorText(C,FHex));
-  Canvas.Font.Size:=8; Canvas.Font.Color:=$00B9ACA0;
+    FSample.Canvas.CopyRect(Target,FDesktop.Canvas,Source);
+    FScene.Canvas.CopyRect(Types.Rect(R.Left+12,R.Top+10,R.Left+182,R.Top+180),FSample.Canvas,Types.Rect(0,0,17,17));
+
+  X:=R.Left+12+80; Y:=R.Top+10+80; FScene.Canvas.Brush.Style:=bsClear; FScene.Canvas.Pen.Color:=clBlack;
+  FScene.Canvas.Rectangle(X-1,Y-1,X+11,Y+11); FScene.Canvas.Pen.Color:=clWhite; FScene.Canvas.Rectangle(X,Y,X+10,Y+10);
+  FScene.Canvas.Brush.Style:=bsSolid; FScene.Canvas.Brush.Color:=$00251B11; FScene.Canvas.Font.Color:=clWhite;
+  FScene.Canvas.TextOut(R.Left+12,R.Top+184,PixelPosition(FPointer,FBounds));
+  C:=FDesktop.Canvas.Pixels[FPointer.X,FPointer.Y]; FScene.Canvas.Brush.Color:=C;
+  FScene.Canvas.FillRect(R.Left+12,R.Top+207,R.Left+25,R.Top+220); FScene.Canvas.Brush.Color:=$00251B11;
+  FScene.Canvas.TextOut(R.Left+32,R.Top+203,PixelColorText(C,FHex));
+  FScene.Canvas.Font.Size:=8; FScene.Canvas.Font.Color:=$00B9ACA0;
   KeyHint:=Tr('Ctrl+C 复制色值')+' · '+EditorShortcutCaption(eaColorFormat)+Tr(' 切换');
-  Source:=Types.Rect(R.Left+12,R.Top+228,R.Right-8,R.Bottom-3);Style:=Canvas.TextStyle;Style.SingleLine:=True;Style.EndEllipsis:=True;Style.Clipping:=True;
-  Canvas.TextRect(Source,Source.Left,Source.Top,KeyHint,Style);Canvas.Font.Size:=10;
+  Source:=Types.Rect(R.Left+12,R.Top+228,R.Right-8,R.Bottom-3);Style:=FScene.Canvas.TextStyle;Style.SingleLine:=True;Style.EndEllipsis:=True;Style.Clipping:=True;
+  FScene.Canvas.TextRect(Source,Source.Left,Source.Top,KeyHint,Style);FScene.Canvas.Font.Size:=10;
 end;
 procedure TScreenSelector.KeyPressed(Sender:TObject; var Key:Word; Shift:TShiftState);
 begin
@@ -564,7 +661,7 @@ begin
   try
     if ShowModal<>mrOK then Exit;
   finally FSelectionSession:=False;FInspectorTimer.Enabled:=False; end;
-  Hide;
+  if not(FAction in[caEdit,caOcr])then Hide;
   if(FSelection.Right<=FSelection.Left)or(FSelection.Bottom<=FSelection.Top)then Exit;
   Bounds:=FSelection; OffsetRect(Bounds,FBounds.Left,FBounds.Top);
   Result:=FAction;
@@ -593,6 +690,12 @@ procedure TScreenSelector.EditSelection(Image:TBitmap;Handler:TScreenshotCommand
 var F:TPinForm;
 begin
   F:=TPinForm.CreatePin(Image,Types.Point(FBounds.Left+FSelection.Left,FBounds.Top+FSelection.Top),Handler,True,ShowNow,FDesktop,FBounds,Completion);
+  try
+   if ShowNow then begin
+    RedrawWindow(F.FOverlay.Handle,nil,0,RDW_INVALIDATE or RDW_UPDATENOW or RDW_ALLCHILDREN or RDW_NOERASE);
+    RedrawWindow(F.Handle,nil,0,RDW_INVALIDATE or RDW_UPDATENOW or RDW_ALLCHILDREN or RDW_NOERASE);
+   end;
+  finally Hide;end;
   if RequestOCR then F.RequestOCR;
 end;
 procedure PinImage(Image:TBitmap);
