@@ -42,11 +42,11 @@ const setState=(state,text)=>{document.body.dataset.state=state;status.textConte
 const showPlaybackAction=()=>{if(!video.srcObject||!video.paused)return;startViewing.hidden=false;setState("waiting","点击“开始观看”继续观看。");};
 function connect(){
   try{
-    reader=new DesktopWHEPReader({url:DesktopWHEPReader.endpointFromPage(location.href),
+    reader=new DesktopWHEPReader({url:DesktopWHEPReader.endpointFromPage(location.href),isPlaybackBlocked:()=>!startViewing.hidden,
       onState:(state,detail)=>{
         if(state==="connecting"){retry.hidden=true;startViewing.hidden=true;video.srcObject=null;setState(state,"正在连接…");}
         else if(state==="connected"){if(video.readyState<2)setState(state,"正在接收画面…");}
-        else if(state==="reconnecting"||state==="retrying")setState(state,"连接中断，正在重新连接…");
+        else if(state==="reconnecting"||state==="retrying")setState(state,detail||"连接中断，正在重新连接…");
         else if(state==="error"){retry.hidden=false;setState(state,detail);}
       },
       onError:(message,retryable)=>{if(!retryable){retry.hidden=false;setState("error",message);}},

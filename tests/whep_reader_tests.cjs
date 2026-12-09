@@ -15,7 +15,7 @@ function response(status = 201, location = resource, type = "application/sdp", b
 }
 function fixture(options = {}) {
   const timers = new Map(), calls = [], pcs = [], states = [], errors = [], tracks = [];
-  let sequence = 0;
+  let sequence = 0, now = 0;
   class Peer {
     constructor(config) { this.config = config; this.listeners = new Map(); this.iceGatheringState = "new"; this.connectionState = "new"; this.closed = false; this.transceivers = []; pcs.push(this); }
     addTransceiver(kind, config) { this.transceivers.push({ kind, ...config }); }
@@ -28,18 +28,21 @@ function fixture(options = {}) {
     transition(state) { this.connectionState = state; this.onconnectionstatechange?.(); }
     close() { this.closed = true; }
   }
+  if (options.stats) Peer.prototype.getStats = function () { return options.stats(this); };
+  const document = {visibilityState: options.hidden ? "hidden" : "visible"};
   let next = options.fetch || (async (_url, init) => response(init.method === "DELETE" ? 204 : 201));
   const context = {
     module: { exports: {} }, URL, URLSearchParams, AbortController, RTCPeerConnection: options.noPeer ? undefined : Peer,
+    document, performance: {now: () => now},
     fetch: (url, init) => { calls.push({ url, init }); return next(url, init); },
     setTimeout: (fn, delay) => { const id = ++sequence; timers.set(id, { fn, delay }); return id; },
     clearTimeout: id => timers.delete(id)
   };
   vm.runInNewContext(source, context);
   const Reader = context.module.exports.DesktopWHEPReader;
-  const create = () => new Reader({ url: options.endpoint || endpoint, onState: (...args) => states.push(args), onError: (...args) => errors.push(args), onTrack: e => tracks.push(e) });
-  return { Reader, create, pcs, calls, states, errors, tracks, timers, setFetch: fn => next = fn,
-    fire: async delay => { const timer = [...timers].find(([, value]) => value.delay === delay); assert.ok(timer, `expected ${delay}ms timer`); timers.delete(timer[0]); timer[1].fn(); await tick(); } };
+  const create = (extra = {}) => new Reader({ url: options.endpoint || endpoint, onState: (...args) => states.push(args), onError: (...args) => errors.push(args), onTrack: e => tracks.push(e), ...extra });
+  return { Reader, create, pcs, calls, states, errors, tracks, timers, document, advance: ms => now += ms, setFetch: fn => next = fn,
+    fire: async delay => { const timer = [...timers].find(([, value]) => value.delay === delay); assert.ok(timer, `expected ${delay}ms timer`); timers.delete(timer[0]); now += delay; await timer[1].fn(); await tick(); } };
 }
 
 test("page URL maps the public access-key namespace into the WHEP contract", () => {
@@ -180,4 +183,96 @@ test("malformed SDP releases the valid lease and does not display a false connec
 test("missing WebRTC support is a clear terminal error with no network request", async () => {
   const f = fixture({ noPeer: true }), reader = f.create(); await tick();
   assert.equal(f.states.at(-1)[0], "error");assert.equal(f.calls.length, 0);await reader.close();
+});
+
+function videoStats(frames, bytes = 100, id = "video", extra = []) {
+  return new Map([{id, ssrc: 7, type: "inbound-rtp", kind: "video", framesDecoded: frames, bytesReceived: bytes}, ...extra].map(s => [s.id, s]));
+}
+
+test("connected transport with frozen decoded frames releases its lease and reconnects", async () => {
+  let bytes = 100;
+  const f = fixture({stats: async () => videoStats(1, bytes += 50, "video", [{id:"rtx",type:"inbound-rtp",kind:"video",packetsReceived:bytes}])});
+  const reader = f.create(); await tick(); const pc = f.pcs[0]; pc.transition("connected");
+  for (let n = 0; n < 7; n++) await f.fire(2000);
+  assert.equal(pc.connectionState, "connected", "the transport never reported a failure");
+  assert.equal(pc.closed, true);
+  assert.equal(f.states.at(-1)[0], "retrying");
+  assert.match(f.states.at(-1)[1], /画面停止更新/);
+  assert.equal(f.calls.filter(c => c.init.method === "DELETE").length, 1);
+  await f.fire(1000); assert.equal(f.pcs.length, 2);
+  await reader.close(); assert.equal(f.timers.size, 0);
+});
+
+test("a connected peer without any inbound video cannot wait forever", async () => {
+  const f = fixture({stats: async () => new Map()}), reader = f.create(); await tick();
+  f.pcs[0].transition("connected");
+  for (let n = 0; n < 6; n++) await f.fire(2000);
+  assert.equal(f.states.at(-1)[0], "retrying");
+  await reader.close(); assert.equal(f.timers.size, 0);
+});
+
+test("advancing decoded frames stay connected without comparing desktop pixels", async () => {
+  let frames = 0;
+  const f = fixture({stats: async () => videoStats(++frames)}), reader = f.create(); await tick();
+  f.pcs[0].transition("connected"); f.pcs[0].transition("connected");
+  assert.equal([...f.timers.values()].filter(t => t.delay === 2000).length, 1);
+  for (let n = 0; n < 30; n++) await f.fire(2000);
+  assert.equal(f.pcs.length, 1); assert.equal(f.errors.length, 0); assert.equal(reader.failures, 0);
+  await reader.close(); assert.equal(f.timers.size, 0);
+});
+
+test("background tabs and explicit autoplay recovery do not cause false reconnects", async () => {
+  let blocked = true;
+  const f = fixture({stats: async () => videoStats(0)}), reader = f.create({isPlaybackBlocked: () => blocked}); await tick();
+  f.pcs[0].transition("connected");
+  for (let n = 0; n < 10; n++) await f.fire(2000);
+  assert.equal(f.errors.length, 0);
+  blocked = false; f.document.visibilityState = "hidden";
+  for (let n = 0; n < 10; n++) await f.fire(2000);
+  assert.equal(f.errors.length, 0);
+  f.document.visibilityState = "visible";
+  for (let n = 0; n < 5; n++) await f.fire(2000);
+  assert.equal(f.errors.length, 0);
+  await f.fire(2000); assert.equal(f.states.at(-1)[0], "retrying");
+  await reader.close();
+});
+
+test("stats failure and unsupported counters never break an otherwise connected stream", async () => {
+  let fail = true;
+  const f = fixture({stats: async () => {if (fail) throw Error("stats unavailable");return new Map([["video", {id:"video",type:"inbound-rtp",kind:"video"}]]);}});
+  const reader = f.create(); await tick(); f.pcs[0].transition("connected");
+  for (let n = 0; n < 10; n++) await f.fire(2000);
+  fail = false; for (let n = 0; n < 10; n++) await f.fire(2000);
+  assert.equal(f.pcs.length, 1); assert.equal(f.errors.length, 0); await reader.close();
+});
+
+test("late stats after manual reconnect cannot affect the new peer or duplicate timers", async () => {
+  let deliver;
+  const f = fixture({stats: () => new Promise(resolve => deliver = resolve)}), reader = f.create(); await tick();
+  f.pcs[0].transition("connected");
+  const [id, timer] = [...f.timers].find(([, t]) => t.delay === 2000); f.timers.delete(id); f.advance(2000);
+  const pending = timer.fn(); reader.retry(); await tick(); const next = f.pcs[1];
+  deliver(videoStats(0)); await pending; await tick();
+  assert.equal(next.closed, false); assert.equal(f.errors.length, 0);
+  assert.equal([...f.timers.values()].filter(t => t.delay === 2000).length, 0);
+  await reader.close(); assert.equal(f.timers.size, 0);
+});
+
+test("receiver changes and frame counter resets start a fresh progress baseline", async () => {
+  let frames = 10, id = "first";
+  const f = fixture({stats: async () => videoStats(frames, 100, id)}), reader = f.create(); await tick(); f.pcs[0].transition("connected");
+  for (let n = 0; n < 5; n++) await f.fire(2000);
+  frames = 0; id = "replacement"; await f.fire(2000);
+  for (let n = 0; n < 4; n++) await f.fire(2000);
+  assert.equal(f.errors.length, 0); frames = 1; await f.fire(2000);
+  assert.equal(f.errors.length, 0); await reader.close();
+});
+
+test("an already-queued old poll cannot clear the replacement peer's watchdog handle", async () => {
+  const f = fixture({stats: async () => videoStats(1)}), reader = f.create(); await tick();
+  f.pcs[0].transition("connected");
+  const oldPoll = [...f.timers.values()].find(t => t.delay === 2000).fn;
+  reader.retry(); await tick(); f.pcs[1].transition("connected");
+  await oldPoll(); await reader.close();
+  assert.equal(f.timers.size, 0);
 });

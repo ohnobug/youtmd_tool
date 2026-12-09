@@ -42,6 +42,8 @@ class DesktopWHEPReader {
     this.connectTimer = null;
     this.disconnectTimer = null;
     this.exchangeTimer = null;
+    this.mediaTimer = null;
+    this.mediaWatchGeneration = -1;
     this.start();
   }
 
@@ -102,7 +104,8 @@ class DesktopWHEPReader {
         if (pc.connectionState === "connected") {
           clearTimeout(this.connectTimer);
           clearTimeout(this.disconnectTimer);
-          this.failures = 0;
+          if (typeof pc.getStats !== "function") this.failures = 0;
+          this.watchMedia(pc, generation);
           this.state("connected");
         } else if (pc.connectionState === "failed") {
           this.fail(new DesktopWHEPError("连接中断。"), generation);
@@ -150,6 +153,52 @@ class DesktopWHEPReader {
     }
   }
 
+  watchMedia(pc, generation) {
+    if (typeof pc.getStats !== "function" || this.mediaWatchGeneration === generation) return;
+    this.mediaWatchGeneration = generation;
+    const current = () => !this.closed && this.generation === generation && this.pc === pc;
+    const clock = () => globalThis.performance?.now?.() ?? Date.now();
+    let lastAdvance = clock(), previous = null;
+    const reset = () => { lastAdvance = clock(); previous = null; };
+    const sample = async () => {
+      if (!current()) return;
+      this.mediaTimer = null;
+      if (pc.connectionState !== "connected" || globalThis.document?.visibilityState === "hidden" || this.conf.isPlaybackBlocked?.()) {
+        reset();
+      } else {
+        try {
+          const reports = await pc.getStats();
+          if (!current()) return;
+          const video = [...reports.values()].filter(s => s.type === "inbound-rtp" &&
+            (s.kind || s.mediaType || "video") === "video");
+          const numeric = (s, name) => typeof s[name] === "number" && Number.isFinite(s[name]);
+          const metric = ["framesDecoded", "framesReceived", "packetsReceived", "bytesReceived"]
+            .find(name => video.some(s => numeric(s, name)));
+          const counters = metric ? video.filter(s => numeric(s, metric))
+            .map(s => ({id: `${s.id}:${s.ssrc}:${metric}`, value: s[metric]})) : [];
+          // Old implementations may expose inbound reports without counters.
+          // Missing inbound video altogether is valid evidence of no media.
+          if (metric || video.length === 0) {
+            const next = {id: counters.map(s => s.id).sort().join("|"), value: counters.reduce((n, s) => n + s.value, 0)};
+            if (previous && (next.id !== previous.id || next.value < previous.value)) reset();
+            if (next.value > (previous?.value ?? 0)) { lastAdvance = clock(); this.failures = 0; }
+            previous = next;
+            if (clock() - lastAdvance >= 12000) {
+              this.fail(new DesktopWHEPError("直播画面停止更新，正在重新连接…"), generation);
+              return;
+            }
+          } else reset();
+        } catch {
+          // A stats API failure must not interrupt an otherwise working video.
+          if (!current()) return;
+          reset();
+        }
+      }
+      if (current()) this.mediaTimer = setTimeout(sample, 2000);
+    };
+    this.mediaTimer = setTimeout(sample, 2000);
+  }
+
   fail(error, generation) {
     if (this.closed || generation !== this.generation) return;
     ++this.generation;
@@ -176,7 +225,9 @@ class DesktopWHEPReader {
     clearTimeout(this.connectTimer);
     clearTimeout(this.disconnectTimer);
     clearTimeout(this.exchangeTimer);
-    this.retryTimer = this.connectTimer = this.disconnectTimer = this.exchangeTimer = null;
+    clearTimeout(this.mediaTimer);
+    this.retryTimer = this.connectTimer = this.disconnectTimer = this.exchangeTimer = this.mediaTimer = null;
+    this.mediaWatchGeneration = -1;
     this.controller?.abort();
     this.controller = null;
     if (this.pc) {
