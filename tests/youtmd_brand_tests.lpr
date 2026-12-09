@@ -18,34 +18,29 @@ begin Inc(Checks);if not OK then raise Exception.Create(Text);WriteLn('PASS ',Te
 procedure TPaintAccess.RenderInto(DC:HDC);
 begin Canvas.Handle:=DC;try Paint;finally Canvas.Handle:=0;end;end;
 procedure RenderLogo(ExportImage:Boolean);
-var K:Integer;AssetIcon:HICON;Asset:TBitmap;AssetPath:UnicodeString;
+var K:Integer;Image:TPortableNetworkGraphic;Stream:TResourceStream;
 begin
- for K:=0 to High(LogoNames)do begin
-  Box:=TPaintBox(F.FindComponent(LogoNames[K]));Check((Box<>nil)and Assigned(Box.OnPaint),'real '+LogoNames[K]+' has a paint handler');
-  N:=Math.Min(Box.Width,Box.Height);Check((N>=27)and(N<=54),'brand mark follows physical DPI size '+IntToStr(PPI));
-  Actual.SetSize(Box.Width,Box.Height);Actual.Canvas.Brush.Color:=clWhite;Actual.Canvas.FillRect(0,0,Actual.Width,Actual.Height);
-  Reference.SetSize(Box.Width,Box.Height);Reference.Canvas.Brush.Color:=clWhite;Reference.Canvas.FillRect(0,0,Reference.Width,Reference.Height);
-  Icon:=HICON(LoadImageW(HInstance,'MAINICON',IMAGE_ICON,N,N,0));Check(Icon<>0,'MAINICON loads at '+IntToStr(N)+' pixels');
-  try
-   Check(DrawIconEx(Reference.Canvas.Handle,(Box.Width-N)div 2,(Box.Height-N)div 2,Icon,N,N,0,0,DI_NORMAL),'reference Y resource draws');
+ Image:=TPortableNetworkGraphic.Create;
+ try
+  Stream:=TResourceStream.Create(HInstance,'YOUTMD_WORDMARK',RT_RCDATA);
+  try Image.LoadFromStream(Stream);finally Stream.Free;end;
+  Check((Image.Width=888)and(Image.Height=224),'rectangular wordmark is embedded as a PNG image');
+  for K:=0 to High(LogoNames)do begin
+   Box:=TPaintBox(F.FindComponent(LogoNames[K]));Check((Box<>nil)and Assigned(Box.OnPaint),'real '+LogoNames[K]+' has a paint handler');
+   Check((Box.Width>Box.Height*3)and(Box.Width<Box.Height*5),'app wordmark stays horizontal at DPI '+IntToStr(PPI));
+   Actual.SetSize(Box.Width,Box.Height);Actual.Canvas.Brush.Color:=clWhite;Actual.Canvas.FillRect(0,0,Actual.Width,Actual.Height);
+   Reference.SetSize(Box.Width,Box.Height);Reference.Canvas.Brush.Color:=clWhite;Reference.Canvas.FillRect(0,0,Reference.Width,Reference.Height);
+   Reference.Canvas.StretchDraw(Types.Rect(0,0,Box.Width,Box.Height),Image);
    TPaintAccess(Box).RenderInto(Actual.Canvas.Handle);GdiFlush;EqualPixels:=True;
    for Y:=0 to Actual.Height-1 do for X:=0 to Actual.Width-1 do
     if ColorToRGB(Actual.Canvas.Pixels[X,Y])<>ColorToRGB(Reference.Canvas.Pixels[X,Y])then EqualPixels:=False;
-   Check(EqualPixels,'settings '+LogoNames[K]+' matches executable MAINICON exactly at '+IntToStr(PPI));
-   AssetPath:=UTF8Decode(ExpandFileName('assets/youtmd.ico'));
-   AssetIcon:=HICON(LoadImageW(0,PWideChar(AssetPath),IMAGE_ICON,N,N,LR_LOADFROMFILE));
-   Check(AssetIcon<>0,'new Y icon asset loads independently');Asset:=TBitmap.Create;
-   try
-    Asset.SetSize(Box.Width,Box.Height);Asset.Canvas.Brush.Color:=clWhite;Asset.Canvas.FillRect(0,0,Asset.Width,Asset.Height);
-    DrawIconEx(Asset.Canvas.Handle,(Box.Width-N)div 2,(Box.Height-N)div 2,AssetIcon,N,N,0,0,DI_NORMAL);GdiFlush;
-    EqualPixels:=True;for Y:=0 to Asset.Height-1 do for X:=0 to Asset.Width-1 do
-     if ColorToRGB(Asset.Canvas.Pixels[X,Y])<>ColorToRGB(Reference.Canvas.Pixels[X,Y])then EqualPixels:=False;
-    Check(EqualPixels,'compiled MAINICON contains the new Y asset, not the old clock');
-   finally Asset.Free;DestroyIcon(AssetIcon);end;
+   Check(EqualPixels,'native '+LogoNames[K]+' displays the actual rectangular PNG at DPI '+IntToStr(PPI));
+   Check(ColorToRGB(Actual.Canvas.Pixels[0,0])=clRed,'wordmark has rectangular red corners');
    if ExportImage then with TPortableNetworkGraphic.Create do try Assign(Actual);SaveToFile(Base+'/'+LogoNames[K]+'-'+IntToStr(PPI)+'.png');finally Free;end;
-  finally DestroyIcon(Icon);end;
- end;
+  end;
+ finally Image.Free;end;
 end;
+
 begin
  try
   Base:=ExpandFileName('lib/youtmd-brand/profile-'+IntToStr(GetCurrentProcessId));ForceDirectories(Base);
@@ -67,16 +62,16 @@ begin
   end;
   SelectApplicationLanguage('zh-CN');F:=TClockSettingsForm.CreateSettings(nil,Config);Actual:=TBitmap.Create;Reference:=TBitmap.Create;
   try
-   F.Position:=poDesigned;F.SetBounds(20000,20000,F.Width,F.Height);Check(F.Caption='Youtmd','settings title uses exact product brand');
+   F.Position:=poDesigned;F.SetBounds(20000,20000,F.Width,F.Height);Check(F.Caption='Youtmd','settings title uses exact product brand');Check(F.FindComponent('ApplicationBrandTagline')=nil,'app has no advertising subtitle');
    for J:=0 to High(Sizes)do begin PPI:=Sizes[J];if F.PixelsPerInch<>PPI then F.AutoAdjustLayout(lapAutoAdjustForDPI,F.PixelsPerInch,PPI,1,1);RenderLogo(True);end;
    UsersBefore:=NativeGetGuiResources(GetCurrentProcess,1);
    for I:=0 to 29 do begin
     Box:=TPaintBox(F.FindComponent('ApplicationBrandLogo'));
-    Box.SetBounds(Box.Left,Box.Top,27+(I mod 3)*13,27+(I mod 3)*13);
+    Box.SetBounds(Box.Left,Box.Top,111+(I mod 3)*24,28+(I mod 3)*6);
     Actual.SetSize(Box.Width,Box.Height);TPaintAccess(Box).RenderInto(Actual.Canvas.Handle);
    end;
    UsersAfter:=NativeGetGuiResources(GetCurrentProcess,1);
-   Check(UsersAfter<=UsersBefore+1,'repeated target-size changes release old native icon handles');
+   Check(UsersAfter<=UsersBefore+1,'repeated image repaint and size changes do not leak native handles');
    Check(not F.Visible and not IsWindowVisible(F.Handle),'all settings/logo fixtures remain hidden');
   finally Actual.Free;Reference.Free;F.Free;end;
   StopTestDesktopServices;HideTestApplicationWindow;SetEnvironmentVariableW('LOCALAPPDATA',PWideChar(UTF8Decode(Previous)));

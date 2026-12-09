@@ -45,7 +45,7 @@ Type
     private
       FTitle,FError,FHeadCount: TLabel;
       FFooter,FHeadActions:TPanel;
-      FBrandIcon:HICON;FBrandIconSize:Integer;
+      FBrandWordmark:TPortableNetworkGraphic;
       procedure MeasureNavigation(Control:TWinControl;Index:Integer;var AHeight:Integer);
       procedure MediaChanged(Sender:TObject);
       procedure PaintLogo(Sender:TObject);
@@ -339,7 +339,7 @@ begin
 end;
 destructor TClockSettingsForm.Destroy;
 begin Application.RemoveAsyncCalls(Self);FreeAndNil(FPrewarmTimer);FEditorLoading:=True;FreeAndNil(FEditorKeys);
- if FBrandIcon<>0 then begin DestroyIcon(FBrandIcon);FBrandIcon:=0;end;inherited;end;
+ FBrandWordmark.Free;inherited;end;
 constructor TClockSettingsForm.CreateSettings(AOwner:TComponent;Const Config:TClockConfig);
 const Navs:array[0..9]of string=('录像列表','截屏列表','截屏设置','录屏设置','桌面直播','IM文件共享','鼠标样式','桌面时钟','快捷键','帮助与关于');
 var Side,Titlebar:TPanel;RecBody,LiveBody,KeysBody:TScrollBox;Logo:TPaintBox;Shot,Rec,Live,Share,Cur,Clock,Keys,About:TTabSheet;
@@ -368,9 +368,7 @@ begin
   with TV16Button(ButtonAt(Titlebar,Tr('关闭'),678,1,40,@Cancel))do begin Name:='WindowClose';Height:=29;Flat:=True;TabStop:=False;WindowGlyph:=wgClose;Hint:=Tr('关闭窗口');ShowHint:=True;end;
 
   Side:=TPanel.Create(Self);Side.Parent:=Self;Side.SetBounds(0,31,127,509);Side.BevelOuter:=bvNone;Side.Color:=V16Sidebar;Side.ParentBackground:=False;
-  Logo:=TPaintBox.Create(Self);Logo.Name:='ApplicationBrandLogo';Logo.Parent:=Side;Logo.SetBounds(9,8,27,27);Logo.OnPaint:=@PaintLogo;
-  with LabelAt(Side,ProductName,41,14)do begin Font.Height:=-14;Font.Style:=[fsBold];end;
-  with LabelAt(Side,Tr('桌面小事，顺手搞定'),8,37)do begin Name:='ApplicationBrandTagline';AutoSize:=False;SetBounds(8,37,111,12);Font.Height:=-10;Font.Color:=V16Muted;Hint:=Caption;ShowHint:=True;end;
+  Logo:=TPaintBox.Create(Self);Logo.Name:='ApplicationBrandLogo';Logo.Parent:=Side;Logo.SetBounds(8,9,111,28);Logo.Hint:=ProductName;Logo.ShowHint:=True;Logo.OnPaint:=@PaintLogo;
   FNavigation:=TListBox.Create(Self);FNavigation.Parent:=Side;FNavigation.SetBounds(5,51,116,411);FNavigation.BorderStyle:=bsNone;FNavigation.Color:=Side.Color;
   FNavigation.Options:=FNavigation.Options-[lboDrawFocusRect];
   FNavigation.Style:=lbOwnerDrawVariable;FNavigation.OnMeasureItem:=@MeasureNavigation;FNavigation.OnDrawItem:=@DrawNavigation;FNavigation.OnSelectionChange:=@NavigationChanged;
@@ -442,8 +440,8 @@ begin
   end;
   OnActivate:=@HotkeyWindowActivated;OnDeactivate:=@HotkeyWindowDeactivated;
   FAboutScroll:=TV16ScrollBox.Create(Self);FAboutScroll.Parent:=About;FAboutScroll.Align:=alClient;FAboutScroll.BorderStyle:=bsNone;FAboutScroll.Color:=V16Background;FAboutScroll.HorzScrollBar.Visible:=False;
-  Basic:=Card(FAboutScroll,'',0,64);Logo:=TPaintBox.Create(Self);Logo.Name:='AboutBrandLogo';Logo.Parent:=Basic;Logo.SetBounds(13,18,27,27);Logo.OnPaint:=@PaintLogo;
-  with LabelAt(Basic,ProductName,49,10)do begin Font.Height:=-17;Font.Style:=[fsBold];end;Small(Basic,Tr('桌面小事，顺手搞定'),49,35);Small(Basic,Tr('原生便携版'),475,27);
+  Basic:=Card(FAboutScroll,'',0,64);Logo:=TPaintBox.Create(Self);Logo.Name:='AboutBrandLogo';Logo.Parent:=Basic;Logo.SetBounds(13,11,166,42);Logo.Hint:=ProductName;Logo.ShowHint:=True;Logo.OnPaint:=@PaintLogo;
+  Small(Basic,Tr('原生便携版'),475,27);
   ComponentCard:=Card(FAboutScroll,Tr('项目与联系'),72,165);LabelAt(ComponentCard,Tr('作者'),12,41);with LabelAt(ComponentCard,'ohnobug ↗',468,41)do begin Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
   V16Rule(Self,ComponentCard,64,555);LabelAt(ComponentCard,Tr('GitHub 项目'),12,71);with LabelAt(ComponentCard,'https://github.com/ohnobug/youtmd_tool ↗',232,71)do begin Font.Height:=-12;Font.Color:=V16Blue;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
   V16Rule(Self,ComponentCard,94,555);LabelAt(ComponentCard,Tr('官方网站'),12,101);with LabelAt(ComponentCard,'https://youtmd.com ↗',405,101)do begin Name:='ApplicationWebsite';Font.Height:=-12;Font.Color:=V16Blue;Tag:=3;Cursor:=crHandPoint;OnClick:=@OpenLink;end;
@@ -762,19 +760,20 @@ begin
   if not FInitializing then LocalizeUI(Self);
 end;
 procedure TClockSettingsForm.PaintLogo(Sender:TObject);
-var Box:TPaintBox;Size:Integer;
+var Box:TPaintBox;Stream:TResourceStream;W,H,X,Y:Integer;Scale:Double;
 begin
- Box:=TPaintBox(Sender);Size:=Math.Min(Box.Width,Box.Height);if Size<1 then Exit;
- Size:=Math.Min(Size,256);
- if FBrandIconSize<>Size then begin
-  if FBrandIcon<>0 then DestroyIcon(FBrandIcon);
-  // MAINICON is the same multi-resolution Y mark used by the executable
-  // and tray. LoadImage returns an owned icon at this physical DPI size.
-  FBrandIcon:=HICON(LoadImageW(HInstance,'MAINICON',IMAGE_ICON,Size,Size,0));
-  FBrandIconSize:=Size;
+ Box:=TPaintBox(Sender);if(Box.Width<1)or(Box.Height<1)then Exit;
+ if FBrandWordmark=nil then begin
+  FBrandWordmark:=TPortableNetworkGraphic.Create;
+  try
+   Stream:=TResourceStream.Create(HInstance,'YOUTMD_WORDMARK',RT_RCDATA);
+   try FBrandWordmark.LoadFromStream(Stream);finally Stream.Free;end;
+  except FreeAndNil(FBrandWordmark);Exit;end;
  end;
- if FBrandIcon<>0 then DrawIconEx(Box.Canvas.Handle,(Box.Width-Size)div 2,(Box.Height-Size)div 2,
-   FBrandIcon,Size,Size,0,0,DI_NORMAL);
+ Scale:=Math.Min(Box.Width/FBrandWordmark.Width,Box.Height/FBrandWordmark.Height);
+ W:=Math.Max(1,Round(FBrandWordmark.Width*Scale));H:=Math.Max(1,Round(FBrandWordmark.Height*Scale));
+ X:=(Box.Width-W)div 2;Y:=(Box.Height-H)div 2;
+ Box.Canvas.StretchDraw(Types.Rect(X,Y,X+W,Y+H),FBrandWordmark);
 end;
 procedure TClockSettingsForm.MeasureNavigation(Control:TWinControl;Index:Integer;var AHeight:Integer);
 begin AHeight:=Scale96ToForm(32);if Index in[0,2,6]then Inc(AHeight,Scale96ToForm(23));if Index=9 then Inc(AHeight,Scale96ToForm(16));end;

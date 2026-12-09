@@ -1,4 +1,4 @@
-param([string]$Version = '1.1.4', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\Youtmd.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR,[switch]$UPX)
+param([string]$Version = '1.1.5', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\Youtmd.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR,[switch]$UPX)
 $ErrorActionPreference = 'Stop'
 if ($Lite -and $FullRuntime) { throw 'Choose Lite or FullRuntime, not both.' }
 if ($NoOCR -and $FullRuntime) { throw 'Choose NoOCR or FullRuntime, not both.' }

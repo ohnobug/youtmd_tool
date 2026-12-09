@@ -1,4 +1,4 @@
-Youtmd 1.1.4 · Windows 10/11 x64 · 作者 ohnobug
+Youtmd 1.1.5 · Windows 10/11 x64 · 作者 ohnobug
 
 - 产品名统一为 Youtmd，窗口、托盘和共享页面采用红白 Y 图标；发行包运行 `Youtmd.exe`，已有配置和用户文件继续保留。
 - 修复观看网页失焦或切换后台后反控被主动取消的问题。普通焦点变化只释放按住的按键、鼠标；已授权控制通过 WebSocket Ping/Pong 保活，断线、超时和主机撤销仍会释放控制权。
