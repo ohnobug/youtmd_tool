@@ -17,3 +17,23 @@
 应用基线 `823a3bd5c4bba66ad15898c437fb701b5a1e2734`，日期标签 `checkpoint-2026-12-09-before-capture-frame-lifecycle` 已推送。发布前官网为 1.1.5：`/opt/youtmd/releases/20261209-1.1.5-f70478a/dist`，固定镜像 `caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0`。
 
 代码与线上恢复均保留截图、录像、GIF、共享文件、用户配置、历史下载、文章、图片、数据库与采集记录。本轮不执行数据回滚，也不终止用户正在运行的旧版本。
+
+## 已发布身份与恢复命令
+
+实际构建源码 `440a67fe0bf5636829806d634f315d2254744a2b`；清单和标签 `v1.1.6` 目标 `42f0c225a885d180b14300b70fd9d4228914b8b0`；官网内容 `661b6ea8c72bf2f415ffd13d8ee8c01e5c0d479b`。三资产实际字节和 SHA256 见 `release/manifest.json`，轻量包 12,117,497 字节，完整包 25,327,933 字节，模型 3,755,499 字节。
+
+官网目录 `/opt/youtmd/releases/20261209-1.1.6-661b6ea/dist`，容器 `5841048f47f79f66eb24381529710c91167f0fa39b72bbc6e711704f12a180ad` 为 healthy，镜像保持前述固定摘要。116 项静态与 261 项浏览器检查通过，三个 ZIP 从可信 HTTPS 完整流重算 SHA256 一致；外部 TLS、HEAD、Range、重定向、清单、旧版本保留和 404 共 16 项通过，其它容器与历史文件未改变。
+
+GitHub [v1.1.6](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.6) 于北京时间 18:25:21 公开且为 latest，Release ID `475007795`，非草稿 / 预发布；[Windows 发布工作流 48280874697](https://github.com/ohnobug/youtmd_tool/actions/runs/48280874697) 成功。四附件均已上传后回读验证，三个 ZIP 的公开 digest、size 与官网清单逐项一致。
+
+仅撤销本轮功能和版本代码的命令：`git revert --no-edit 440a67fe0bf5636829806d634f315d2254744a2b`。此命令不切换线上下载，不撤销其它任务代码或用户数据；重新发布回退版前需更新发行身份。线上恢复优先复用已验证的 1.1.5 包和发布前快照，先确认没有需要保留的后续发布，再执行：
+
+```sh
+cd /opt/youtmd
+cp operations/20261209-before-1.1.6/site.env .env
+cp operations/20261209-before-1.1.6/compose.yaml compose.yaml
+cp operations/20261209-before-1.1.6/Caddyfile Caddyfile
+docker compose up -d --wait
+```
+
+证据在官网仓库 `artifacts/live-verification-1.1.6.json`、`server-https-stream-1.1.6.json`、`github-1.1.6.json`，以及服务器 `operations/release-1.1.6.*`。隔离构建和测试日志保存在 `C:\Users\22815\.codex\worktrees\capture-frame-lifecycle\OffWorkCountdown\lib\frame-lifecycle`。
