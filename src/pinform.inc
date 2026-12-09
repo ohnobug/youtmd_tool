@@ -549,7 +549,10 @@ begin
   if FOCR.Visible then begin FOCR.CopyText;Exit;end;
   if FResizing then EndResize;
   FMovePending:=False;if GetCaptureControl=FPicture then SetCaptureControl(nil);
-  if Assigned(FHandler) then FHandler(caCopy,FEditor.Bitmap) else Clipboard.Assign(FEditor.Bitmap);
+  try
+    if Assigned(FHandler) then FHandler(caCopy,FEditor.Bitmap) else Clipboard.Assign(FEditor.Bitmap);
+  except on E:Exception do begin ShowCopyFeedback(Self,False,NativeExceptionMessage(E));Exit;end;end;
+  ShowCopyFeedback(Self,True);
   CompleteCapture(caCopy);
   if FEditing then Close;
 end;

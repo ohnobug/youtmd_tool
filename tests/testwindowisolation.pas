@@ -8,7 +8,13 @@ function TestDesktopWidgetsMatch:Boolean;
 function TestDesktopWidgetCount:Integer;
 function TestApplicationWindowIsolated:Boolean;
 implementation
-uses Forms,Windows,Classes,SysUtils,DesktopServices,WidgetModel,AppConfig,ToolsConfig;
+uses Forms,Windows,Classes,SysUtils,DesktopServices,WidgetModel,AppConfig,ToolsConfig,CopyFeedback;
+type TTestCopyFeedback=class
+ procedure Ignore(const Event:TCopyFeedbackEvent);
+end;
+var TestCopyFeedback:TTestCopyFeedback;
+procedure TTestCopyFeedback.Ignore(const Event:TCopyFeedbackEvent);
+begin end;
 var TestHost:HWND;TestProfile:UnicodeString;TestConfigPath:string;TestProfileBound:Boolean;
 function LocalAppDataValue:UnicodeString;
 var N:DWORD;
@@ -83,7 +89,11 @@ begin
   end;
   Result:=TestDesktopWidgetCount=EnabledCount;
 end;
+initialization
+  TestCopyFeedback:=TTestCopyFeedback.Create;
+  SetCopyFeedbackSink(@TestCopyFeedback.Ignore);
 finalization
+  SetCopyFeedbackSink(nil);TestCopyFeedback.Free;
   if TestHost<>0 then begin
     try StopTestDesktopServices;
     finally DestroyWindow(TestHost);TestHost:=0;end;

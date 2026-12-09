@@ -1,7 +1,7 @@
 program CapturePinFlowTests;
 {$mode objfpc}{$H+}{$codepage utf8}
 uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,StdCtrls,
- ExtCtrls,Buttons,Menus,ScreenSelector;
+ ExtCtrls,Buttons,Menus,ScreenSelector,TestWindowIsolation,CopyFeedback;
 
 type
  TSelectorFixture=class(TScreenSelector)
@@ -10,8 +10,9 @@ type
    function ShowModal:Integer;override;
  end;
  TCommands=class
-   Count:Integer;Action:TCaptureAction;Pixel:TColor;ImageWidth:Integer;
+   Count,Notices:Integer;Action:TCaptureAction;Pixel:TColor;ImageWidth:Integer;FailCopy,LastSuccess:Boolean;
    procedure Receive(A:TCaptureAction;Image:TBitmap);
+   procedure Feedback(const Event:TCopyFeedbackEvent);
  end;
 
 var Source,Image:TBitmap;Selector:TSelectorFixture;Commands:TCommands;
@@ -23,7 +24,12 @@ procedure Check(OK:Boolean;const Text:string);
 begin Inc(Checks);if not OK then raise Exception.Create('FAIL '+Text);WriteLn('PASS ',Text);end;
 
 procedure TCommands.Receive(A:TCaptureAction;Image:TBitmap);
-begin Inc(Count);Action:=A;Pixel:=Image.Canvas.Pixels[30,30];ImageWidth:=Image.Width;end;
+begin
+ if(A=caCopy)and FailCopy then raise Exception.Create('mock clipboard unavailable');
+ Inc(Count);Action:=A;Pixel:=Image.Canvas.Pixels[30,30];ImageWidth:=Image.Width;
+end;
+procedure TCommands.Feedback(const Event:TCopyFeedbackEvent);
+begin Inc(Notices);LastSuccess:=Event.Success;end;
 
 function FindButton(Owner:TComponent;const Caption:string):TButton;
 var J:Integer;
@@ -89,7 +95,7 @@ end;
 
 begin
  try
-  Application.Initialize;Source:=TBitmap.Create;Commands:=TCommands.Create;
+  Application.Initialize;Source:=TBitmap.Create;Commands:=TCommands.Create;SetCopyFeedbackSink(@Commands.Feedback);
   try
    Source.SetSize(640,480);Source.Canvas.Brush.Color:=clWhite;Source.Canvas.FillRect(0,0,640,480);
    for I:=0 to 7 do begin
@@ -115,7 +121,14 @@ begin
    Check(Commands.Count=0,'temporary annotation and movement never commit a pin or run OCR');
    Picture.OnDblClick(Picture);
    Check((Commands.Count=1)and(Commands.Action=caCopy)and(Commands.Pixel=$00284DFF),'double click copies the annotated temporary image exactly once');
+   Check((Commands.Notices=1)and Commands.LastSuccess,'successful double click reports exactly one successful copy after the writer returns');
    CheckReleased;
+   OpenEditor;Commands.FailCopy:=True;K:=Commands.Notices;FindButton(Editor,'复制').Click;
+   Check((Commands.Count=0)and(Commands.Notices=K+1)and not Commands.LastSuccess,'a failed clipboard write reports one failure without a false success');
+   Application.ProcessMessages;
+   Check(IsWindow(EditorHandle)and ScreenshotEditingActive,'failed copying preserves the unfinished screenshot for retry');
+   Commands.FailCopy:=False;FindButton(Editor,'复制').Click;
+   Check((Commands.Count=1)and(Commands.Notices=K+2)and Commands.LastSuccess,'retry replaces copy failure with success exactly once');CheckReleased;
    OpenEditor;FindButton(Editor,'复制').Click;
    Check((Commands.Count=1)and(Commands.Action=caCopy),'temporary toolbar copy copies exactly once');CheckReleased;
    OpenEditor;FindMenu(Menu.Items,'复制图像').Click;
@@ -139,6 +152,6 @@ begin
    Check((Commands.Count=1)and(Commands.Action=caOcr)and IsWindow(EditorHandle),'OCR is explicit and keeps the temporary edit available');
    Key:=VK_ESCAPE;Editor.OnKeyDown(Editor,Key,[]);CheckReleased;
    WriteLn('PASS ',Checks,' explicit capture/pin flow checks');
-  finally Source.Free;Commands.Free;end;
+  finally SetCopyFeedbackSink(nil);Source.Free;Commands.Free;end;
  except on E:Exception do begin WriteLn(E.Message);Halt(1);end;end;
 end.

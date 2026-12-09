@@ -2,7 +2,7 @@ unit ScreenSelector;
 {$mode objfpc}{$H+}{$codepage utf8}
 interface
 uses AppLanguage, Classes, SysUtils, Math, Types, Windows, Forms, Controls, Graphics,
-  StdCtrls, ExtCtrls, LCLType, LCLIntf, Clipbrd, FPImage, IntfGraphics, PopupPlacement, DesktopHost,WindowCaptureTarget,fpjson;
+  StdCtrls, ExtCtrls, LCLType, LCLIntf, Clipbrd, FPImage, IntfGraphics, PopupPlacement, DesktopHost,WindowCaptureTarget,fpjson,CopyFeedback,NativeClipboardText;
 type
   TCaptureAction = (caNone, caCopy, caSave, caOcr, caPin, caRegion, caEdit, caOcrText);
   TOCRCaptureTarget=record Window:HWND;Instance,Revision:QWord;end;
@@ -64,7 +64,7 @@ procedure ShowScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreensh
 procedure EditScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;ShowNow:Boolean=True);overload;
 procedure EditScreenshotAt(Image:TBitmap; const Origin:TPoint; Handler:TScreenshotCommand;ShowNow:Boolean;DesktopSource:TBitmap;const DesktopOrigin:TPoint);overload;
 implementation
-uses LMessages, Buttons, Dialogs, Menus, ImageEditor, ImageShadow, PixelInspector, CaptureIcons,ActionShortcuts,ImageToolbarPlacement,V16Style,CaptureEditOverlay,AnnotationCursor,CaptureSelectionChrome,ScreenshotQRDialog,OCRTextLayer,I18nUI;
+uses LMessages, Buttons, Dialogs, Menus, ImageEditor, ImageShadow, PixelInspector, CaptureIcons,ActionShortcuts,ImageToolbarPlacement,V16Style,CaptureEditOverlay,AnnotationCursor,CaptureSelectionChrome,ScreenshotQRDialog,OCRTextLayer,I18nUI,NativeErrors;
 
 const CaptureToolbarWidth=456;CaptureToolbarHeight=112;
 type
@@ -427,7 +427,12 @@ begin
   FPointer:=P; FInspect:=InspectNow;
   if not FDragging and not FSelected then UpdateWindowTarget(P.X,P.Y);
   if FInspect and ShiftNow and not FShiftHeld then begin FHex:=not FHex; NeedsPaint:=True; end;
-  if FInspect and CopyNow and not FCopyHeld then Clipboard.AsText:=PixelColorText(FDesktop.Canvas.Pixels[P.X,P.Y],FHex);
+  if FInspect and CopyNow and not FCopyHeld then begin
+    try
+      WriteClipboardText(Handle,PixelColorText(FDesktop.Canvas.Pixels[P.X,P.Y],FHex));
+      ShowCopyFeedback(Self,True);
+    except on E:Exception do ShowCopyFeedback(Self,False,NativeExceptionMessage(E));end;
+  end;
   FShiftHeld:=ShiftNow; FCopyHeld:=CopyNow;
   if NeedsPaint then Invalidate;
 end;

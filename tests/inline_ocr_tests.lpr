@@ -2,11 +2,12 @@ program InlineOCRTests;
 {$mode objfpc}{$H+}{$codepage utf8}
 {$R ../app.res}
 uses Interfaces,Forms,Classes,SysUtils,Types,Windows,Graphics,Controls,StdCtrls,ExtCtrls,
- Buttons,Menus,fpjson,jsonparser,FPImage,IntfGraphics,OCRTextLayer,ScreenSelector,TestWindowIsolation;
+ Buttons,Menus,fpjson,jsonparser,FPImage,IntfGraphics,OCRTextLayer,ScreenSelector,TestWindowIsolation,CopyFeedback;
 type
  TLayer=class(TOCRTextLayer)
- public Written:string;
+ public Written:string;FailCopy,LastCopySuccess:Boolean;Notices:Integer;
    procedure Down(X,Y:Integer);procedure MoveTo(X,Y:Integer);procedure Up(X,Y:Integer);procedure DoubleClick;
+   procedure Feedback(const Event:TCopyFeedbackEvent);
  protected procedure WriteClipboard(const Value:string);override;
  end;
  TCommands=class
@@ -16,7 +17,7 @@ type
 var F,Editor:TForm;Layer:TLayer;Image,Render,Reference:TBitmap;Data:TJSONObject;
  Doc:TOCRTextDocument;Commands:TCommands;TextLayer:TOCRTextLayer;Button:TButton;Transform:TMenuItem;
  PPI,I,J,Checks,BaseForms:Integer;Key:Word;Before:TRect;Target,OldTarget:TOCRCaptureTarget;
- OldBase,Base,Expected:string;
+ OldBase,Base,Expected:string;PreviousSink:TCopyFeedbackSink;
 function PixelHash(Bitmap:TBitmap):QWord;
 var Pixels:TLazIntfImage;X,Y:Integer;C:TFPColor;
 begin
@@ -28,7 +29,10 @@ begin
 end;
 procedure Check(OK:Boolean;const S:string);
 begin Inc(Checks);if not OK then raise Exception.Create('FAIL '+S);WriteLn('PASS ',S);end;
-procedure TLayer.WriteClipboard(const Value:string);begin Written:=Value;end;
+procedure TLayer.WriteClipboard(const Value:string);
+begin if FailCopy then raise Exception.Create('mock clipboard busy');Written:=Value;end;
+procedure TLayer.Feedback(const Event:TCopyFeedbackEvent);
+begin Inc(Notices);LastCopySuccess:=Event.Success;end;
 procedure TLayer.Down(X,Y:Integer);begin MouseDown(mbLeft,[],X,Y);end;
 procedure TLayer.MoveTo(X,Y:Integer);begin MouseMove([ssLeft],X,Y);end;
 procedure TLayer.Up(X,Y:Integer);begin MouseUp(mbLeft,[],X,Y);end;
@@ -73,6 +77,7 @@ begin
     try
      F.BorderStyle:=bsNone;F.Position:=poDesigned;F.SetBounds(22000,22000,Scale(500),Scale(200));F.ShowInTaskbar:=stNever;
      Layer:=TLayer.Create(F);Layer.Parent:=F;Layer.Align:=alClient;Layer.LoadResult(Image,Data);
+     PreviousSink:=SetCopyFeedbackSink(@Layer.Feedback);
      F.HandleNeeded;SetWindowLongPtrW(F.Handle,GWL_EXSTYLE,(GetWindowLongPtrW(F.Handle,GWL_EXSTYLE)and not WS_EX_APPWINDOW)or WS_EX_NOACTIVATE or WS_EX_TOOLWINDOW);
      F.Visible:=True;ShowWindow(F.Handle,SW_SHOWNOACTIVATE);Application.ProcessMessages;HideTestApplicationWindow;
      Render.SetSize(Layer.Width,Layer.Height);Reference.SetSize(Layer.Width,Layer.Height);
@@ -82,6 +87,11 @@ begin
      Layer.Down(Scale(21),Scale(30));Layer.MoveTo(Scale(79),Scale(30));Layer.Up(Scale(79),Scale(30));
      Check(Layer.SelectedText='原位','native pointer drag selects characters at the original image coordinates at '+IntToStr(PPI));
      Layer.CopyText;Check(Layer.Written='原位','copy emits text through the clipboard abstraction');
+     Check((Layer.Notices=1)and Layer.LastCopySuccess,'OCR text copy reports success after the mocked clipboard writer');
+     Layer.FailCopy:=True;Layer.CopyText;
+     Check((Layer.Notices=2)and not Layer.LastCopySuccess and(Layer.SelectedText='原位'),'OCR copy failure reports failure and preserves selected text');
+     Layer.FailCopy:=False;Layer.CopyText;
+     Check((Layer.Notices=3)and Layer.LastCopySuccess,'OCR copy retry reports success');
      Layer.PaintTo(Render.Canvas,0,0);
      Check(Render.Canvas.Pixels[Scale(21),Scale(21)]<>Reference.Canvas.Pixels[Scale(21),Scale(21)],'selection tints original image pixels');
      Check((Render.Canvas.Pixels[Scale(21),Scale(21)]<>$E2904A)and(Render.Canvas.Pixels[Scale(21),Scale(21)]<>$DE763A),
@@ -107,7 +117,7 @@ begin
      Check(Image.Canvas.Pixels[450,180]=clNavy,'recognition and text selection never modify original screenshot pixels');
      Check(GetCapture<>Layer.Handle,'offscreen native text tests never capture the user mouse');
      Layer.Clear;Check(not Layer.Visible and(Layer.Document=nil),'returning to an empty layer releases result data');
-    finally F.Free;end;
+    finally SetCopyFeedbackSink(PreviousSink);F.Free;end;
    end;
    BaseForms:=Screen.FormCount;
    EditScreenshotAt(Image,Types.Point(-800,300),@Commands.Receive,False);

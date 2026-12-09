@@ -13,7 +13,7 @@ type
  end;
 procedure ShowShareQRCode(Owner:TComponent;const URL:string);
 implementation
-uses Math,Types,Clipbrd,V16Style,I18nUI;
+uses Math,Types,NativeClipboardText,CopyFeedback,NativeErrors,V16Style,I18nUI;
 constructor TShareQRForm.CreateForAddress(AOwner:TComponent;const URL:string);
 var Button:TV16Button;
 begin
@@ -37,7 +37,11 @@ begin
  C.Brush.Color:=clBlack;for Y:=0 to FCode.Size-1 do for X:=0 to FCode.Size-1 do if FCode.Modules[Y*FCode.Size+X]<>0 then
   C.FillRect(Types.Rect(CodeLeft+X*Step,CodeTop+Y*Step,CodeLeft+(X+1)*Step,CodeTop+(Y+1)*Step));
 end;
-procedure TShareQRForm.CopyURL(Sender:TObject);begin Clipboard.AsText:=FURL.Text;end;
+procedure TShareQRForm.CopyURL(Sender:TObject);
+begin
+ try WriteClipboardText(Handle,FURL.Text);ShowCopyFeedback(Self,True);
+ except on E:Exception do ShowCopyFeedback(Self,False,NativeExceptionMessage(E));end;
+end;
 procedure ShowShareQRCode(Owner:TComponent;const URL:string);
 var F:TShareQRForm;
 begin F:=TShareQRForm.CreateForAddress(Owner,URL);try F.ShowModal;finally F.Free;end;end;

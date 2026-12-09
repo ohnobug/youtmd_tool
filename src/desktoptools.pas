@@ -85,6 +85,8 @@ type
     procedure PresentOCRResult(UserInitiated:Boolean);
     procedure CompleteOCRResult(const Text:string);
     procedure WriteScreenshotClipboard(Image:TBitmap);virtual;
+    function CaptureRegionForClipboard(const Bounds:TRect):TBitmap;virtual;
+    procedure ReportCopy(Success:Boolean;const Detail:string='';Anchor:TControl=nil);virtual;
     function ChooseScreenshotPath(out Path:string):Boolean;virtual;
     function CreateWorkspace:TClockSettingsForm;virtual;
     procedure ExecuteGlobalAction(Action:TGlobalAction);virtual;
@@ -131,7 +133,7 @@ type
   end;
 const HK_CAPTURE=31001;HK_RECORD=31002;HK_LIVE=31003;HK_RECORD_STOP=31004;HK_RECORD_PAUSE=31005;HK_LIVE_STOP=31006;
 implementation
-uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics,ConfigStore,NativeErrors;
+uses DesktopHost, AppConfig, ShellAPI, DesktopServices,WinMediaFoundation,NativeShare,NativeClipboardText,LiveAddressUtils,I18nUI,AppDiagnostics,ConfigStore,NativeErrors,CopyFeedback;
 function NativeSetWindowDisplayAffinity(Wnd:HWND; Affinity:DWORD):BOOL;
   stdcall; external 'user32.dll' name 'SetWindowDisplayAffinity';
 procedure SavePNG(Image:TBitmap; const Path:string);
@@ -274,8 +276,11 @@ begin
      if Action in[caEdit,caOcr]then Selector.EditSelection(Image,@ScreenshotCommand,@FinishScreenshot,InteractiveSessionWindows,Action=caOcr)
      else if Action=caPin then begin FinishScreenshot(caPin,Image);ShowScreenshotAt(Image,Types.Point(R.Left,R.Top),@ScreenshotCommand,InteractiveSessionWindows);end
      else if Action<>caNone then begin
-       if Action=caCopy then FinishScreenshot(caCopy,Image);
-       ScreenshotCommand(Action,Image);
+       if Action=caCopy then begin
+        try
+         ScreenshotCommand(caCopy,Image);FinishScreenshot(caCopy,Image);ReportCopy(True);
+        except on E:Exception do ReportCopy(False,NativeExceptionMessage(E));end;
+       end else ScreenshotCommand(Action,Image);
      end;
     finally Image.Free;end;
    finally Selector.Free;FPreviousSelectorShow:=nil;end;
@@ -307,12 +312,27 @@ begin
       caOcrText:begin FOcrMemo.Text:=ScreenshotRecognizedText(Image);PresentOCRResult(True);end;
     end;
   except on E:Exception do begin
+    // The pin editor owns its one success/failure notification and must not
+    // archive or close an image whose actual clipboard write failed.
+    if Action=caCopy then raise;
     if Action=caOcr then FailScreenshotOCR(ScreenshotOCRTarget(Image));
     Notify(NativeExceptionMessage(E));
   end;end;
 end;
 procedure TDesktopTools.WriteScreenshotClipboard(Image:TBitmap);
 begin Clipboard.Assign(Image);end;
+function TDesktopTools.CaptureRegionForClipboard(const Bounds:TRect):TBitmap;
+begin Result:=CaptureRectangle(Bounds);end;
+procedure TDesktopTools.ReportCopy(Success:Boolean;const Detail:string;Anchor:TControl);
+begin
+ if not InteractiveSessionWindows then Exit;
+ if Anchor=nil then begin
+  if(FWorkspace<>nil)and FWorkspace.Visible then Anchor:=FWorkspace
+  else if(FLivePicker<>nil)and IsWindowVisible(FLivePicker.Toolbar.Handle)then Anchor:=FLivePicker.Toolbar
+  else Anchor:=FOwner;
+ end;
+ ShowCopyFeedback(Anchor,Success,Detail);
+end;
 function TDesktopTools.ChooseScreenshotPath(out Path:string):Boolean;
 var D:TSaveDialog;
 begin
@@ -522,7 +542,13 @@ begin
     end;
     rcFileList:ShowLibrary(nil);
     rcSettings:begin if not EnsureWorkspace then Exit;if IsLive then FWorkspace.SelectToolPage(4)else FWorkspace.SelectToolPage(3);FWorkspace.ShowRestored;WorkspacePageChanged(nil);end;
-    rcCopyRegion:begin Image:=CaptureRectangle(Picker.Region);if Image=nil then Exit;try Clipboard.Assign(Image);finally Image.Free;end;end;
+    rcCopyRegion:begin
+      try
+       Image:=CaptureRegionForClipboard(Picker.Region);
+       if Image=nil then begin ReportCopy(False,Tr('图片尺寸无效或过大。'),Picker.Toolbar);Exit;end;
+       try WriteScreenshotClipboard(Image);ReportCopy(True,'',Picker.Toolbar);finally Image.Free;end;
+      except on E:Exception do ReportCopy(False,NativeExceptionMessage(E),Picker.Toolbar);end;
+    end;
     rcHideWorkspace:begin if FWorkspace<>nil then FWorkspace.Hide;RegisterKeys;end;
   end;
 end;
@@ -793,7 +819,7 @@ begin
   if LivePublisherActive then Error:=Tr('直播观看地址尚未就绪，请在直播启动后重试')
   else Error:=Tr('所选网络接口当前不可用，请选择其他接口');
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(False,Error);
-  Notify(Tr('复制失败：')+Error);Exit;
+  ReportCopy(False,Error);Notify(Tr('复制失败：')+Error);Exit;
  end;
  Error:='';
  for I:=1 to 4 do begin
@@ -804,15 +830,20 @@ begin
  if Result then begin
   SyncLiveUI(FLivePageState,FLiveStatusText);
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(True);
+  ReportCopy(True);
  end else begin
   if FWorkspace<>nil then FWorkspace.ReportLiveCopyResult(False,Error);
+  ReportCopy(False,Error);
   Notify(Tr('复制失败：')+Error);
  end;
 end;
 procedure TDesktopTools.CopyURL(Sender:TObject);
 begin CopyLiveURL;end;
 procedure TDesktopTools.CopyText(Sender:TObject);
-begin Clipboard.AsText:=FOcrMemo.Text; end;
+begin
+ try WriteLiveClipboard(FOcrMemo.Text);ReportCopy(True,'',FOcrWindow);
+ except on E:Exception do ReportCopy(False,NativeExceptionMessage(E),FOcrWindow);end;
+end;
 procedure TDesktopTools.MoveBar(Sender:TObject; Button:TMouseButton; Shift:TShiftState; X,Y:Integer);
 var Form:TCustomForm;
 begin

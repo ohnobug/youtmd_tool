@@ -22,7 +22,7 @@ type
 function QRCodeWebURL(const Text:string):string;
 function ShowScreenshotQRCode(Owner:TComponent;Image:Graphics.TBitmap;ShowNow:Boolean=True):TQRCodeResultForm;
 implementation
-uses Windows,Math,Clipbrd,ShellAPI,ExtCtrls,V16Style,I18nUI;
+uses Windows,Math,NativeClipboardText,CopyFeedback,NativeErrors,ShellAPI,ExtCtrls,V16Style,I18nUI;
 type
  TQRDecodeThread=class(TThread)
  public
@@ -112,7 +112,11 @@ procedure TQRCodeResultForm.ResultSelectionChanged(Sender:TObject;User:Boolean);
 begin ChooseResult(Sender);end;
 procedure TQRCodeResultForm.CopyResult(Sender:TObject);
 var Index:Integer;
-begin Index:=FChoices.ItemIndex;if(Index>=0)and(Index<Length(FResults))then Clipboard.AsText:=string(FResults[Index].Text);end;
+begin
+ Index:=FChoices.ItemIndex;if(Index<0)or(Index>=Length(FResults))then Exit;
+ try WriteClipboardText(Handle,string(FResults[Index].Text));ShowCopyFeedback(Self,True);
+ except on E:Exception do ShowCopyFeedback(Self,False,NativeExceptionMessage(E));end;
+end;
 procedure TQRCodeResultForm.OpenResult(Sender:TObject);
 var Index:Integer;URL:string;WideURL:UnicodeString;
 begin

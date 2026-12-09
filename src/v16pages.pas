@@ -5,7 +5,7 @@ Unit V16Pages;
 Interface
 
 Uses AppLanguage, Classes,SysUtils,Math,Types,Windows,Forms,Controls,Graphics,StdCtrls,ExtCtrls,Spin,Dialogs,Clipbrd,
-WidgetModel,WidgetRenderer,WidgetManager,CursorThemes,NativeShare,DesktopServices,WorkClock,V16Style,V16ScrollBox,ShareQREncoder,NativeClipboardText,fpjson;
+WidgetModel,WidgetRenderer,WidgetManager,CursorThemes,NativeShare,DesktopServices,WorkClock,V16Style,V16ScrollBox,ShareQREncoder,NativeClipboardText,CopyFeedback,NativeErrors,fpjson;
 
 Type
   TNativePage = Class(TPanel)
@@ -399,8 +399,8 @@ End;
 Procedure TSharePage.CopyURL(Sender:TObject);
 Begin
   if FAddressDirty or FBindingDirty then begin ApplyAddress(nil);if FAddressDirty or FBindingDirty then Exit;end;
-  try WriteClipboardText(GetParentForm(Self).Handle,Services.Share.URL);FAddressError.Caption:='';FAddressError.Visible:=False;
-  except on E:Exception do begin FAddressError.Caption:=Tr('复制失败，请重试：')+E.Message;FAddressError.Visible:=True;end;end;
+  try WriteClipboardText(GetParentForm(Self).Handle,Services.Share.URL);FAddressError.Caption:='';FAddressError.Visible:=False;ShowCopyFeedback(Self,True);
+  except on E:Exception do begin FAddressError.Caption:=Tr('复制失败，请重试：')+NativeExceptionMessage(E);FAddressError.Visible:=True;ShowCopyFeedback(Self,False,NativeExceptionMessage(E));end;end;
 End;
 constructor TCursorPage.Create(AOwner:TComponent);
 var I:Integer;Scroll:TScrollBox;Card:TV16Card;RoleName:TLabel;

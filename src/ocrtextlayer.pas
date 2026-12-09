@@ -52,7 +52,7 @@ type
     property SelectionCaret:Integer read FCaret;
   end;
 implementation
-uses Clipbrd;
+uses NativeClipboardText,CopyFeedback,NativeErrors;
 function BlendTextSelection(DC:HDC;X,Y,W,H:Integer;Source:HDC;SX,SY,SW,SH:Integer;Blend:BLENDFUNCTION):BOOL;
   stdcall;external 'msimg32.dll' name 'AlphaBlend';
 
@@ -241,13 +241,16 @@ begin if FDocument<>nil then SetSelection(0,Length(FDocument.Text));end;
 function TOCRTextLayer.SelectedText:string;
 begin Result:='';if FDocument<>nil then Result:=FDocument.Slice(FAnchor,FCaret);end;
 procedure TOCRTextLayer.WriteClipboard(const Value:string);
-begin Clipboard.AsText:=Value;end;
+begin WriteClipboardText(Handle,Value);end;
 procedure TOCRTextLayer.CopyText(All:Boolean);
 var S:string;
 begin
   if FDocument=nil then Exit;
   if All or(FAnchor=FCaret)then S:=UTF8Encode(FDocument.Text)else S:=SelectedText;
-  if S<>''then WriteClipboard(S);
+  if S<>''then begin
+    try WriteClipboard(S);ShowCopyFeedback(Self,True);
+    except on E:Exception do ShowCopyFeedback(Self,False,NativeExceptionMessage(E));end;
+  end;
 end;
 function TOCRTextLayer.HandleSelectionKey(var Key:Word;Shift:TShiftState):Boolean;
 var Position,Anchor,LineStart,LineEnd,Column:Integer;
