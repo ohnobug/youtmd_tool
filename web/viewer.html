@@ -6,8 +6,10 @@
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#edf2ff;font:14px system-ui,"Microsoft YaHei UI",sans-serif;overflow:hidden}
 button,a{font:inherit}button,.dock-link{background:#23314d;color:#edf2ff;border:1px solid #455675;border-radius:9px;padding:10px 12px;cursor:pointer;min-height:42px;text-decoration:none}button:hover,.dock-link:hover{background:#2c3e60}button:focus-visible,a:focus-visible{outline:2px solid #9bb8ff;outline-offset:3px}button:disabled,[aria-disabled="true"]{opacity:.45;cursor:default}[hidden]{display:none!important}
-main{width:100vw;height:100vh;height:100dvh;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;background:#080c15}video{display:block;flex:none;width:auto;height:100%;margin-inline:auto;object-fit:contain;background:#080c15}.remote-active{cursor:crosshair;touch-action:none}
-:root:fullscreen main{overflow:hidden}:root:fullscreen video,video:fullscreen{width:100%;height:100%;margin:0;object-fit:contain}
+main{width:100vw;height:100vh;height:100dvh;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;background:#080c15}#desktopSurface{display:block;flex:none;width:auto;height:100%;margin-inline:auto;object-fit:contain;background:#080c15}.remote-active{cursor:crosshair;touch-action:none}
+:root:fullscreen main{overflow:hidden}:root:fullscreen #desktopSurface{width:100%;height:100%;margin:0;object-fit:contain}
+:root:-webkit-full-screen main{overflow:hidden}:root:-webkit-full-screen #desktopSurface{width:100%;height:100%;margin:0;object-fit:contain}
+.dock-hint{margin:0 2px 4px;color:#bdcbe5;font-size:12px;line-height:1.5}
 .playback-start{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;background:#3873ef;padding:12px 24px}
 .watch-status{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 12px;border-radius:10px;background:#101b32ce;max-width:calc(100vw - 90px);font-size:12px;pointer-events:none}.title{font-weight:600}.status{color:#bdcbe5}body[data-state="playing"] .status{color:#adc5ff}
 .viewer-dock{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));z-index:5}.floating-ball{display:grid;place-items:center;width:52px;height:52px;padding:0;border-radius:50%;border:1px solid #9ab7ff88;background:#3873ef;box-shadow:0 6px 22px #0006;touch-action:none;user-select:none;cursor:grab}.floating-ball:hover{background:#4b83fb}.floating-ball:active{cursor:grabbing}.floating-ball svg{width:24px;height:24px;pointer-events:none}.floating-ball[data-active="true"]{box-shadow:0 0 0 4px #82a5ff40,0 6px 22px #0006}
@@ -17,34 +19,39 @@ main{width:100vw;height:100vh;height:100dvh;display:flex;align-items:center;over
 </head>
 <body data-state="connecting">
 <header class="watch-status"><span class="title" data-i18n-text="桌面直播">桌面直播</span><span class="status" id="status" role="status" aria-live="polite" data-i18n-text="正在连接…">正在连接…</span></header>
-<main><video id="video" autoplay muted playsinline aria-label="桌面直播画面" data-i18n-aria-label="桌面直播画面"></video></main>
+<video id="video" autoplay muted playsinline hidden aria-hidden="true" tabindex="-1"></video>
+<main><canvas id="desktopSurface" role="img" aria-label="桌面直播画面" data-i18n-aria-label="桌面直播画面" data-i18n-text="桌面直播画面">桌面直播画面</canvas></main>
 <button id="startViewing" class="playback-start" type="button" hidden data-i18n-text="开始观看">开始观看</button>
 <aside id="viewerDock" class="viewer-dock" aria-label="直播工具" data-i18n-aria-label="直播工具">
 <button id="dockToggle" class="floating-ball" type="button" aria-label="打开直播工具" data-i18n-aria-label="打开直播工具" aria-controls="dockPanel" aria-expanded="false" title="直播工具 · 可拖动" data-i18n-title="直播工具 · 可拖动"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M8 9h8M8 12h5"/></svg></button>
 <section id="dockPanel" class="dock-panel" hidden><div class="dock-heading"><span data-i18n-text="直播工具">直播工具</span><span id="controlStatus" class="control-status" role="status" aria-live="polite" data-i18n-text="仅观看">仅观看</span></div>
-<div class="actions"><button id="retry" type="button" hidden data-i18n-text="重新连接">重新连接</button><button id="control" class="control-toggle" type="button" role="switch" disabled aria-checked="false" aria-label="控制桌面" data-i18n-aria-label="控制桌面"><span class="control-label" data-i18n-text="控制桌面">控制桌面</span><span class="switch-track" aria-hidden="true"></span></button><button id="textEntry" type="button" hidden data-i18n-text="输入 / 粘贴文字">输入 / 粘贴文字</button><button id="fileEntry" type="button" hidden data-i18n-text="粘贴文件">粘贴文件</button><a id="shareEntry" class="dock-link" role="link" aria-disabled="true" tabindex="-1" target="_blank" rel="noopener noreferrer" data-i18n-text="IM 文件传输">IM 文件传输</a><button id="fullscreen" type="button" data-i18n-text="进入全屏">进入全屏</button></div></section>
+<div class="actions"><button id="retry" type="button" hidden data-i18n-text="重新连接">重新连接</button><button id="control" class="control-toggle" type="button" role="switch" disabled aria-checked="false" aria-label="控制桌面" data-i18n-aria-label="控制桌面"><span class="control-label" data-i18n-text="控制桌面">控制桌面</span><span class="switch-track" aria-hidden="true"></span></button><button id="textEntry" type="button" hidden data-i18n-text="输入 / 粘贴文字">输入 / 粘贴文字</button><button id="fileEntry" type="button" hidden data-i18n-text="粘贴文件">粘贴文件</button><a id="shareEntry" class="dock-link" role="link" aria-disabled="true" aria-describedby="shareHint" tabindex="-1" target="_blank" rel="noopener noreferrer" data-i18n-text="IM 文件传输">IM 文件传输</a><p id="shareHint" class="dock-hint" data-i18n-text="请让对方在软件中开启“IM 文件共享”">请让对方在软件中开启“IM 文件共享”</p><button id="fullscreen" type="button" data-i18n-text="进入全屏">进入全屏</button></div></section>
 </aside>
 <form id="remoteComposer" class="composer" hidden><textarea id="remoteText" aria-label="发送到远程电脑的文字" data-i18n-aria-label="发送到远程电脑的文字" placeholder="输入或长按粘贴文字" data-i18n-placeholder="输入或长按粘贴文字" maxlength="512" rows="2" autocomplete="off"></textarea><button type="submit" data-i18n-text="发送">发送</button></form>
 <input id="remoteFiles" type="file" multiple hidden><div id="fileTransfer" class="file-transfer" hidden><span id="fileProgress" role="status" aria-live="polite"></span><button id="fileCancel" type="button" data-i18n-text="取消">取消</button></div>
 <script src="viewer-i18n.js"></script>
 <script>DesktopViewerI18n.applyStatic();</script>
 <script src="reader.js"></script>
+<script src="newviewer-canvas.js"></script>
 <script src="viewer-dock.js"></script>
 <script src="remote-files.js"></script>
 <script src="control.js"></script>
 <script>
 "use strict";
-const video=document.getElementById("video"),status=document.getElementById("status"),retry=document.getElementById("retry"),fullscreen=document.getElementById("fullscreen"),startViewing=document.getElementById("startViewing");
+const video=document.getElementById("video"),surface=document.getElementById("desktopSurface"),status=document.getElementById("status"),retry=document.getElementById("retry"),fullscreen=document.getElementById("fullscreen"),startViewing=document.getElementById("startViewing");
 let reader;
-const dock=new DesktopViewerDock(document.getElementById("viewerDock"));
-const remote=new DesktopRemoteControl({video,button:document.getElementById("control"),textButton:document.getElementById("textEntry"),composer:document.getElementById("remoteComposer"),textInput:document.getElementById("remoteText"),status:document.getElementById("controlStatus"),fileButton:document.getElementById("fileEntry"),fileInput:document.getElementById("remoteFiles"),filePanel:document.getElementById("fileTransfer"),fileProgress:document.getElementById("fileProgress"),fileCancel:document.getElementById("fileCancel"),shareLink:document.getElementById("shareEntry"),ball:document.getElementById("dockToggle"),onOverlay:()=>dock.toggle(false)});
 const setState=(state,text)=>{document.body.dataset.state=state;status.textContent=DesktopViewerI18n.t(text);};
+const canvasViewer=(()=>{try{return new DesktopCanvasViewer({video,canvas:surface,onError:()=>{retry.hidden=false;setState("error","当前浏览器无法绘制直播画面。");}});}catch{retry.hidden=false;setState("error","当前浏览器无法绘制直播画面。");return null;}})();
+window.desktopCanvasViewer=canvasViewer;
+const dock=new DesktopViewerDock(document.getElementById("viewerDock"));
+const remote=new DesktopRemoteControl({video:surface,button:document.getElementById("control"),textButton:document.getElementById("textEntry"),composer:document.getElementById("remoteComposer"),textInput:document.getElementById("remoteText"),status:document.getElementById("controlStatus"),fileButton:document.getElementById("fileEntry"),fileInput:document.getElementById("remoteFiles"),filePanel:document.getElementById("fileTransfer"),fileProgress:document.getElementById("fileProgress"),fileCancel:document.getElementById("fileCancel"),shareLink:document.getElementById("shareEntry"),shareHint:document.getElementById("shareHint"),ball:document.getElementById("dockToggle"),onOverlay:()=>dock.toggle(false)});
 const showPlaybackAction=()=>{if(!video.srcObject||!video.paused)return;startViewing.hidden=false;setState("waiting","点击“开始观看”继续观看。");};
 function connect(){
+  if(!canvasViewer)return;
   try{
     reader=new DesktopWHEPReader({url:DesktopWHEPReader.endpointFromPage(location.href),isPlaybackBlocked:()=>!startViewing.hidden,
       onState:(state,detail)=>{
-        if(state==="connecting"){retry.hidden=true;startViewing.hidden=true;video.srcObject=null;setState(state,"正在连接…");}
+        if(state==="connecting"){retry.hidden=true;startViewing.hidden=true;canvasViewer.clear();video.srcObject=null;setState(state,"正在连接…");}
         else if(state==="connected"){if(video.readyState<2)setState(state,"正在接收画面…");}
         else if(state==="reconnecting"||state==="retrying")setState(state,detail||"连接中断，正在重新连接…");
         else if(state==="error"){retry.hidden=false;setState(state,detail);}
@@ -61,12 +68,14 @@ function connect(){
 video.addEventListener("playing",()=>{startViewing.hidden=true;setState("playing","直播中");});
 startViewing.addEventListener("click",()=>{video.play().catch(showPlaybackAction);});
 video.addEventListener("pause",()=>{if(video.paused&&video.srcObject)showPlaybackAction();});
-retry.addEventListener("click",()=>{reader?reader.retry():connect();});
-fullscreen.disabled=!video.requestFullscreen&&!video.webkitEnterFullscreen;
-const fullscreenLabel=()=>{fullscreen.textContent=DesktopViewerI18n.t(document.fullscreenElement||video.webkitDisplayingFullscreen?"退出全屏":"进入全屏");dock.layoutPanel();};
-document.addEventListener("fullscreenchange",fullscreenLabel);video.addEventListener("webkitbeginfullscreen",fullscreenLabel);video.addEventListener("webkitendfullscreen",fullscreenLabel);
-fullscreen.addEventListener("click",async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(video.webkitDisplayingFullscreen)video.webkitExitFullscreen?.();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else video.webkitEnterFullscreen?.();}catch{setState("waiting","暂时无法切换全屏，请重试。");}});
-window.addEventListener("pagehide",()=>{remote.close();reader?.close();video.srcObject=null;});
+retry.addEventListener("click",()=>{if(!canvasViewer){location.reload();return;}reader?reader.retry():connect();});
+const fullscreenRoot=document.documentElement,requestFullscreen=fullscreenRoot.requestFullscreen||fullscreenRoot.webkitRequestFullscreen;
+const isFullscreen=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+fullscreen.disabled=!requestFullscreen;if(fullscreen.disabled)fullscreen.title=DesktopViewerI18n.t("当前浏览器不支持全屏。");
+const fullscreenLabel=()=>{fullscreen.textContent=DesktopViewerI18n.t(isFullscreen()?"退出全屏":"进入全屏");dock.layoutPanel();};
+document.addEventListener("fullscreenchange",fullscreenLabel);document.addEventListener("webkitfullscreenchange",fullscreenLabel);
+fullscreen.addEventListener("click",async()=>{try{if(isFullscreen())await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else if(requestFullscreen)await requestFullscreen.call(fullscreenRoot);}catch{setState("waiting","暂时无法切换全屏，请重试。");}});
+window.addEventListener("pagehide",()=>{canvasViewer?.close();remote.close();reader?.close();video.srcObject=null;});
 window.addEventListener("pageshow",event=>{if(event.persisted){location.reload();}});
 connect();
 </script>

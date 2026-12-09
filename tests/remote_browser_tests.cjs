@@ -18,7 +18,7 @@ const root=path.resolve(__dirname,".."),{chromium}=require(path.join(root,"lib/r
   await page.waitForFunction(()=>!document.getElementById("control").disabled);if(await page.locator("#dockPanel").isHidden())await page.click("#dockToggle");await page.click("#control");await page.waitForFunction(()=>document.getElementById("control").getAttribute("aria-checked")==="true");
   const second=await page.evaluate(()=>new Promise((resolve,reject)=>{const ws=new WebSocket(new URL("control",location.href));let sent=false;ws.onmessage=e=>{const s=JSON.parse(e.data);if(!sent){sent=true;ws.send(JSON.stringify({type:"claim"}));}else{ws.close();resolve(s);}};ws.onerror=()=>reject(Error("second connection"));}));
   assert.equal(second.busy,true);assert.equal(second.owned,false);
-  const r=await page.locator("#video").boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);await page.keyboard.type("Hi");await page.keyboard.press("Control+a");await page.mouse.wheel(0,120);
+  const r=await page.locator("#desktopSurface").boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);await page.keyboard.type("Hi");await page.keyboard.press("Control+a");await page.mouse.wheel(0,120);
   if(await page.locator("#dockPanel").isHidden())await page.click("#dockToggle");await page.click("#textEntry");await page.fill("#remoteText","中文输入");await page.locator("#remoteComposer button").click();
   await page.waitForTimeout(200);
   assert.ok(events.some(e=>e.kind===0&&Math.abs(e.x+500)<=2&&Math.abs(e.y-600)<=2),"center maps to the stream on a monitor with negative x");
@@ -26,7 +26,16 @@ const root=path.resolve(__dirname,".."),{chromium}=require(path.join(root,"lib/r
   assert.ok(events.some(e=>e.kind===2&&e.value<0),"wheel direction");
   assert.ok(events.some(e=>e.kind===3&&e.value===162&&e.down)&&events.some(e=>e.kind===3&&e.value===162&&!e.down),"keyboard modifier lifecycle");
   assert.ok(events.some(e=>e.kind===4&&e.text==="中文输入"),"browser text composer preserves Chinese: "+JSON.stringify(events.filter(e=>e.kind===4)));
-  await page.click("#video");await page.keyboard.down("Control");child.stdin.write("disable\n");
+  await page.click("#desktopSurface");await page.keyboard.down("Control");
+  await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+  await page.waitForTimeout(1200);
+  assert.equal(await page.evaluate(()=>remote.owned),true,"temporary blur must preserve native ownership");
+  assert.ok(events.some(e=>e.kind===3&&e.value===162&&!e.down),"blur releases held modifiers without revoking control");
+  await page.keyboard.up("Control");
+  await page.evaluate(()=>clearInterval(remote.heartbeat));
+  await page.waitForTimeout(9500);
+  assert.equal(await page.evaluate(()=>remote.owned),true,"automatic browser Pongs preserve control when JavaScript heartbeat is throttled");
+  await page.click("#desktopSurface");await page.keyboard.down("Control");child.stdin.write("disable\n");
   await page.waitForFunction(()=>document.getElementById("control").disabled);assert.ok(events.some(e=>e.kind===3&&e.value===162&&!e.down),"host revocation releases modifiers");
   child.stdin.write("enable\n");await page.waitForFunction(()=>!document.getElementById("control").disabled);if(await page.locator("#dockPanel").isHidden())await page.click("#dockToggle");await page.click("#control");await page.waitForFunction(()=>document.getElementById("control").getAttribute("aria-checked")==="true");
   child.stdin.write("stop\n");await page.waitForFunction(()=>document.getElementById("control").disabled);

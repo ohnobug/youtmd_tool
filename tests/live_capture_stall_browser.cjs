@@ -25,16 +25,20 @@ async function sample(page) {
     const inbound = [...(await pc.getStats()).values()].find(item =>
       item.type === 'inbound-rtp' && (item.kind === 'video' || item.mediaType === 'video'));
     const video = document.getElementById('video');
+    const surface = document.getElementById('desktopSurface');
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 16;
     const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (video.readyState >= 2) context.drawImage(video, 0, 0, 16, 16);
+    if (video.readyState >= 2) context.drawImage(surface || video, 0, 0, 16, 16);
     const data = context.getImageData(0, 0, 16, 16).data;
     let mean = 0;
     for (let index = 0; index < data.length; index += 4) mean += data[index] / 256;
     return { peers: window.fixturePeers.length, connected: pc.connectionState,
       frames: inbound?.framesDecoded || 0, mean, state: document.body.dataset.state,
-      status: document.getElementById('status').textContent };
+      status: document.getElementById('status').textContent,
+      ...(surface ? {drawCount:window.desktopCanvasViewer.drawCount,
+        surfaceWidth:surface.width,surfaceHeight:surface.height,
+        decoderHidden:getComputedStyle(video).display === 'none'} : {}) };
   });
 }
 
@@ -67,6 +71,12 @@ async function sample(page) {
     await page.waitForTimeout(2500);
     const started = await sample(page);
     assert.equal(started.connected, 'connected');
+    if ('drawCount' in started) {
+      assert.ok(started.drawCount > 0);
+      assert.equal(started.surfaceWidth, 1920);
+      assert.equal(started.surfaceHeight, 1032);
+      assert.equal(started.decoderHidden, true);
+    }
     fs.writeFileSync(pauseFile, 'pause only access-unit transmission');
     await page.waitForTimeout(3500);
     const stalled = await sample(page);
@@ -108,6 +118,12 @@ async function sample(page) {
     assert.ok(Math.max(...means) - Math.min(...means) > 20, 'Actual decoded moving pixels did not recover');
     assert.ok(recovered.frames > 5);
     if (mode === 'current') assert.ok(recovered.peers >= 2, 'A new receiver must be negotiated');
+    if ('drawCount' in recovered) {
+      assert.ok(recovered.drawCount > stalled.drawCount + 5, 'Canvas did not resume its render cycle');
+      assert.equal(recovered.surfaceWidth, 1920);
+      assert.equal(recovered.surfaceHeight, 1032);
+      assert.equal(recovered.decoderHidden, true);
+    }
     assert.deepEqual(errors, []);
     console.log('PASS resumed moving pixels in actual viewer', JSON.stringify({ mode, ...recovered, means }));
     await page.goto('about:blank'); // actual pagehide must release its WHEP lease.

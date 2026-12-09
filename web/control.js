@@ -3,7 +3,7 @@
   "use strict";
   const t = (source, values = {}) => global.DesktopViewerI18n?.t(source, values) ?? source.replace(/\{(\w+)\}/g, (match, key) => values[key] === undefined ? match : String(values[key]));
   function videoPoint(video, event, clamp = false) {
-    const r = video.getBoundingClientRect(), w = video.videoWidth, h = video.videoHeight;
+    const r = video.getBoundingClientRect(), w = video.videoWidth || video.width, h = video.videoHeight || video.height;
     if (!w || !h || !r.width || !r.height) return null;
     const scale = Math.min(r.width / w, r.height / h), cw = w * scale, ch = h * scale;
     const x = (event.clientX - r.left - (r.width - cw) / 2) / cw;
@@ -12,8 +12,8 @@
     return {x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y))};
   }
   class DesktopRemoteControl {
-    constructor({video, button, textButton, composer, textInput, status, fileButton, fileInput, filePanel, fileProgress, fileCancel, shareLink, ball, onOverlay, location = global.location, WebSocketClass = global.WebSocket}) {
-      Object.assign(this, {video, button, textButton, composer, textInput, status, fileButton, fileInput, filePanel, fileProgress, fileCancel, shareLink, ball, onOverlay, location, WebSocketClass});
+    constructor({video, button, textButton, composer, textInput, status, fileButton, fileInput, filePanel, fileProgress, fileCancel, shareLink, shareHint, ball, onOverlay, location = global.location, WebSocketClass = global.WebSocket}) {
+      Object.assign(this, {video, button, textButton, composer, textInput, status, fileButton, fileInput, filePanel, fileProgress, fileCancel, shareLink, shareHint, ball, onOverlay, location, WebSocketClass});
       this.owned = false; this.pressed = new Set(); this.move = null;
       this.allowed = false; this.pasteAllowed = false;
       button.addEventListener("click", () => {
@@ -58,7 +58,7 @@
         event.preventDefault(); this.flushMove(); this.send({type: "button", ...p, button: event.button, down: false});
         if (video.hasPointerCapture?.(event.pointerId)) video.releasePointerCapture(event.pointerId);
       });
-      video.addEventListener("pointercancel", () => this.reset());
+      video.addEventListener("pointercancel", () => this.suspend());
       video.addEventListener("contextmenu", event => {if (this.owned) event.preventDefault();});
       video.addEventListener("wheel", event => {
         if (!this.owned || !event.deltaY) return; event.preventDefault(); this.flushMove();
@@ -75,9 +75,9 @@
       global.addEventListener("keyup", event => {
         if (this.owned && this.pressed.delete(event.code)) {event.preventDefault(); this.send({type: "key", code: event.code, down: false});}
       });
-      global.addEventListener("blur", () => {if (this.choosingFiles) this.releaseKeys(); else this.reset();});
+      global.addEventListener("blur", () => this.suspend());
       global.addEventListener("focus", () => {this.choosingFiles = false;});
-      global.document?.addEventListener("visibilitychange", () => {if (global.document.hidden) {if (this.choosingFiles) this.releaseKeys(); else this.reset();}});
+      global.document?.addEventListener("visibilitychange", () => {if (global.document.hidden) this.suspend();});
       this.ticker = global.setInterval(() => this.flushMove(), 33);
       this.heartbeat = global.setInterval(() => this.send({type: "heartbeat"}), 2000);
       this.connect();
@@ -115,7 +115,8 @@
         try {const u = new URL(value.shareURL); if (value.shareAvailable && ["http:", "https:"].includes(u.protocol) && !u.username && !u.password && !u.hash) destination = u.href;} catch {}
         this.shareLink.setAttribute("aria-disabled", String(!destination)); this.shareLink.tabIndex = destination ? 0 : -1;
         if (destination) this.shareLink.href = destination; else this.shareLink.removeAttribute("href");
-        this.shareLink.title = t(destination ? "打开 IM 文件传输" : "电脑尚未开启 IM 文件共享");
+        this.shareLink.title = t(destination ? "打开 IM 文件传输" : "请让对方在软件中开启“IM 文件共享”");
+        if (this.shareHint) {this.shareHint.hidden = Boolean(destination);this.shareHint.textContent = t("请让对方在软件中开启“IM 文件共享”");}
       }
       this.status.textContent = t(this.owned ? "正在控制 · 点击画面操作" : value.allowed ? "可申请控制" : "仅观看");
       if (!this.owned) {this.move = null; this.pressed.clear(); this.composer.hidden = true;}
@@ -127,6 +128,7 @@
     }
     flushMove() {if (this.owned && this.move) {this.send(this.move); this.move = null;}}
     releaseKeys() {for (const code of this.pressed) this.send({type: "key", code, down: false}); this.pressed.clear();}
+    suspend() {this.move = null;this.pressed.clear();if(this.owned)this.send({type:"suspend"});}
     updateFileButton() {if (!this.fileButton) return; this.fileButton.hidden = !this.owned; this.fileButton.disabled = !this.pasteAllowed || Boolean(this.files?.active); this.fileButton.title = t(this.pasteAllowed ? "选择文件或在画面上粘贴文件" : "请先在电脑端开启“允许粘贴文件”");}
     async uploadFiles(selected) {
       if (!selected.length || !this.files) return;

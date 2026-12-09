@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip=[IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Archive).Path)
 try{
  $paths=@($zip.Entries | Where-Object Name | ForEach-Object {$_.FullName.Replace('\','/')})
- foreach($required in @('妮挺萌哒.exe','DesktopLive.dll','portable.ini','runtime/live/srs.exe','runtime/live/SRS-LICENSE.txt','runtime/qr/QRCodeNative.dll','web/viewer.html','web/reader.js','web/viewer-i18n.js','web/control.js')){
+ foreach($required in @('妮挺萌哒.exe','DesktopLive.dll','portable.ini','runtime/live/srs.exe','runtime/live/SRS-LICENSE.txt','runtime/qr/QRCodeNative.dll','web/viewer.html','web/reader.js','web/viewer-i18n.js','web/control.js','web/newviewer-canvas.js')){
   if($required -cnotin $paths){throw "Missing required offline component: $required"}
  }
  if($paths | Where-Object {$_ -match '^(data|recordings|screenshots|sessions|share_data)/'}){throw 'Personal data must not be packaged'}

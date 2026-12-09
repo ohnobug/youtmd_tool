@@ -106,7 +106,7 @@ equal(typeof commonJS.t, "function", "normal Node require export");
 // viewer's user-facing HTML/JS must have a translation, except the two old template
 // expressions which the caller replaces with explicit data placeholders.
 const known = new Set(rows.map(row => row[0]));
-for (const name of ["viewer.html", "control.js", "viewer-dock.js", "reader.js"]) {
+for (const name of ["viewer.html", "control.js", "viewer-dock.js", "reader.js", "newviewer-canvas.js"]) {
   const text = fs.readFileSync(path.join(__dirname, "../web", name), "utf8");
   // Tokenize every quoted string first, including those without Han characters,
   // so a closing quote cannot be mistaken for the start of the next string.

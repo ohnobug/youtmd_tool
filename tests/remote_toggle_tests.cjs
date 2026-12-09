@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const globalEvents = new EventTarget();
 global.addEventListener = globalEvents.addEventListener.bind(globalEvents);
+global.document=new EventTarget();global.document.hidden=false;
 class Element extends EventTarget {
   constructor() { super(); this.hidden = false; this.value = ""; this.attributes = {}; this.classList = {toggle() {}}; }
   setAttribute(k, v) { this.attributes[k] = v; }
@@ -31,6 +32,15 @@ try {
   remote.applyStatus({allowed: true, owned: true});
   assert.equal(button.attributes["aria-checked"], "true"); assert.match(button.label.textContent, /开/);
   assert.equal(video.controls, false); assert.equal(textButton.hidden, false);
+  remote.pressed.add("ControlLeft");remote.move={type:"move",x:.5,y:.5};
+  globalEvents.dispatchEvent(new Event("blur"));
+  assert.deepEqual(remote.socket.sent.at(-1),{type:"suspend"});
+  assert.equal(remote.owned,true);assert.equal(remote.pressed.size,0);assert.equal(remote.move,null);
+  global.document.hidden=true;global.document.dispatchEvent(new Event("visibilitychange"));
+  assert.deepEqual(remote.socket.sent.at(-1),{type:"suspend"});assert.equal(remote.owned,true);
+  video.dispatchEvent(new Event("pointercancel"));assert.equal(remote.owned,true);
+  assert.ok(!remote.socket.sent.some(v=>v.type==="reset"),"ordinary focus or pointer loss never relinquishes ownership");
+  global.document.hidden=false;
   button.dispatchEvent(new Event("click")); assert.deepEqual(remote.socket.sent.at(-1), {type: "release"});
   remote.applyStatus({allowed: true, busy: true, owned: false});
   assert.equal(button.disabled, true); assert.match(button.label.textContent, /其他设备/);

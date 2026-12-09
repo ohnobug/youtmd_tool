@@ -294,6 +294,27 @@ class ChildJob:
             self.handle = None
 
 
+def test_port_owners(port):
+    """Failure diagnostics are restricted to this fixture's own public port."""
+    class Row(C.Structure):
+        _fields_ = [("state", W.DWORD), ("local_address", W.DWORD), ("local_port", W.DWORD),
+                    ("remote_address", W.DWORD), ("remote_port", W.DWORD), ("pid", W.DWORD)]
+    api = C.WinDLL("iphlpapi")
+    api.GetExtendedTcpTable.argtypes = [W.LPVOID, C.POINTER(W.DWORD), W.BOOL, W.ULONG, C.c_int, W.ULONG]
+    size = W.DWORD()
+    api.GetExtendedTcpTable(None, C.byref(size), False, socket.AF_INET, 5, 0)
+    buffer = C.create_string_buffer(size.value)
+    if api.GetExtendedTcpTable(buffer, C.byref(size), False, socket.AF_INET, 5, 0) != 0:
+        return [{"diagnostic": "TCP table unavailable"}]
+    count = C.cast(buffer, C.POINTER(W.DWORD))[0]
+    rows = []
+    for index in range(count):
+        row = Row.from_buffer(buffer, C.sizeof(W.DWORD) + index * C.sizeof(Row))
+        if socket.ntohs(row.local_port & 0xffff) == port:
+            rows.append({"state": row.state, "pid": row.pid, "fixturePID": os.getpid()})
+    return rows
+
+
 async def run(base, dll_path, args):
     pattern = None
     child = None
@@ -346,6 +367,8 @@ async def run(base, dll_path, args):
         job = ChildJob()
         browser_args = [str(ROOT / "tests/live_capture_pipeline_browser.cjs"), url,
                         str(width), str(args.seconds // 5)]
+        if args.viewer_canvas:
+            browser_args.append("canvas")
         if args.stall_reader:
             browser_args = [str(ROOT / "tests/live_capture_stall_browser.cjs"), url,
                             str(pause_file), args.stall_reader, str(base / "reference-reader.js")]
@@ -384,7 +407,8 @@ async def run(base, dll_path, args):
             if port:
                 with socket.socket() as check:
                     check.settimeout(.5)
-                    assert check.connect_ex(("127.0.0.1", port)) != 0, "Owned listener survived stop"
+                    connected = check.connect_ex(("127.0.0.1", port)) == 0
+                    assert not connected, "Owned listener survived stop: " + repr(test_port_owners(port))
         finally:
             if pattern:
                 pattern.close()
@@ -399,6 +423,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--owned-window", action="store_true")
     parser.add_argument("--build-only", action="store_true")
+    parser.add_argument("--viewer-canvas", action="store_true",
+                        help="Use the actual Canvas viewer page and validate its rendered pixels")
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--fpc", type=Path, default=Path("D:/lazarus/fpc/3.2.2/bin/x86_64-win64/fpc.exe"))
     parser.add_argument("--node", type=Path, default=ROOT / "lib/analysis-tools/node-v24.23.0-win-x64/node.exe")
@@ -414,6 +440,7 @@ def main():
     base = ROOT / "lib/live-capture-pipeline" / ("run-" + str(os.getpid()) + "-" + str(time.time_ns()))
     base.mkdir(parents=True)
     if args.stall_reader:
+        assert not args.viewer_canvas, "Choose continuous Canvas or the dedicated sender-gap test"
         assert not args.owned_window, "The stall case deliberately uses only memory-DIB pixels"
         build_fixture.pause_packets = True
         if args.stall_reader == "baseline":

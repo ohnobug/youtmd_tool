@@ -173,6 +173,7 @@ begin
     // arbitrary filesystem paths. WHEP and session deletion remain below.
     if(FOwner.FWebRoot<>'')and(Method='GET')and((Path=FOwner.FPublicPath)or(Path=FOwner.FPublicPath+'index.html')or
       (Path=FOwner.FPublicPath+'reader.js')or(Path=FOwner.FPublicPath+'control.js')or
+      (Path=FOwner.FPublicPath+'newviewer-canvas.js')or
       (Path=FOwner.FPublicPath+'remote-files.js')or(Path=FOwner.FPublicPath+'viewer-dock.js')or
       (Path=FOwner.FPublicPath+'viewer-i18n.js'))then begin
       if(Path=FOwner.FPublicPath)or(Path=FOwner.FPublicPath+'index.html')then begin Line:='viewer.html';CT:='text/html';end
