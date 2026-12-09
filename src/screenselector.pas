@@ -529,7 +529,9 @@ var P:TPoint;
 begin
  P:=InspectorPointer;Dec(P.X,FBounds.Left);Dec(P.Y,FBounds.Top);
  P.X:=EnsureRange(P.X,0,FDesktop.Width-1);P.Y:=EnsureRange(P.Y,0,FDesktop.Height-1);
- if(P.X<>FPointer.X)or(P.Y<>FPointer.Y)then PointerMove(Self,[],P.X,P.Y);
+ // Native drag events own the anchor and selection geometry. Inspector
+ // samples can lag behind those events and must never rewrite an active drag.
+ if not FDragging and((P.X<>FPointer.X)or(P.Y<>FPointer.Y))then PointerMove(Self,[],P.X,P.Y);
  if not FDragging and not FSelected and((FLookupPointer.X<>P.X)or(FLookupPointer.Y<>P.Y))then begin
   UpdateWindowTarget(P.X,P.Y);FLookupPointer:=P;
  end;
