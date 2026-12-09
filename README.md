@@ -1,4 +1,4 @@
-# 妮挺萌哒 · 原生 Windows 桌面工具
+# Youtmd · 原生 Windows 桌面工具
 
 截屏、录屏、桌面直播、IM 文件共享、鼠标主题和桌面时钟，放在一个便携小工具里。当前版本 **1.1.3**，通过官网和 GitHub Releases 提供下载。软件源码仓库为 `youtmd_tool`。
 
@@ -12,11 +12,11 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 
 当前开发与测试更新统一在 `dev` 分支进行。
 
-第一次使用请看 **[妮挺萌哒图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
+第一次使用请看 **[Youtmd图文说明](docs/V16使用说明.md)**；ZIP 内打开 `Start-Here.html` 或 `docs/V16使用说明.html` 即可离线阅读。
 
 ## 下载 1.1.3
 
-软件通过官网和 [GitHub Release v1.1.2](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.3) 提供下载；源码在 `dev` 分支维护。
+软件通过官网和 [GitHub Release v1.1.3](https://github.com/ohnobug/youtmd_tool/releases/tag/v1.1.3) 提供下载；源码在 `dev` 分支维护。
 
 | 下载 | 内容 |
 | --- | --- |
@@ -24,7 +24,7 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 | [完整离线版](https://youtmd.com/downloads/youtmd-tool-1.1.3-windows-x64-ocr.zip) | 包含原生 OCR、INT8 权重和 SRS，不需要 Python 或 lighttpd。 |
 | [SHA256 校验文件](https://youtmd.com/downloads/SHA256SUMS.txt) | 对照同名 ZIP 的 SHA256，核对下载完整性。 |
 
-完整解压后运行 `妮挺萌哒.exe`，不要直接在压缩包中打开。
+公开版 1.1.3 仍沿用原 EXE 文件名；当前开发版 1.1.4-dev.2 统一为 `Youtmd.exe`，包含新的 Y 标志。完整解压后运行，不要直接在压缩包中打开。
 
 ## 使用
 
@@ -34,7 +34,7 @@ Windows 10/11 x64 的便携小工具，使用 Lazarus / Free Pascal、LCL 与 Ca
 
 1.1.0：OCR 模型采用逐通道 INT8 权重量化（激活仍为 FP32），约 15.4 → 4.3 MiB；主程序及支持的组件经 UPX 压缩，启用 CFG 的微软 DLL 保留原样。直播网页和 WebSocket 由 Free Pascal 原生服务提供。到**桌面直播 → 允许网页控制 → 保存**启用反控，观看端点击**控制桌面**后操作当前直播区域；同一时间仅一个观看端控制，关闭权限、断线或停止直播后释放输入。中文可用网页的**输入文字**入口发送。
 
-完整解压 ZIP，运行 **`妮挺萌哒.exe`**。单击右下角托盘图标打开主窗口，左侧选择页面，右侧显示文件或配置。关闭主窗口后仍驻留托盘，从右键菜单选择“退出”结束程序。
+完整解压 ZIP，运行 **`Youtmd.exe`**。单击右下角托盘图标打开主窗口，左侧选择页面，右侧显示文件或配置。关闭主窗口后仍驻留托盘，从右键菜单选择“退出”结束程序。
 
 F1 支持悬停单击选窗，也可拖框；临时编辑显示红边和八个调整点。默认移动工具拖动选框，从冻结桌面的新位置重新取图。点击选区外或“贴到屏幕”后固定贴图，此后拖动整张图片；双击临时选区复制并结束，双击已固定贴图复制并保留。文字识别、二维码识别均需主动点击，二维码网址不会自动打开。
 
@@ -48,7 +48,7 @@ F1 支持悬停单击选窗，也可拖框；临时编辑显示红边和八个�
 
 **帮助与关于 → 语言设置**可选择跟随系统、简体中文、繁體中文、English、Русский、Español、日本語或 العربية。保存后整套原生界面即时切换，无需重启；偏好写入同一个 `config.json` 的 `application.language`。系统语言不受支持时默认英语。语言切换保留路径、快捷键、自定义标签、时钟位置和运行中的服务；阿拉伯语按从右到左的方向阅读，文件路径和地址保持原样。
 
-简体、繁体中文界面使用“妮挺萌哒”；其他五种语言的标题、侧栏、关于页面和托盘提示统一使用 **YOUTMD**。程序路径、配置目录与已有启动项沿用原设置。
+当前开发版在所有七种语言的标题、侧栏、关于页面和托盘提示统一使用 **Youtmd**。程序路径、配置目录与已有启动项沿用原设置。
 
 | 默认快捷键 | 操作 |
 | --- | --- |
@@ -138,12 +138,12 @@ Lazarus 4.8 / Free Pascal 3.2.2，Windows x64：
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.1.3'
+.\package-release.ps1 -Version '1.1.4-dev.2'
 # 含 OCR / 直播组件的离线包：
 .\tools\build-native-ocr.ps1
-.\package-release.ps1 -Version '1.1.3' -FullRuntime
+.\package-release.ps1 -Version '1.1.4-dev.2' -FullRuntime
 # 兼容的 NoOCR 别名：与轻量包相同，含 SRS，不安装 OCR：
-.\package-release.ps1 -Version '1.1.3' -NoOCR
+.\package-release.ps1 -Version '1.1.4-dev.2' -NoOCR
 ```
 
 打开 `OffWorkCountdown.lpi` 也可开发。所有界面由代码创建，无 `.lfm` 或 WebView。测试涵盖截图编辑、区域框、原生媒体、文件共享、时钟、光标、持久化及 100/150/200% 布局；物理多显示器和不同驱动仍需各环境验收。详细记录见 [V16 迁移验收](docs/V16-MIGRATION.md)。

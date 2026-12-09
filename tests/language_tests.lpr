@@ -26,8 +26,7 @@ begin
    SaveLanguagePreference(LanguageCodes[L]);Check(SavedLanguagePreference=LanguageCodes[L],'language preference persists: '+LanguageCodes[L]);
    SelectApplicationLanguage('zh-CN');InitializeApplicationLanguage;Check(CurrentLanguage=L,'restart restores the selected language: '+LanguageCodes[L]);
    Check(RightToLeftLanguage=(L=alArabic),'only Arabic uses right-to-left reading: '+LanguageCodes[L]);
-   if L in[alSimplifiedChinese,alTraditionalChinese]then Check(ProductName='妮挺萌哒','Chinese keeps the original product name')
-   else Check(ProductName='YOUTMD','foreign languages display the YOUTMD brand');
+   Check(ProductName='Youtmd','every language displays the exact Youtmd brand: '+LanguageCodes[L]);
    Check(Tr('保存')<>'','save action has a translation: '+LanguageCodes[L]);
    if L<>alSimplifiedChinese then Check(Tr('桌面时钟')<>'桌面时钟','desktop clocks has an independent translation: '+LanguageCodes[L]);
    Check(Tr('custom-user-file-01.png')='custom-user-file-01.png','unknown user content is never rewritten: '+LanguageCodes[L]);

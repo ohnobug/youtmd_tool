@@ -1,4 +1,4 @@
-# 妮挺萌哒 · Native Windows desktop tools
+# Youtmd · Native Windows desktop tools
 
 Portable screenshots, recording, desktop streaming, IM file sharing, cursor themes and desktop clocks. The current version is **1.1.3**, available from the official website and GitHub Releases. The source repository is `youtmd_tool`.
 
@@ -6,7 +6,7 @@ Official website: [https://youtmd.com](https://youtmd.com)
 
 By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool)
 
-It uses Lazarus / Free Pascal, native LCL controls and Canvas in a compact 720 × 540 logical-pixel window. No WebView2 or Electron is required. Fully extract the ZIP and run **`妮挺萌哒.exe`**. The UI supports Simplified Chinese, Traditional Chinese, English, Russian, Spanish, Japanese and Arabic. The [illustrated guide](docs/V16使用说明.md) is Chinese; [capture instructions](docs/CAPTURE.en.md) are also available in English. Both guides have offline HTML versions in the ZIP.
+It uses Lazarus / Free Pascal, native LCL controls and Canvas in a compact 720 × 540 logical-pixel window. No WebView2 or Electron is required. Fully extract the ZIP and run **`Youtmd.exe`**. The UI supports Simplified Chinese, Traditional Chinese, English, Russian, Spanish, Japanese and Arabic. The [illustrated guide](docs/V16使用说明.md) is Chinese; [capture instructions](docs/CAPTURE.en.md) are also available in English. Both guides have offline HTML versions in the ZIP.
 
 Ongoing development and test updates use the `dev` branch.
 
@@ -22,7 +22,7 @@ Downloads are provided on the official website and [GitHub Releases](https://git
 | [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.1.3-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
-Fully extract the archive, then run `妮挺萌哒.exe`.
+Public 1.1.3 archives retain the legacy executable filename. The current 1.1.4-dev.2 candidate uses `Youtmd.exe` and a new Y logo. Extract the complete archive before running.
 
 The lightweight ZIP includes SRS for offline desktop streaming; only the installed OCR runtime and weights are omitted. A live-stream access key may be left blank to use the root URL. Clearing, saving, copying or starting never generates a key automatically; use **Random** explicitly when needed.
 
@@ -60,7 +60,7 @@ Settings show the current page first, then prepare other pages in idle batches. 
 
 Minimize preserves the normal taskbar window; select it in the taskbar or use the tray icon to restore. Closing settings leaves the tool running in the tray. Restoring also repaints cached labels, images and previews.
 
-Choose **Help & about → Language** to follow Windows or select Simplified Chinese, Traditional Chinese, English, Russian, Spanish, Japanese or Arabic. Save to update the native interface immediately, including cached pages, menus and window titles. Running services continue. The native interface uses **YOUTMD** in foreign languages and the original name in Chinese. The preference is stored as `application.language` in the same JSON configuration; personal paths, labels and other settings are preserved. See [language settings](docs/I18N.md).
+Choose **Help & about → Language** to follow Windows or select Simplified Chinese, Traditional Chinese, English, Russian, Spanish, Japanese or Arabic. Save to update the native interface immediately, including cached pages, menus and window titles. Running services continue. The current development interface uses **Youtmd** in every language. The preference is stored as `application.language` in the same JSON configuration; personal paths, labels and other settings are preserved. See [language settings](docs/I18N.md).
 
 ![Native Windows workspace](docs/screenshots/v16-recordings.png)
 ![Recording frame](docs/screenshots/recording-frame-v5.png)
@@ -79,11 +79,11 @@ Build on Windows x64 with Lazarus 4.8 / FPC 3.2.2:
 
 ```powershell
 .\build.ps1 -LazarusDir 'D:\lazarus' -Test
-.\package-release.ps1 -Version '1.1.3'
+.\package-release.ps1 -Version '1.1.4-dev.2'
 # Optional complete offline runtime:
-.\package-release.ps1 -Version '1.1.3' -FullRuntime
+.\package-release.ps1 -Version '1.1.4-dev.2' -FullRuntime
 # Compatible NoOCR alias: includes SRS, same installed components as Lite:
-.\package-release.ps1 -Version '1.1.3' -NoOCR
+.\package-release.ps1 -Version '1.1.4-dev.2' -NoOCR
 ```
 
 The default tests use synthetic images and isolated offscreen hosts; they do not replace system cursors or attach test clocks to Explorer. Legacy desktop-capture, system-cursor and Explorer checks require the explicit `-Test -InteractiveEffects` option and an idle test desktop. Production units and synthetic-capture test units are built separately.

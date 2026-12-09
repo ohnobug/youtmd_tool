@@ -16,7 +16,7 @@ begin
   C:=P.Controls[J];if not C.IsVisible then Continue;
   if C is TLabel then begin
    S:=TLabel(C).Caption;Inc(LabelCount);
-   if not(L in[alSimplifiedChinese,alTraditionalChinese,alJapanese])and ContainsHan(S)and(Pos('妮挺萌哒',S)=0)then begin WriteLn('UNTRANSLATED '+LanguageCodes[L]+' '+S);Flush(Output);Check(False,'all visible interface labels use the selected language');end;
+   if not(L in[alSimplifiedChinese,alTraditionalChinese,alJapanese])and ContainsHan(S)then begin WriteLn('UNTRANSLATED '+LanguageCodes[L]+' '+S);Flush(Output);Check(False,'all visible interface labels use the selected language');end;
   end;
   if C is TWinControl then CheckLabels(TWinControl(C));
  end;

@@ -14,11 +14,11 @@ var Pages:TPageControl; Work,View,Words,Shot,RecordPage,Live,ClockPage,Keys:TTab
   begin Item:=FixedKeys.Items.Add; Item.Caption:=Shortcut; Item.SubItems.Add(ActionText); end;
 begin
   inherited CreateNew(AOwner); FValue:=Config; FTools:=LoadToolsConfig;
-  Caption:='妮挺萌哒'; BorderStyle:=bsDialog; ShowInTaskbar:=stAlways; Position:=poScreenCenter;
+  Caption:=ProductName; BorderStyle:=bsDialog; ShowInTaskbar:=stAlways; Position:=poScreenCenter;
   Font.Name:='Microsoft YaHei UI'; Font.Size:=10; Font.Color:=$00362E27; Color:=$00F7F8F6;
   ClientWidth:=900; ClientHeight:=624;
   Side:=TPanel.Create(Self); Side.Parent:=Self; Side.SetBounds(0,0,168,624); Side.Color:=$002D2116; Side.BevelOuter:=bvNone;
-  with LabelAt(Side,'妮挺萌哒',20,24,16) do Font.Color:=$00F3EDE5;
+  with LabelAt(Side,ProductName,20,24,16) do Font.Color:=$00F3EDE5;
   FNavigation:=TListBox.Create(Self); FNavigation.Parent:=Side; FNavigation.SetBounds(12,88,144,370);
   FNavigation.BorderStyle:=bsNone; FNavigation.Color:=Side.Color; FNavigation.Style:=lbOwnerDrawFixed; FNavigation.ItemHeight:=48;
   FNavigation.OnDrawItem:=@DrawNavigation; FNavigation.OnSelectionChange:=@NavigationChanged;

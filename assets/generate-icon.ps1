@@ -13,7 +13,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 
-public static class OWCClockIconBuilder {
+public static class YoutmdIconBuilder {
     sealed class Frame { public int Size; public byte[] Premultiplied; public byte[] Straight; public byte[] PNG; }
 
     static Frame Render(int size) {
@@ -28,22 +28,20 @@ public static class OWCClockIconBuilder {
                 graphics.CompositingQuality = CompositingQuality.HighQuality;
                 graphics.ScaleTransform(samples, samples);
                 float margin = Math.Max(.375f, size / 64f);
-                using (SolidBrush face = new SolidBrush(Color.FromArgb(22,28,38)))
-                    graphics.FillEllipse(face, margin, margin, size-2*margin, size-2*margin);
-                float width = size / 16f;
-                using (Pen hand = new Pen(Color.FromArgb(151,233,182), width)) {
-                    graphics.DrawEllipse(hand, size*12/64f, size*12/64f, size*40/64f, size*40/64f);
-                    hand.StartCap = LineCap.Round;
-                    hand.EndCap = LineCap.Round;
-                    hand.LineJoin = LineJoin.Round;
-                    if (size == 16) {
-                        // A one-pixel vertical hand sits on pixel centers.
-                        graphics.DrawLine(hand,8.5f,5.5f,8.5f,8.5f);
-                        graphics.DrawLine(hand,8.5f,8.5f,10.5f,9.5f);
-                    } else {
-                        graphics.DrawLine(hand,size/2f,size*20/64f,size/2f,size*33/64f);
-                        graphics.DrawLine(hand,size/2f,size*33/64f,size*41/64f,size*38/64f);
-                    }
+                RectangleF tile = new RectangleF(margin,margin,size-2*margin,size-2*margin);
+                float radius = size*14/64f, arc=radius*2;
+                using (GraphicsPath outline = new GraphicsPath()) {
+                    outline.AddArc(tile.Left,tile.Top,arc,arc,180,90);
+                    outline.AddArc(tile.Right-arc,tile.Top,arc,arc,270,90);
+                    outline.AddArc(tile.Right-arc,tile.Bottom-arc,arc,arc,0,90);
+                    outline.AddArc(tile.Left,tile.Bottom-arc,arc,arc,90,90);outline.CloseFigure();
+                    using (LinearGradientBrush face = new LinearGradientBrush(tile,Color.FromArgb(59,130,246),Color.FromArgb(98,88,232),45f))
+                        graphics.FillPath(face,outline);
+                }
+                using (Pen letter = new Pen(Color.White,size*7/64f)) {
+                    letter.StartCap=LineCap.Round;letter.EndCap=LineCap.Round;letter.LineJoin=LineJoin.Round;
+                    graphics.DrawLines(letter,new PointF[]{new PointF(size*18/64f,size*19/64f),new PointF(size*32/64f,size*34/64f),new PointF(size*46/64f,size*19/64f)});
+                    graphics.DrawLine(letter,size*32/64f,size*34/64f,size*32/64f,size*47/64f);
                 }
             }
             BitmapData data = bitmap.LockBits(new Rectangle(0,0,side,side),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
@@ -116,7 +114,9 @@ public static class OWCClockIconBuilder {
         foreach(int size in new int[]{16,20,24,32,40,48,64,128,256}) frames.Add(Render(size));
         // ICO DIB pixels are unassociated BGRA. Windows performs its own
         // premultiplication when loading HICON; filtering still used PArgb.
-        SaveICO(Path.Combine(directory,"clock.ico"),frames,false);
+        SaveICO(Path.Combine(directory,"youtmd.ico"),frames,false);
+        SaveICO(Path.Combine(directory,"clock.ico"),frames,false); // Legacy internal path.
+        File.WriteAllBytes(Path.Combine(directory,"youtmd.png"),frames[frames.Count-1].PNG);
         File.WriteAllBytes(Path.Combine(directory,"clock.png"),frames[frames.Count-1].PNG);
         if(!String.IsNullOrEmpty(diagnostics)) {
             Directory.CreateDirectory(diagnostics);
@@ -126,7 +126,7 @@ public static class OWCClockIconBuilder {
     }
 }
 '@
-if (-not ('OWCClockIconBuilder' -as [type])) {
+if (-not ('YoutmdIconBuilder' -as [type])) {
     $references = @([System.Drawing.Bitmap].Assembly.Location,[System.Drawing.Color].Assembly.Location) | Select-Object -Unique
     $collections = Join-Path $PSHOME 'ref\System.Collections.dll'
     if (Test-Path -LiteralPath $collections) { $references += $collections }
@@ -136,5 +136,5 @@ if (-not ('OWCClockIconBuilder' -as [type])) {
     $references += @(Get-ChildItem -LiteralPath $drawingDirectory -Filter 'System.Private.Windows.*.dll' | Select-Object -ExpandProperty FullName)
     Add-Type -TypeDefinition $source -ReferencedAssemblies $references
 }
-[OWCClockIconBuilder]::Generate([IO.Path]::GetFullPath($OutputDirectory),$(if($DiagnosticsDirectory){[IO.Path]::GetFullPath($DiagnosticsDirectory)}else{''}))
-Write-Output 'Generated transparent 32-bit clock frames: 16,20,24,32,40,48,64,128,256.'
+[YoutmdIconBuilder]::Generate([IO.Path]::GetFullPath($OutputDirectory),$(if($DiagnosticsDirectory){[IO.Path]::GetFullPath($DiagnosticsDirectory)}else{''}))
+Write-Output 'Generated Youtmd transparent 32-bit Y mark: 16,20,24,32,40,48,64,128,256.'

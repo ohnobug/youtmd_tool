@@ -16,7 +16,7 @@ begin
   try
     try
       F:=TClockSettingsForm.CreateSettings(nil,LoadConfig);F.Position:=poDesigned;F.ShowInTaskbar:=stNever;F.SetBounds(20000,20000,F.Width,F.Height);
-      Check(F.Caption='妮挺萌哒','workspace uses final product name');
+      Check(F.Caption='Youtmd','workspace uses final product name');
       Website:=TLabel(F.FindComponent('ApplicationWebsite'));
       Check((Website<>nil)and(Pos('https://youtmd.com',Website.Caption)=1)and(Website.Tag=3)and Assigned(Website.OnClick),'About exposes the complete clickable official website');
       AutoStart:=TCheckBox(F.FindComponent('ApplicationAutoStart'));Check((AutoStart<>nil)and not AutoStart.Checked,'startup setting is a real unchecked native control by default');

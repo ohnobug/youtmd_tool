@@ -78,7 +78,12 @@ function CurrentLanguage:TAppLanguage;begin Result:=ActiveLanguage;end;
 function CurrentLanguageCode:string;begin Result:=LanguageCodes[ActiveLanguage];end;
 function CurrentLanguagePreference:string;begin Result:=PreferenceValue;end;
 function ProductName:string;
-begin if CurrentLanguage in[alSimplifiedChinese,alTraditionalChinese]then Result:='妮挺萌哒'else Result:='YOUTMD';end;
+begin Result:='Youtmd';end;
+function IsProductBrand(const Value:string):Boolean;
+begin
+ Result:=(Value='Youtmd')or(Value='YOUTMD')or(Value='妮挺萌哒')or
+   (Value='妮挺萌嗒')or(Value='办工具王')or(Value='要你命3000');
+end;
 function RightToLeftLanguage:Boolean;begin Result:=ActiveLanguage=alArabic;end;
 function IsRTLText(const Value:string):Boolean;
 var Text:UnicodeString;I:Integer;
@@ -96,13 +101,15 @@ function Tr(const Source:string):string;
 var I,Row:Integer;
 begin
  try
- Result:=Source;if(ActiveLanguage=alSimplifiedChinese)or(Source='')then Exit;EnsureKeys;I:=Keys.IndexOf(Source);if I<0 then Exit;
+ Result:=Source;if IsProductBrand(Source)then Exit(ProductName);
+ if(ActiveLanguage=alSimplifiedChinese)or(Source='')then Exit;EnsureKeys;I:=Keys.IndexOf(Source);if I<0 then Exit;
  Row:=PtrUInt(Keys.Objects[I])-1;Result:=TranslationRows[Row].Values[Ord(ActiveLanguage)];if Result=''then Result:=Source;
  finally RecentUISource:=Source;RecentUIValue:=Result;end;
 end;
 function UITranslationSource(const Value:string;SourceLanguage:TAppLanguage):string;
 var I,J:Integer;Parts,Originals:TStringList;OldText:string;
 begin
+ if IsProductBrand(Value)then Exit(ProductName);
  if Value=RecentUIValue then Exit(RecentUISource);Result:=Value;if SourceLanguage=alSimplifiedChinese then Exit;
  Parts:=TStringList.Create;Originals:=TStringList.Create;
  try
@@ -159,8 +166,8 @@ var I,J,N:Integer;OldText,NewText,BestOld,BestNew:string;OldParts,NewParts:TStri
   finally Parts.Free;Args.Free;end;
  end;
 begin
- Result:=Value;if(Value='')or(SourceLanguage=TargetLanguage)then Exit;
- if(Value='妮挺萌哒')or(Value='YOUTMD')then begin if TargetLanguage in[alSimplifiedChinese,alTraditionalChinese]then Exit('妮挺萌哒')else Exit('YOUTMD');end;
+ Result:=Value;if IsProductBrand(Value)then Exit(ProductName);
+ if(Value='')or(SourceLanguage=TargetLanguage)then Exit;
  if SourceLanguage=alSimplifiedChinese then begin
   EnsureKeys;I:=Keys.IndexOf(Value);if I>=0 then Exit(TextFor(PtrUInt(Keys.Objects[I])-1,TargetLanguage));
   // Raw hotkeys, addresses and numeric readouts have no Chinese source text.

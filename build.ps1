@@ -1,4 +1,4 @@
-param([string]$LazarusDir = 'D:\lazarus', [switch]$Test, [string]$OutputName='妮挺萌哒', [switch]$SkipLiveDll, [switch]$InteractiveEffects)
+param([string]$LazarusDir = 'D:\lazarus', [switch]$Test, [string]$OutputName='Youtmd', [switch]$SkipLiveDll, [switch]$InteractiveEffects)
 $ErrorActionPreference = 'Stop'
 if ($OutputName -notmatch '^[\p{L}\p{N}_-]+$') { throw 'Invalid output filename.' }
 Push-Location $PSScriptRoot
@@ -10,7 +10,7 @@ if($Test){
 }
 try {
     $compilerBin = Join-Path $LazarusDir 'fpc\3.2.2\bin\x86_64-win64'
-    if (!(Test-Path -LiteralPath 'assets\clock.ico')) {
+    if (!(Test-Path -LiteralPath 'assets\youtmd.ico')) {
         & (Join-Path $PSScriptRoot 'assets\generate-icon.ps1')
     }
     & (Join-Path $PSScriptRoot 'tools\generate-share-page.ps1')

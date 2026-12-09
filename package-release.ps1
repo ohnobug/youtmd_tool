@@ -1,4 +1,4 @@
-param([string]$Version = '1.1.4-dev.1', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\妮挺萌哒.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR,[switch]$UPX)
+param([string]$Version = '1.1.4-dev.2', [string]$LazarusDir = 'D:\lazarus', [switch]$SkipBuild, [string]$BinaryPath='bin\Youtmd.exe', [switch]$Lite, [switch]$FullRuntime, [switch]$NoOCR,[switch]$UPX)
 $ErrorActionPreference = 'Stop'
 if ($Lite -and $FullRuntime) { throw 'Choose Lite or FullRuntime, not both.' }
 if ($NoOCR -and $FullRuntime) { throw 'Choose NoOCR or FullRuntime, not both.' }
@@ -17,7 +17,7 @@ try {
     foreach ($qrFile in $qrFiles) {
         if (!(Test-Path -LiteralPath (Join-Path $qrRuntime $qrFile) -PathType Leaf)) { throw "离线二维码组件缺失：$qrFile，请先运行 tools\build-qr-decoder.ps1" }
     }
-    $projectName = '妮挺萌哒'
+    $projectName = 'Youtmd'
     $releaseDir = Join-Path $PSScriptRoot ('dist\v' + $Version)
     $stageDir = Join-Path $releaseDir ('package-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
@@ -41,6 +41,9 @@ try {
     New-Item -ItemType Directory -Path $assetDir -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\cursors') -Destination $assetDir -Recurse
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\ui') -Destination $assetDir -Recurse
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\brand') -Destination $assetDir -Recurse
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\youtmd.png') -Destination $assetDir
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\youtmd.ico') -Destination $assetDir
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\clocks.json') -Destination $assetDir
     # Offline QR recognition belongs to every flavor, including Lite and NoOCR.
     $qrDestination = Join-Path $stageDir 'runtime\qr'

@@ -1,6 +1,6 @@
-# 妮挺萌哒: Windows capture, recognition, recording and streaming
+# Youtmd: Windows capture, recognition, recording and streaming
 
-**1.0.1 is available from the official website; no GitHub Release is created.** Fully extract the ZIP and run **`妮挺萌哒.exe`**. By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · [MIT](../LICENSE).
+**1.0.1 is available from the official website; no GitHub Release is created.** Fully extract the ZIP and run **`Youtmd.exe`**. By **ohnobug** · [https://github.com/ohnobug/youtmd_tool](https://github.com/ohnobug/youtmd_tool) · [MIT](../LICENSE).
 
 If optional components are missing, use **安装 / 修复组件** in settings or `Install-Components.cmd`. Components remain inside the app folder without replacing system Python. Installation may need Internet access; recording itself uses Windows Media Foundation rather than FFmpeg. Windows N editions may require Media Feature Pack. The separate Mac edition remains a basic countdown app.
 
@@ -16,7 +16,7 @@ Downloads are provided on the official website; **no GitHub Release is created**
 | [Portable ZIP with OCR](https://youtmd.com/downloads/youtmd-tool-1.0.1-windows-x64-ocr.zip) | Includes the local OCR runtime and models for offline recognition. |
 | [SHA256 checksums](https://youtmd.com/downloads/SHA256SUMS.txt) | Compare the SHA256 entry for the downloaded ZIP to verify integrity. |
 
-Fully extract the archive, then run `妮挺萌哒.exe`.
+Fully extract the archive, then run `Youtmd.exe`.
 
 ## F1 screenshots
 
